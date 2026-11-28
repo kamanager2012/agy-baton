@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """会话阅读器（conversations/<id>.db protobuf 解析）的回归测试，不访问网络。"""
+from __future__ import annotations
 import sqlite3
 import sys
 import tempfile

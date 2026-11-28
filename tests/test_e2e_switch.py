@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """主链路 e2e（不联网、不需要真 agy）：切号落盘 → 下一个 agy 进程读到新账号并续接。"""
+from __future__ import annotations
 import json
 import os
 import stat

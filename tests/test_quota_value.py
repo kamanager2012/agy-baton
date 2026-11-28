@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """周额度折价：只认已知套餐，取两个周额度里更紧的那个。"""
+from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path

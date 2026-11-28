@@ -9,6 +9,7 @@
 全部测试 mock 掉 exchange_code，不会访问 Google。
 运行：python3 -m unittest discover -s tests -v
 """
+from __future__ import annotations
 import base64
 import http.server
 import json

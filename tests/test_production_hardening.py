@@ -10,6 +10,7 @@
 
 全部使用临时 AGY_SWITCH_HOME 等价路径，不触真实账号、不发网络请求。
 """
+from __future__ import annotations
 import http.client
 import http.server
 import io

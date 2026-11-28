@@ -4,6 +4,7 @@
 背景：地区/订阅标记来自上一次配额快照，可能是过期或误判（acct-e 案例）。
 旧版 switch_to 在这里直接 SystemExit，用户看到「切换会被拒绝」；AM 从不阻止切换。
 """
+from __future__ import annotations
 import sys
 import tempfile
 import unittest
