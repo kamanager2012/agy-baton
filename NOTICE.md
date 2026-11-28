@@ -3,7 +3,7 @@
 ## 本项目 (agy-switch)
 
 多账号一键切换 Antigravity CLI（agy）的本地工具：账号库、凭据写入（对齐 Antigravity-Manager 的
-keyring + 文件凭据四步链）、额度监控、调用记录（解析 agy 本地日志）、原窗口 tmux 重启切换。
+keyring + 文件凭据四步链）、额度监控、请求日志（解析 agy 本地会话库）、原窗口 tmux 重启切换。
 Python 标准库单文件实现，无 Rust/Tauri/反代。
 
 ## 借鉴来源：Antigravity-Manager

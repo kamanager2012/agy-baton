@@ -5,6 +5,20 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.0.1（调用记录重做为请求日志）
+
+- Web UI 导航与页面里的「调用记录」全部改为「请求日志 / Request Logs」；旧 `#/calls` 链接自动
+  跳到 `#/requests`，仪表盘与用量页入口同步更新。
+- 请求日志改为真正的逐请求账本：数据来自 agy 会话库（`gen_metadata` + `steps`），每个模型请求一行，
+  列为 时间 / 应用 / 供应商 / 模型 / 成本 / 新增输入 / 输出 / 缓存命中 / 缓存写入 / 命中率 /
+  速度 / 首字 / 总耗时；支持模型与时间范围筛选、分页，点任意行打开会话阅读器。
+- 时间来自 `steps` 元数据（字段 1 = 创建、6 = 流结束、7/8/32 = 落盘）：首字 ≈ 上一条落盘到本条创建的
+  间隔（含客户端组装，偏高），总耗时 ≈ 创建到落盘，速度 ≈ 输出 ÷ 总耗时（含首字等待，偏低）；
+  页面与文档均标注 ≈ 和口径。缓存写入 agy 不记录，显示 —；成本按公开价目表折算，非官方账单。
+- 旧的 cli 日志解析调用记录不再作为页面数据源，继续用于账号归属 / 失败诊断与仪表盘统计。
+- `tools/demo_env.py` 的合成会话库补充步骤时间戳与 `last_step_index`，文档截图仍全部使用假数据。
+- 新增 4 个请求日志单元测试（总计 252）。
+
 ### 1.0.0（首个公开发布：文档与仓库整理）
 
 - 文档重写为双语：`README.md`（中文）/ `README.en.md`（English），覆盖安装、CLI 参考、Web UI、

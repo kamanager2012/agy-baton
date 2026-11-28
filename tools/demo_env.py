@@ -179,10 +179,22 @@ def pb(num: int, wire: int, payload) -> bytes:
     raise ValueError(wire)
 
 
-def gen_record(model: str, inp: int, out: int, cached: int, thoughts: int, ts: int, ref: int) -> bytes:
+def ts_body(sec: float) -> bytes:
+    whole = int(sec)
+    return pb(1, 0, whole) + pb(2, 0, int(round((sec - whole) * 1e9)))
+
+
+def step_meta(start: float, end: float, persist: float) -> bytes:
+    return (pb(1, 2, ts_body(start)) + pb(6, 2, ts_body(end)) +
+            pb(7, 2, ts_body(persist)) + pb(8, 2, ts_body(persist)) + pb(32, 2, ts_body(persist)))
+
+
+def gen_record(model: str, inp: int, out: int, cached: int, thoughts: int, ts: int, ref: int,
+               last_step: int = 0) -> bytes:
     usage = pb(2, 0, inp) + pb(3, 0, out) + pb(5, 0, cached) + pb(9, 0, thoughts)
     clock = pb(4, 2, pb(1, 0, int(ts)))
-    step = pb(19, 2, model) + pb(4, 2, usage) + pb(9, 2, clock)
+    meta = pb(20, 2, pb(1, 2, b"last_step_index") + pb(2, 2, str(last_step).encode()))
+    step = pb(19, 2, model) + pb(4, 2, usage) + pb(9, 2, clock) + meta
     return pb(1, 2, step) + pb(2, 2, pb_varint(ref))
 
 
@@ -202,10 +214,11 @@ def build_usage_db(path: Path, conv_idx: int, days_ago: int, events) -> None:
         con.execute("CREATE TABLE gen_metadata(idx INTEGER, data BLOB, size INTEGER)")
         con.execute("CREATE TABLE steps(idx INTEGER, metadata BLOB)")
         con.execute("CREATE TABLE trajectory_metadata_blob(data BLOB)")
-        for i, (model, inp, out, cached, thoughts, ts) in enumerate(events):
-            data = gen_record(model, inp, out, cached, thoughts, ts, i)
+        for i, (model, inp, out, cached, thoughts, ts, dur) in enumerate(events):
+            data = gen_record(model, inp, out, cached, thoughts, ts, i, last_step=i - 1)
             con.execute("INSERT INTO gen_metadata(idx, data, size) VALUES (?,?,?)", (i, data, len(data)))
-            con.execute("INSERT INTO steps(idx, metadata) VALUES (?,?)", (i, pb(1, 2, pb(1, 0, int(ts)))))
+            con.execute("INSERT INTO steps(idx, metadata) VALUES (?,?)",
+                        (i, step_meta(ts, ts + dur, ts + dur + 0.2)))
         project = ["alpha", "beta", "gamma"][conv_idx % 3]
         con.execute("INSERT INTO trajectory_metadata_blob(data) VALUES (?)",
                     (b"\x12#file:///home/demo/projects/" + project.encode(),))
@@ -222,12 +235,15 @@ def build_conversations(gemini: Path) -> None:
     models = GEMINI_MODELS + CLAUDE_MODELS
     for idx, (cid, _title) in enumerate(CONV_TITLES):
         events = []
-        base = NOW_TS - (idx + 1) * 86400 - 3600 * 3
+        ts = NOW_TS - 3600 * 2 - idx * 86400 - idx * 3600
         for j in range(18 + idx * 5):
-            ts = base + j * 137 + idx * 31
             inp = random.randint(700, 6000)
-            events.append((models[(j + idx) % len(models)], inp, random.randint(80, 900),
-                           int(inp * random.uniform(0.2, 0.85)), random.randint(0, 300), int(ts)))
+            out = random.randint(80, 900)
+            thoughts = random.randint(0, 300)
+            dur = round(min(90.0, max(2.0, (out + thoughts) / random.uniform(60.0, 260.0))), 2)
+            events.append((models[(j + idx) % len(models)], inp, out,
+                           int(inp * random.uniform(0.2, 0.85)), thoughts, int(ts), dur))
+            ts += dur + random.uniform(1.5, 28.0)
         build_usage_db(conv_dir / f"{cid}.db", idx, idx + 1, events)
 
 

@@ -20,7 +20,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 
-PAGES = ["dashboard", "accounts", "calls", "usage", "settings"]
+PAGES = ["dashboard", "accounts", "requests", "usage", "settings"]
 
 
 def port_free(port: int) -> bool:

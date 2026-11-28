@@ -18,12 +18,12 @@ The documentation is split into usage, design, and audit layers. The main user-f
 
 ## 截图 / Screenshots
 
-`docs/screenshots/{zh,en}/` 下的仪表盘、账号、调用记录、用量、设置五页截图均由
+`docs/screenshots/{zh,en}/` 下的仪表盘、账号、请求日志、用量、设置五页截图均由
 [`tools/screenshots.py`](../tools/screenshots.py) + 合成假数据生成，不含真实账号。
 
 | 中文 | English |
 | --- | --- |
-| [仪表盘](screenshots/zh/dashboard.png) · [账号](screenshots/zh/accounts.png) · [调用记录](screenshots/zh/calls.png) · [用量](screenshots/zh/usage.png) · [设置](screenshots/zh/settings.png) | [Dashboard](screenshots/en/dashboard.png) · [Accounts](screenshots/en/accounts.png) · [Call logs](screenshots/en/calls.png) · [Usage](screenshots/en/usage.png) · [Settings](screenshots/en/settings.png) |
+| [仪表盘](screenshots/zh/dashboard.png) · [账号](screenshots/zh/accounts.png) · [请求日志](screenshots/zh/requests.png) · [用量](screenshots/zh/usage.png) · [设置](screenshots/zh/settings.png) | [Dashboard](screenshots/en/dashboard.png) · [Accounts](screenshots/en/accounts.png) · [Request Logs](screenshots/en/requests.png) · [Usage](screenshots/en/usage.png) · [Settings](screenshots/en/settings.png) |
 
 ## 设计 / Design
 

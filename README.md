@@ -43,7 +43,9 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
   （`fetchAvailableModels`）与重置倒计时。
 - **agy 资格预检**：被 Google 判定不可用（如地区限制）的账号会在 UI 标记；仍可 `--force` 切换。
 - **用量账本**：从 agy 会话库 `gen_metadata` 逆向解析真实 token 用量（输入 / 输出 / 缓存 / 思考），
-  成本按公开 API 单价估算；调用记录来自 agy 运行日志。
+  成本按公开 API 单价估算。
+- **请求日志**：逐请求一行（时间 / 模型 / 成本 / 新增输入 / 输出 / 缓存命中 / 命中率 / 速度 / 首字 / 总耗时），
+  时间戳来自会话库步骤元数据，首字、总耗时、速度标 ≈ 并注明是估算上/下限。
 - **自动切号**：盯日志 429 或额度见底时自动切到更优账号，带冷却、连切上限、空闲保护、
   周额度保留和多种选号策略。
 - **单行状态**：`agy-switch statusline` 可接到 agy 的 statusLine。
@@ -156,7 +158,7 @@ agy-switch serve --open        # 或者只开浏览器标签页
 | --- | --- |
 | 仪表盘 | 账号健康环、额度族卡、最佳账号推荐、7 日调用、token 账本摘要、对话续接 |
 | 账号 | 分组 / 标签 / 筛选、卡片或列表、切换、详情（token 掩码，可展开/复制） |
-| 调用记录 | 时间 / 账号 / 类型 / 模型 / 会话 / 状态，可筛选与分页 |
+| 请求日志 | 逐请求账本：模型 / token / 缓存命中率 / 成本 / 速度 / 首字 / 总耗时，可筛选、分页，点行打开会话 |
 | 用量统计 | 趋势、24 小时分布、模型占比、分模型吞吐、成本、项目排行、额度快照 |
 | 设置 | 通用 / 账号 / 高级 / 关于；语言、自动切号策略、并行实例、备份与自检 |
 
@@ -191,7 +193,7 @@ systemctl --user restart agy-switch-ui.service
 | `~/.config/agy-switch/backups/` | 手动/升级备份（保留最近 10 份） |
 | `~/.config/agy-switch/profiles/` | 并行实例配置目录 |
 | `~/.gemini/antigravity-cli/antigravity-oauth-token` | agy 当前登录凭据（本工具原子替换） |
-| `~/.gemini/antigravity-cli/log/cli-*.log` | 调用记录来源 |
+| `~/.gemini/antigravity-cli/log/cli-*.log` | 账号归属 / 失败诊断来源（请求日志主数据源是会话库） |
 | `~/.gemini/antigravity-cli/conversations/*.db` | 对话与 token 用量来源（只读） |
 | `~/.gemini/antigravity-cli/conversation_summaries.db` | 对话列表（只读） |
 
@@ -226,7 +228,7 @@ systemctl --user restart agy-switch-ui.service
 | 切号后新会话还是旧账号 | `agy-switch list` 看「文件被改成 X」；`--restart` 抢占 |
 | 额度一直「未知 / 刷新中」 | `agy-switch doctor` 看额度接口与网络；`agy-switch refresh` 续期 |
 | Web UI 打不开 / 401 | 服务是否在跑、端口是否 3799；重启后令牌失效需刷新页面 |
-| 调用记录为空 | `AGY_LOG_DIR` 是否正确；agy 是否产生过 `cli-*.log` |
+| 请求日志为空 | `AGY_CONVERSATIONS_DIR` 是否正确；会话库是否有 `gen_metadata` 记录 |
 | 用量统计为空 | 会话库路径是否正确，或该账号还没有生成记录 |
 | 升级失败 | `./install.sh --rollback`；检查 `/healthz` 与 journal |
 

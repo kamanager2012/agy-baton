@@ -54,7 +54,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 STARTED_AT = time.time()
 TOKEN_HEADER = "X-Agy-Switch-Token"
 
@@ -3349,6 +3349,8 @@ try {
   tr:hover td{background:rgba(255,255,255,.03)}
   td.wraptd{white-space:normal;word-break:break-all}
   .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+  .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .req-table td{padding-top:6px;padding-bottom:6px}
   .muted{color:var(--muted)}
   .kv{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;font-size:12.5px}
   .kv span:nth-child(odd){color:var(--muted)}
@@ -3603,7 +3605,7 @@ try {
   <nav class="tabs" id="tabs">
     <a href="#/dashboard" data-page="dashboard">仪表盘</a>
     <a href="#/accounts" data-page="accounts">账号</a>
-    <a href="#/calls" data-page="calls">调用记录</a>
+    <a href="#/requests" data-page="requests">请求日志</a>
     <a href="#/usage" data-page="usage">用量统计</a>
     <a href="#/settings" data-page="settings">设置</a>
   </nav>
@@ -3615,7 +3617,7 @@ try {
 <div class="wrap"><main>
   <section class="page active" id="page-dashboard"></section>
   <section class="page" id="page-accounts"></section>
-  <section class="page" id="page-calls"></section>
+  <section class="page" id="page-requests"></section>
   <section class="page" id="page-usage"></section>
   <section class="page" id="page-settings"></section>
 </main></div>
@@ -3636,7 +3638,7 @@ let UI_LANG = 'zh';
 try { UI_LANG = localStorage.getItem('agy_language') || 'zh'; } catch (e) {}
 const EN_TEXT = {
   'Antigravity 账号切换': 'Antigravity Account Switcher',
-  '仪表盘': 'Dashboard', '账号': 'Accounts', '调用记录': 'Call Logs',
+  '仪表盘': 'Dashboard', '账号': 'Accounts', '请求日志': 'Request Logs',
   '用量统计': 'Usage', '设置': 'Settings', '浅色': 'Light', '深色': 'Dark',
   '切换明暗主题': 'Toggle light/dark theme', '重启 agy 会话': 'Restart agy sessions',
   '你好，': 'Hello, ', '用户': 'User', '添加账号': 'Add account', '刷新配额': 'Refresh quotas',
@@ -3726,8 +3728,8 @@ const EN_TEXT = {
   '模型生态占比': 'Model mix', 'Top 5 · 按 token': 'Top 5 · by token',
   '分模型 Token 吞吐': 'Per-model token throughput', '当前区间过长': 'Current range is too long',
   '切到近 7 / 30 天查看': 'Switch to 7/30 days', '加载中…': 'Loading…',
-  '加载失败': 'Load failed', '重试': 'Retry', '没有调用记录': 'No call records',
-  '正在加载调用记录…': 'Loading call logs…', '正在加载用量统计…': 'Loading usage…',
+  '加载失败': 'Load failed', '重试': 'Retry', '没有请求日志': 'No request records',
+  '正在加载请求日志…': 'Loading request log…', '正在加载用量统计…': 'Loading usage…',
   '来自 agy 运行日志 · 账号按日志里的登录身份归属 · 日志 ':
     'From agy runtime logs · Accounts attributed by login identity · Logs ',
   '今日调用': "Today's calls", '最近一次': 'Last', '失败调用': 'Failed calls',
@@ -3760,7 +3762,7 @@ const EN_TEXT = {
   '原地重启：herdr/tmux 在同一个 pane 里续接；裸终端才开新窗口': 'Restart in place for herdr/tmux; bare terminals open a new window',
   '清空额度快照': 'Clear quota snapshots', '删除本地 quota_history.jsonl（用量趋势重置）': 'Delete local quota_history.jsonl (resets usage trends)',
   '清空': 'Clear', '重新扫描日志': 'Rescan logs', '重新扫描': 'Rescan', '重启': 'Restart',
-  '清空解析缓存，重新统计调用记录': 'Clear parser cache and recount calls',
+  '清空解析缓存，重新统计用量与请求日志': 'Clear parser cache and recount usage and requests',
   '账号设置': 'Account settings', '修改立即生效，无需保存': 'Changes apply immediately',
   '同步写入系统钥匙串': 'Sync to system keyring',
   '与 Antigravity-Manager 行为一致；WSL 下 agy 读文件，写钥匙串无副作用': 'Matches Antigravity-Manager; agy reads files under WSL, so keyring writes have no effect',
@@ -3799,13 +3801,13 @@ const EN_TEXT = {
   '对比 git 远端最新 tag（不自动升级）': 'Compare the latest remote git tag (no auto-upgrade)', '检查': 'Check',
   '项目地址': 'Project URL', '打开': 'Open', '开源协议': 'License',
   '非商业 · 署名 · 相同方式共享': 'Non-commercial · Attribution · ShareAlike',
-  '按 REA 逆向分析结果，只保留切号与用量相关能力：':
+  '只保留切号与用量相关能力：':
     'Based on the REA reverse-engineering review, only account switching and usage-related capabilities are retained: ',
-  '仪表盘 / 账号 / 调用记录 / 用量统计 / 设置': 'Dashboard / Accounts / Call Logs / Usage / Settings',
+  '仪表盘 / 账号 / 请求日志 / 用量统计 / 设置': 'Dashboard / Accounts / Request Logs / Usage / Settings',
   '；反代（proxy）、中转站（apikey.fun）、User Tokens、安全风控等模块全部不移植。':
     '; proxy, relay (apikey.fun), User Tokens, risk-control, and similar modules are intentionally not ported.',
-  '视觉与信息结构参考 Antigravity-Manager（CC BY-NC-SA 4.0）；本工具以 CC BY-NC-SA 4.0 发布，非商业使用。调用记录/用量统计改用本机 agy 日志与额度快照 —— agy 本地不记录 token 计数，所以统计维度是「调用次数 + token 账本 + 额度消耗」。':
-    'Visual design and information architecture reference Antigravity-Manager (MIT). This tool is released under CC BY-NC-SA 4.0 for non-commercial use. Call Logs and Usage use local agy logs and quota snapshots instead; agy does not persist token counts locally, so the statistics cover calls, the token ledger, and quota consumption.',
+  '视觉与信息结构参考 Antigravity-Manager（CC BY-NC-SA 4.0）；本工具以 CC BY-NC-SA 4.0 发布，非商业使用。请求日志/用量统计改用本机 agy 会话库与额度快照 —— agy 本地不记录 token 计数，所以统计维度是「逐请求账本 + token 用量 + 额度消耗」。':
+    'Visual design and information architecture reference Antigravity-Manager (MIT). This tool is released under CC BY-NC-SA 4.0 for non-commercial use. Request Logs and Usage use the local agy conversation store and quota snapshots instead; the statistics cover a per-request ledger, token usage, and quota consumption.',
   '精简版': 'Lite', 'GitHub（开源仓库）': 'GitHub (public repository)',
   '序号|邮箱': 'index|email',
   '语言': 'Language', '中文': '中文', 'English': 'English'
@@ -4244,8 +4246,9 @@ function setView(v) { accountView = v; try { localStorage.setItem('agy_accounts_
 
 /* ============================== 路由 ============================== */
 function currentRoute() {
-  const h = (location.hash || '#/dashboard').replace(/^#\/?/, '').split('?')[0];
-  return ['dashboard', 'accounts', 'calls', 'usage', 'settings'].indexOf(h) >= 0 ? h : 'dashboard';
+  let h = (location.hash || '#/dashboard').replace(/^#\/?/, '').split('?')[0];
+  if (h === 'calls') h = 'requests';
+  return ['dashboard', 'accounts', 'requests', 'usage', 'settings'].indexOf(h) >= 0 ? h : 'dashboard';
 }
 function showPage(page) {
   ROUTE = page;
@@ -4257,7 +4260,7 @@ function showPage(page) {
 async function loadPage(page) {
   if (page === 'dashboard') await renderDashboard();
   else if (page === 'accounts') await renderAccounts();
-  else if (page === 'calls') await loadCalls();
+  else if (page === 'requests') await loadRequests();
   else if (page === 'usage') await loadUsage();
   else if (page === 'settings') await renderSettings();
   const qv = location.hash.split('?')[1] || '';
@@ -4565,7 +4568,7 @@ function renderDashboard() {
     '<a class="am-cta indigo" href="#/accounts"><span>查看所有账号</span>' + icon('arrow') + '</a>' +
     '<a class="am-cta purple" href="javascript:void(0)" onclick="exportAccounts()"><span>导出账号数据</span>' + icon('download') + '</a>' +
     '<a class="am-cta" href="#/usage"><span>用量统计</span>' + icon('arrow') + '</a>' +
-    '<a class="am-cta" href="#/calls"><span>调用记录</span>' + icon('arrow') + '</a>' +
+    '<a class="am-cta" href="#/requests"><span>请求日志</span>' + icon('arrow') + '</a>' +
     '</div>';
 
   const rv = st.switch_reverted;
@@ -5299,119 +5302,171 @@ async function removeAccount(btn) {
   } catch (e) { toast('删除失败：' + e.message, true); }
 }
 
-/* ============================== 调用记录 ============================== */
-const CALLS = { days: 7, kind: '', account: '', size: 50, page: 1, data: null };
-function jumpCalls() {
-  const el = $('#callsJump');
-  const n = el ? parseInt(el.value, 10) : NaN;
-  if (!n || n < 1) return;
-  const pages = Math.max(1, Math.ceil(((CALLS.data || {}).total || 0) / CALLS.size));
-  loadCalls(Math.min(n, pages));
+/* ============================== 请求日志 ============================== */
+const L = (zh, en) => UI_LANG === 'en' ? en : zh;
+const REQ = { days: 7, model: '', size: 50, page: 1, data: null };
+function reqInt(n) {
+  return (n === null || n === undefined) ? '—' : Number(n).toLocaleString('en-US');
 }
-async function loadCalls(page) {
-  if (page) CALLS.page = page;
-  const pageEl = $('#page-calls');
-  if (pageEl && !CALLS.data) pageEl.innerHTML = '<div class="card empty">正在加载调用记录…</div>';
-  const offset = Math.max(0, (CALLS.page - 1) * CALLS.size);
-  const q = '/api/calls?days=' + CALLS.days + '&limit=' + CALLS.size + '&offset=' + offset +
-    (CALLS.kind ? '&kind=' + encodeURIComponent(CALLS.kind) : '') +
-    (CALLS.account ? '&account=' + encodeURIComponent(CALLS.account) : '');
+function reqCost(v) {
+  if (v === null || v === undefined) return '—';
+  return '$' + (Math.abs(v) < 0.01 ? Number(v).toFixed(4) : Number(v).toFixed(3));
+}
+function reqDur(v) {
+  if (v === null || v === undefined) return '—';
+  if (v < 10) return Number(v).toFixed(2) + 's';
+  if (v < 60) return Number(v).toFixed(1) + 's';
+  const m = Math.floor(v / 60), sec = Math.round(v % 60);
+  return m + 'm' + (sec ? ' ' + sec + 's' : '');
+}
+function reqSpeed(v) { return (v === null || v === undefined) ? '—' : '≈' + Math.round(v) + ' tok/s'; }
+function reqPct(v) { return (v === null || v === undefined) ? '—' : Number(v).toFixed(1) + '%'; }
+function reqTime(ts) {
+  const t = new Date(ts * 1000), p = n => String(n).padStart(2, '0');
+  return p(t.getMonth() + 1) + '-' + p(t.getDate()) + ' ' + p(t.getHours()) + ':' +
+    p(t.getMinutes()) + ':' + p(t.getSeconds());
+}
+function reqStat(iconName, tone, val, label, sub) {
+  return '<div class="am-stat">' +
+    '<div class="am-stat-top"><span class="am-stat-ico ' + tone + '">' + icon(iconName) + '</span></div>' +
+    '<div class="am-stat-val">' + val + '</div>' +
+    '<div class="am-stat-label">' + label + '</div>' +
+    (sub ? '<div class="am-stat-sub">' + sub + '</div>' : '') +
+    '</div>';
+}
+function jumpRequests() {
+  const el = $('#reqJump');
+  const n = el ? parseInt(el.value, 10) : NaN;
+  const pages = Math.max(1, (REQ.data || {}).pages || 1);
+  if (!n || n < 1) return;
+  loadRequests(Math.min(n, pages));
+}
+async function loadRequests(page) {
+  if (page) REQ.page = page;
+  const pageEl = $('#page-requests');
+  if (pageEl && !REQ.data) {
+    pageEl.innerHTML = '<div class="card empty">' + L('正在加载请求日志…', 'Loading request log…') + '</div>';
+  }
+  const q = '/api/requests?days=' + REQ.days + '&page=' + REQ.page + '&size=' + REQ.size +
+    (REQ.model ? '&model=' + encodeURIComponent(REQ.model) : '');
   try {
-    CALLS.data = await api(q);
+    REQ.data = await api(q);
   } catch (e) {
-    if (pageEl) pageEl.innerHTML = '<div class="card empty">加载失败：' + esc(e.message) +
-      ' <button onclick="loadCalls()">重试</button></div>';
+    if (pageEl) {
+      pageEl.innerHTML = '<div class="card empty">' + L('加载失败：', 'Load failed: ') + esc(e.message) +
+        ' <button onclick="loadRequests()">' + L('重试', 'Retry') + '</button></div>';
+    }
     return;
   }
-  const d = CALLS.data;
-  const total = d.total || 0;
-  const pages = Math.max(1, Math.ceil(total / CALLS.size));
-  if (CALLS.page > pages) { CALLS.page = pages; return loadCalls(); }
-  const accounts = (STATE.data.accounts || []).map(a =>
-    '<option value="' + esc(a.email) + '"' + (CALLS.account === a.email ? ' selected' : '') + '>' + esc(a.email) + '</option>').join('');
-  const rows = (d.calls || []).map(c => {
-    const status = c.failed
-      ? '<span class="tag bad" title="' + esc(c.error || '') + '">失败 ' + esc((c.code || c.http_status || 'HTTP')) + '</span>'
-      : '<span class="tag ok">成功</span>';
-    const kind = c.generate ? '<span class="tag info">生成</span>' : '<span class="tag">' + esc(c.endpoint) + '</span>';
-    return '<tr' + (c.failed ? ' class="row-failed"' : '') + '>' +
-    '<td class="mono">' + esc(c.time) + '</td>' +
-    '<td>' + esc(c.account) + '</td>' +
-    '<td>' + kind + (c.failed && c.error ? '<div style="font-size:11px;color:var(--red);margin-top:3px;word-break:break-all">' + esc(c.error) + '</div>' : '') + '</td>' +
-    '<td class="wraptd">' + esc(c.model) + '</td>' +
-    '<td>' + status + '</td>' +
-    '<td class="mono">' + esc(c.conversation || '-') + '</td>' +
-    '<td class="mono">' + esc(c.session.replace('cli-', '')) + '</td></tr>';
-  }).join('');
-  const dTotals = (d.stats || {}).totals || {};
-  const callStat = (iconName, tone, val, label, sub, subOk) =>
-    '<div class="am-stat">' +
-      '<div class="am-stat-top"><span class="am-stat-ico ' + tone + '">' + icon(iconName) + '</span></div>' +
-      '<div class="am-stat-val">' + val + '</div>' +
-      '<div class="am-stat-label">' + label + '</div>' +
-      (sub ? '<div class="am-stat-sub ' + (subOk ? 'ok' : '') + '">' + sub + '</div>' : '') +
-    '</div>';
-  let pStart = Math.max(1, CALLS.page - 2);
+  renderRequests();
+}
+function renderRequests() {
+  const d = REQ.data || { rows: [], stats: {}, models: [], model_options: [], pages: 1, total: 0 };
+  const total = d.total || 0, pages = Math.max(1, d.pages || 1);
+  if (REQ.page > pages) { REQ.page = pages; loadRequests(pages); return; }
+  const st = d.stats || {};
+  const rangeText = REQ.days === 0 ? L('全部', 'all time') : L('近 ', 'last ') + REQ.days + L(' 天', ' days');
+  const modelOpts = (d.model_options || (d.models || []).map(m => ({ id: m, label: m }))).map(m =>
+    '<option value="' + esc(m.id) + '"' + (REQ.model === m.id ? ' selected' : '') + '>' + esc(m.label) + '</option>').join('');
+  const rows = (d.rows || []).map(r =>
+    '<tr style="cursor:pointer" title="' + esc((r.model || '') + ' · ' + (r.conv || '')) + '"' +
+      ' onclick="openConversation(\'' + esc(r.conv || '') + '\')">' +
+      '<td class="mono">' + reqTime(r.ts) + '</td>' +
+      '<td>Antigravity</td><td>Antigravity</td>' +
+      '<td>' + esc(r.model_label || r.model) + '</td>' +
+      '<td class="num mono">' + reqCost(r.cost) + '</td>' +
+      '<td class="num">' + reqInt(r.input) + '</td>' +
+      '<td class="num">' + reqInt(r.output) + '</td>' +
+      '<td class="num">' + reqInt(r.cached) + '</td>' +
+      '<td class="num muted">—</td>' +
+      '<td class="num">' + reqPct(r.hit_rate) + '</td>' +
+      '<td class="num mono">' + reqSpeed(r.speed) + '</td>' +
+      '<td class="num mono">' + (r.ttft == null ? '—' : '≈' + reqDur(r.ttft)) + '</td>' +
+      '<td class="num mono">' + (r.total == null ? '—' : '≈' + reqDur(r.total)) + '</td>' +
+      '<td class="mono muted">' + esc((r.conv || '').slice(0, 8)) + '</td>' +
+    '</tr>').join('');
+  let pStart = Math.max(1, REQ.page - 2);
   const pEnd = Math.min(pages, pStart + 4);
   pStart = Math.max(1, pEnd - 4);
   let pageBtns = '';
   for (let i = pStart; i <= pEnd; i++) {
-    pageBtns += '<button class="' + (i === CALLS.page ? 'primary' : '') + '"' +
-      (i === CALLS.page ? ' disabled' : '') + ' onclick="loadCalls(' + i + ')">' + i + '</button>';
+    pageBtns += '<button class="' + (i === REQ.page ? 'primary' : '') + '"' +
+      (i === REQ.page ? ' disabled' : '') + ' onclick="loadRequests(' + i + ')">' + i + '</button>';
   }
   const pager = '<div class="toolbar" style="justify-content:center;padding:10px 0 4px">' +
-    '<button' + (CALLS.page <= 1 ? ' disabled' : '') + ' onclick="loadCalls(1)">首页</button>' +
-    '<button' + (CALLS.page <= 1 ? ' disabled' : '') + ' onclick="loadCalls(' + (CALLS.page - 1) + ')">上一页</button>' +
+    '<button' + (REQ.page <= 1 ? ' disabled' : '') + ' onclick="loadRequests(1)">' + L('首页', 'First') + '</button>' +
+    '<button' + (REQ.page <= 1 ? ' disabled' : '') + ' onclick="loadRequests(' + (REQ.page - 1) + ')">' + L('上一页', 'Prev') + '</button>' +
     pageBtns +
-    '<button' + (CALLS.page >= pages ? ' disabled' : '') + ' onclick="loadCalls(' + (CALLS.page + 1) + ')">下一页</button>' +
-    '<button' + (CALLS.page >= pages ? ' disabled' : '') + ' onclick="loadCalls(' + pages + ')">末页</button>' +
-    '<span class="muted" style="font-size:12px;margin-left:8px">第 ' + CALLS.page + ' / ' + pages +
-      ' 页 · 共 ' + total + ' 条</span>' +
-    '<input id="callsJump" type="number" min="1" max="' + pages + '" placeholder="页"' +
+    '<button' + (REQ.page >= pages ? ' disabled' : '') + ' onclick="loadRequests(' + (REQ.page + 1) + ')">' + L('下一页', 'Next') + '</button>' +
+    '<button' + (REQ.page >= pages ? ' disabled' : '') + ' onclick="loadRequests(' + pages + ')">' + L('末页', 'Last') + '</button>' +
+    '<span class="muted" style="font-size:12px;margin-left:8px">' +
+      L('第 ' + REQ.page + ' / ' + pages + ' 页 · 共 ' + total + ' 条',
+        'Page ' + REQ.page + ' / ' + pages + ' · ' + total + ' requests') + '</span>' +
+    '<input id="reqJump" type="number" min="1" max="' + pages + '" placeholder="' + L('页', 'page') + '"' +
       ' style="width:64px;height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text)"' +
-      ' onkeydown="if(event.key===\'Enter\')jumpCalls()">' +
-    '<button onclick="jumpCalls()">跳转</button>' +
+      ' onkeydown="if(event.key===\'Enter\')jumpRequests()">' +
+    '<button onclick="jumpRequests()">' + L('跳转', 'Go') + '</button>' +
     '</div>';
-  $('#page-calls').innerHTML =
+  const note = L(
+    '数据来源：agy 会话库（gen_metadata + steps），不是 cli 运行日志——每个模型请求一行，按会话记录的真实 token 统计。' +
+      '缓存写入 agy 不记录；成本按公开价目表折算。首字 ≈ 上一次落盘到本次创建的间隔（含客户端组装，偏高）；' +
+      '总耗时 ≈ 本次创建到落盘；速度 ≈ 输出 ÷ 总耗时（含首字等待，偏低）；带 ≈ 的均为时间戳估算值。点任意行可打开该会话。',
+    'Source: the local agy conversation store (gen_metadata + steps), one row per model request — not the cli log. ' +
+      'agy does not report cache writes; costs are estimated from a public price table. TTFT ≈ gap from the previous ' +
+      'checkpoint write to this request start (includes client assembly, hence an upper bound); Duration ≈ start to ' +
+      'checkpoint write; Speed ≈ output / duration (includes TTFT wait, hence a lower bound). Values marked ≈ are ' +
+      'timestamp estimates. Click a row to open that conversation.');
+  $('#page-requests').innerHTML =
     '<div class="am-dash-head">' +
-      '<div><h1 class="am-page-title">调用记录</h1>' +
-      '<div class="am-page-sub">来自 agy 运行日志 · 账号按日志里的登录身份归属 · 日志 ' + d.files + ' 份</div></div>' +
-      '<div class="am-head-actions"><button class="am-btn-primary" onclick="loadCalls()">刷新</button></div>' +
+      '<div><h1 class="am-page-title">' + L('请求日志', 'Request Logs') + '</h1>' +
+      '<div class="am-page-sub">' +
+        L('逐请求账本 · 数据来自 agy 会话库 · 窗口 ' + rangeText + ' · 共 ' + total + ' 条',
+          'Per-request ledger · from the agy conversation store · window ' + rangeText + ' · ' + total + ' requests') +
+      '</div></div>' +
+      '<div class="am-head-actions"><button class="am-btn-primary" onclick="loadRequests(REQ.page)">' +
+        L('刷新', 'Refresh') + '</button></div>' +
     '</div>' +
     '<div class="am-stat-row">' +
-      callStat('activity', 'blue', dTotals.today || 0, '今日调用', '生成 ' + (dTotals.generate || 0) + ' · 会话 ' + (dTotals.sessions || 0)) +
-      callStat('terminal', 'green', dTotals.window || 0, '近 ' + CALLS.days + ' 天调用', '最近一次 ' + esc(dTotals.last_call_text || '—')) +
-      callStat('alert', 'amber', dTotals.failed || 0, '失败调用', dTotals.failed ? '筛「仅看失败」查看原因' : '无失败') +
-      callStat('check', 'cyan', (dTotals.success_rate == null ? '—' : dTotals.success_rate + '%'), '成功率', '生成失败 ' + (dTotals.gen_failed || 0)) +
+      reqStat('activity', 'blue', total, L('请求数', 'Requests'),
+        L('今日 ' + (st.today || 0) + ' · 近 7 天 ' + (st.week || 0),
+          'today ' + (st.today || 0) + ' · 7 days ' + (st.week || 0))) +
+      reqStat('terminal', 'green', (d.models || []).length, L('模型', 'Models'), L('按会话记录的实际模型', 'actual models seen in sessions')) +
+      reqStat('gauge', 'amber', '$' + Number(st.cost || 0).toFixed(2), L('成本合计', 'Total cost'),
+        L('≈ 按公开价目表折算，非官方账单', '≈ from a public price table, not an official bill')) +
+      reqStat('sparkles', 'cyan', reqSpeed(st.avg_speed), L('平均速度', 'Avg speed'),
+        L('缓存命中均值 ', 'avg cache hit ') + reqPct(st.avg_hit)) +
     '</div>' +
     '<div class="toolbar" style="margin-top:12px">' +
-      '<select onchange="CALLS.account=this.value;CALLS.page=1;loadCalls()">' +
-        '<option value="">全部账号</option>' + accounts + '</select>' +
-      '<select onchange="CALLS.kind=this.value;CALLS.page=1;loadCalls()">' +
-        [['', '全部调用'], ['generate', '模型生成'], ['other', '鉴权/模型列表等'], ['failed', '仅看失败']].map(p =>
-          '<option value="' + p[0] + '"' + (CALLS.kind === p[0] ? ' selected' : '') + '>' + p[1] + '</option>').join('') +
+      '<select onchange="REQ.model=this.value;REQ.page=1;loadRequests()">' +
+        '<option value="">' + L('全部模型', 'All models') + '</option>' + modelOpts + '</select>' +
+      '<select onchange="REQ.days=+this.value;REQ.page=1;loadRequests()">' +
+        [[1, L('今天', 'Today')], [7, L('近 7 天', 'Last 7 days')], [30, L('近 30 天', 'Last 30 days')], [0, L('全部', 'All')]]
+          .map(p => '<option value="' + p[0] + '"' + (REQ.days === p[0] ? ' selected' : '') + '>' + p[1] + '</option>').join('') +
       '</select>' +
-      '<select onchange="CALLS.days=+this.value;CALLS.page=1;loadCalls()">' +
-        [[1, '今天'], [7, '近 7 天'], [30, '近 30 天'], [90, '近 90 天']].map(p =>
-          '<option value="' + p[0] + '"' + (CALLS.days === p[0] ? ' selected' : '') + '>' + p[1] + '</option>').join('') +
+      '<select onchange="REQ.size=+this.value;REQ.page=1;loadRequests()">' +
+        [[25, L('每页 25', '25 / page')], [50, L('每页 50', '50 / page')], [100, L('每页 100', '100 / page')], [200, L('每页 200', '200 / page')]]
+          .map(p => '<option value="' + p[0] + '"' + (REQ.size === p[0] ? ' selected' : '') + '>' + p[1] + '</option>').join('') +
       '</select>' +
-      '<select onchange="CALLS.size=+this.value;CALLS.page=1;loadCalls()">' +
-        [[50, '每页 50'], [100, '每页 100'], [200, '每页 200']].map(p =>
-          '<option value="' + p[0] + '"' + (CALLS.size === p[0] ? ' selected' : '') + '>' + p[1] + '</option>').join('') +
-      '</select>' +
-      '<button onclick="loadCalls()">刷新</button>' +
-      '<span class="muted" style="margin-left:auto;font-size:12px">本页 ' + (d.calls || []).length + ' / ' + total +
-      ' 条 · 失败 ' + ((d.stats || {}).totals || {}).failed + ' · 成功率 ' +
-      (((d.stats || {}).totals || {}).success_rate == null ? '-' : ((d.stats || {}).totals).success_rate + '%') +
-      ' · 日志 ' + d.files + ' 份</span>' +
+      '<button onclick="loadRequests(REQ.page)">' + L('刷新', 'Refresh') + '</button>' +
+      '<span class="muted" style="margin-left:auto;font-size:12px">' +
+        L('本页 ' + (d.rows || []).length + ' / ' + total + ' 条 · 平均成本 ' + reqCost(st.avg_cost),
+          'this page ' + (d.rows || []).length + ' / ' + total + ' · avg cost ' + reqCost(st.avg_cost)) +
+      '</span>' +
     '</div>' +
-    '<div class="card" style="padding:4px 0 0"><div class="table-wrap"><table><thead><tr><th>时间</th><th>账号</th><th>类型</th>' +
-      '<th>模型</th><th>状态</th><th>会话</th><th>session</th></tr></thead><tbody>' +
-      (rows || '<tr><td colspan="7" class="empty">没有调用记录</td></tr>') +
+    '<div class="card" style="padding:4px 0 0"><div class="table-wrap"><table class="req-table"><thead><tr>' +
+      '<th>' + L('时间', 'Time') + '</th><th>' + L('应用', 'App') + '</th><th>' + L('供应商', 'Provider') + '</th>' +
+      '<th>' + L('模型', 'Model') + '</th><th class="num">' + L('成本', 'Cost') + '</th>' +
+      '<th class="num">' + L('新增输入', 'New input') + '</th><th class="num">' + L('输出', 'Output') + '</th>' +
+      '<th class="num">' + L('缓存命中', 'Cache hit') + '</th><th class="num">' + L('缓存写入', 'Cache write') + '</th>' +
+      '<th class="num">' + L('命中率', 'Hit rate') + '</th><th class="num">' + L('速度', 'Speed') + '</th>' +
+      '<th class="num">' + L('首字', 'TTFT') + '</th><th class="num">' + L('总耗时', 'Duration') + '</th>' +
+      '<th>' + L('会话', 'Session') + '</th>' +
+      '</tr></thead><tbody>' +
+      (rows || '<tr><td colspan="14" class="empty">' + L('这个窗口没有请求记录', 'No requests in this window') + '</td></tr>') +
       '</tbody></table></div>' +
     pager +
     '</div>' +
-    '<div class="notice">数据来源：' + esc(d.log_dir) + '。账号按该日志里的登录身份归属；「生成」= streamGenerateContent / generateContent。</div>';
+    '<div class="notice">' + esc(note) + '</div>';
 }
 
 /* ============================== 用量统计 ============================== */
@@ -5855,7 +5910,7 @@ function renderUsage() {
       '<div class="table-wrap"><table><thead><tr><th>项目</th><th>生成</th><th>Token</th><th>占比</th><th>估算</th></tr></thead>' +
       '<tbody>' + projRows + '</tbody></table></div></div>' : '') +
     '<div class="card" style="margin-top:14px"><div class="notice">'
-      + '请求级明细与失败排查在 <a href="#/calls" style="color:var(--cyan)">调用记录</a>；'
+      + '逐请求的成本与耗时在 <a href="#/requests" style="color:var(--cyan)">请求日志</a>；'
       + '每个账号的额度在 <a href="#/accounts" style="color:var(--cyan)">账号</a>。</div></div>'
     ) : '');
 }
@@ -5899,7 +5954,7 @@ function renderSettings() {
         row('系统通知', '切号完成 / 配额不足 / 切换被旧会话撤销时弹 Windows 通知', toggle('notify', '系统通知')) +
         row('重启 agy 会话', '原地重启：herdr/tmux 在同一个 pane 里续接；裸终端才开新窗口', '<button class="am-btn-ghost warn" onclick="restartAgy(this)">重启 (' + (st.running_count || 0) + ')</button>') +
         row('清空额度快照', '删除本地 quota_history.jsonl（用量趋势重置）', '<button class="am-btn-ghost danger" onclick="clearHistory(this)">清空</button>') +
-        row('重新扫描日志', '清空解析缓存，重新统计调用记录', '<button class="am-btn-ghost" onclick="reloadAll(this)">重新扫描</button>') +
+        row('重新扫描日志', '清空解析缓存，重新统计请求日志', '<button class="am-btn-ghost" onclick="reloadAll(this)">重新扫描</button>') +
       '</div>';
   } else if (SETTINGS_TAB === 'account') {
     body =
@@ -5945,10 +6000,10 @@ function renderSettings() {
   } else {
     body =
       '<div class="am-panel"><div class="am-panel-h">' + icon('info') + '<span>关于 agy-switch</span></div>' +
-        '<div class="notice" style="margin-top:0">按 REA 逆向分析结果，只保留切号与用量相关能力：<b>仪表盘 / 账号 / 调用记录 / 用量统计 / 设置</b>；' +
+        '<div class="notice" style="margin-top:0">只保留切号与用量相关能力：<b>仪表盘 / 账号 / 请求日志 / 用量统计 / 设置</b>；' +
         '反代（proxy）、中转站（apikey.fun）、User Tokens、安全风控等模块全部不移植。</div>' +
         '<div class="notice">视觉与信息结构参考 Antigravity-Manager（CC BY-NC-SA 4.0）；本工具以 CC BY-NC-SA 4.0 发布，非商业使用。' +
-        '调用记录/用量统计改用本机 agy 日志与额度快照 —— agy 本地不记录 token 计数，所以统计维度是「调用次数 + token 账本 + 额度消耗」。</div>' +
+        '请求日志/用量统计改用本机 agy 会话库与额度快照 —— agy 本地不记录 token 计数，所以统计维度是「逐请求账本 + token 用量 + 额度消耗」。</div>' +
         row('agy 版本', '', '<span class="mono">' + esc(st.agy_version) + '</span>') +
         row('agy-switch 版本', '精简版', '<span class="mono">v' + esc(st.lite_version) + '</span>') +
         row('检查更新', '对比 git 远端最新 tag（不自动升级）', '<button class="am-btn-ghost" onclick="checkUpdate(this)">检查</button>') +
@@ -6375,16 +6430,16 @@ function showModal(html) {
 function closeModal() { $('#modal-root').innerHTML = ''; }
 setInterval(() => {
   if (document.hidden) return;
-  // 调用记录/用量页不跟着心跳重绘：翻页和滚动位置不该被后台刷新打断
-  refreshState(false, { keepPage: ROUTE === 'calls' || ROUTE === 'usage' }).catch(() => {});
+  // 请求日志/用量页不跟着心跳重绘：翻页和滚动位置不该被后台刷新打断
+  refreshState(false, { keepPage: ROUTE === 'requests' || ROUTE === 'usage' }).catch(() => {});
 }, 30000);
 boot();
 </script></body></html>
 """
 
 
-# ---------------------------------------------------------------- 调用记录 / 用量 / 设置
-# REA 分析 Antigravity-Manager v5.0.4 后：精简版保留「仪表盘/账号/调用记录/用量统计/设置」，
+# ---------------------------------------------------------------- 请求日志 / 用量 / 设置
+# REA 分析 Antigravity-Manager v5.0.4 后：精简版保留「仪表盘/账号/请求日志/用量统计/设置」，
 # 数据源换成本机 agy 运行日志 + 额度快照（agy 本地不落 token 计数，详见 docs/design/am-rea.md）。
 
 LOG_DIR = Path(os.environ.get("AGY_LOG_DIR", HOME / ".gemini" / "antigravity-cli" / "log"))
@@ -7665,6 +7720,203 @@ def agy_token_events(days: int = 7, limit: int = 200) -> dict:
             k: round(v.get("cost") or 0, 2) for k, v in agg["days_data"].items()},
         "note": "逐请求数据来自会话库 gen_metadata。速度/耗时是估算值（相邻生成步骤的时间差），"
                 "含排队与首字等待，因此耗时为上限、TPS 为下限；agy 原始记录不含精确的 TTFT。",
+    }
+
+
+_REQ_LOCK = threading.Lock()
+_REQ_FILE_CACHE: dict[str, tuple] = {}   # path -> (mtime, size, rows|False)
+
+
+def _step_timing(metadata):
+    """步骤时间戳：1=创建，6=流结束，7/8/32=落盘；返回 {字段号: epoch 秒}。"""
+    out = {}
+    for fn, wt, val in _parse_proto_fields(metadata or b""):
+        if fn not in (1, 6, 7, 8, 32) or wt != 2:
+            continue
+        sub = {}
+        for sfn, swt, sval in _parse_proto_fields(val):
+            if swt == 0:
+                sub[sfn] = sval
+        if 1 in sub:
+            out[fn] = sub[1] + sub.get(2, 0) / 1e9
+    return out
+
+
+def _gen_last_step(payload):
+    """generation payload 里的 last_step_index：本次回复写入前的最后一步。"""
+    for fn, wt, val in _parse_proto_fields(payload):
+        if fn != 20 or wt != 2:
+            continue
+        key = raw = None
+        for sfn, swt, sval in _parse_proto_fields(val):
+            if sfn == 1 and swt == 2:
+                key = sval
+            elif sfn == 2 and swt == 2:
+                raw = sval
+        if key == b"last_step_index" and raw:
+            try:
+                return int(bytes(raw).decode("ascii"))
+            except (ValueError, UnicodeDecodeError):
+                return None
+    return None
+
+
+def _load_agy_conv_requests(path: str):
+    """解析单个 conversation db -> 逐请求明细；False=打开/查询失败。
+
+    时间来源：gen_metadata 记录的模型/ token；steps 表 last_step_index+1 的
+    步骤时间戳（1=请求创建，6=流结束，7/8/32=落盘）。首字=上一条落盘到本条创建的
+    间隔（含客户端组装，上界）；总耗时=#6-#1；速度=输出/(总耗时)（含等待，下界）。
+    """
+    conn = None
+    try:
+        uri = "file:" + urllib.parse.quote(path) + "?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=1.5)
+        gen_rows = conn.execute("SELECT idx, data FROM gen_metadata ORDER BY idx ASC").fetchall()
+        try:
+            step_rows = conn.execute("SELECT idx, metadata FROM steps").fetchall()
+        except sqlite3.Error:
+            step_rows = []
+        try:
+            project = _agy_project_of(conn.execute("SELECT data FROM trajectory_metadata_blob").fetchall())
+        except sqlite3.Error:
+            project = ""
+    except Exception:
+        return False
+    finally:
+        if conn is not None:
+            conn.close()
+    steps = {}
+    for idx, meta in step_rows:
+        try:
+            steps[int(idx)] = _step_timing(meta)
+        except Exception:
+            continue
+    conv = os.path.splitext(os.path.basename(path))[0]
+    out = []
+    prev_end = None
+    for _idx, data in gen_rows:
+        if not data:
+            continue
+        payload = None
+        for fn, wt, val in _parse_proto_fields(data):
+            if fn == 1 and wt == 2:
+                payload = val
+                break
+        if payload is None:
+            continue
+        timing = {}
+        last_step = _gen_last_step(payload)
+        if last_step is not None:
+            timing = steps.get(last_step + 1) or {}
+        try:
+            fallback_ts = int(timing[1]) if timing.get(1) else None
+            parsed = _agy_gen_step(payload, fallback_ts=fallback_ts)
+        except Exception:
+            parsed = None
+        if not parsed:
+            continue
+        model, inp, out_tok, cached, thoughts, gen_ts = parsed
+        start = timing.get(1) or gen_ts
+        if not start:
+            continue
+        end = timing.get(6)
+        persists = [timing[k] for k in (7, 8, 32) if timing.get(k)]
+        persist = max(persists) if persists else end
+        total = (persist - start) if (persist and 0.05 <= persist - start <= 1800) else None
+        ttft = (start - prev_end) if (prev_end and 0 <= start - prev_end <= 600) else None
+        prev_end = persist or end or start
+        pin, pout, pcache = _model_price(model)
+        cost = (inp / 1e6 * pin + cached / 1e6 * pcache
+                + (out_tok + thoughts) / 1e6 * pout)
+        total_in = inp + cached
+        out_tokens = out_tok + thoughts
+        speed = (out_tokens / total) if (total and total > 0.2 and out_tokens >= 100) else None
+        out.append({
+            "ts": int(start),
+            "model": model,
+            "model_label": model_label(model),
+            "input": inp, "output": out_tok, "cached": cached, "thoughts": thoughts,
+            "tokens": total_in + out_tok + thoughts,
+            "cost": round(cost, 4),
+            "hit_rate": round(cached / total_in * 100, 1) if total_in else None,
+            "total": round(total, 2) if total else None,
+            "ttft": round(ttft, 2) if ttft is not None else None,
+            "speed": round(speed, 1) if speed else None,
+            "conv": conv, "project": project,
+        })
+    return out
+
+
+def agy_request_log(days: int = 7, page: int = 1, size: int = 50, model: str = "") -> dict:
+    """逐请求日志（时间倒序）：模型、token、成本、缓存命中率、速度/首字/总耗时估算。"""
+    global _REQ_FILE_CACHE
+    days = max(0, min(3650, int(days)))
+    size = max(1, min(500, int(size)))
+    page = max(1, int(page))
+    cutoff = 0.0 if days <= 0 else (datetime.now() - timedelta(days=days)).timestamp()
+    paths = []
+    for folder in _agy_conv_dirs():
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            continue
+        for name in names:
+            if not name.endswith(".db"):
+                continue
+            full = os.path.join(folder, name)
+            try:
+                st = os.stat(full)
+            except OSError:
+                continue
+            if st.st_mtime < cutoff - 2 * 86400:
+                continue
+            paths.append((full, st))
+    with _REQ_LOCK:
+        cache = dict(_REQ_FILE_CACHE)
+    rows = []
+    for full, st in paths:
+        item = cache.get(full)
+        if not item or item[0] != st.st_mtime or item[1] != st.st_size:
+            try:
+                data = _load_agy_conv_requests(full)
+            except Exception:
+                data = False
+            item = (st.st_mtime, st.st_size, data)
+            cache[full] = item
+        if item[2]:
+            rows.extend(item[2])
+    with _REQ_LOCK:
+        _REQ_FILE_CACHE = cache
+    rows = [r for r in rows if r["ts"] >= cutoff]
+    models = sorted({r["model"] for r in rows})
+    if model:
+        rows = [r for r in rows if r["model"] == model]
+    rows.sort(key=lambda r: r["ts"], reverse=True)
+    total = len(rows)
+    pages = max(1, (total + size - 1) // size)
+    page = min(page, pages)
+    start = (page - 1) * size
+    today0 = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    costs = [r["cost"] for r in rows]
+    hits = [r["hit_rate"] for r in rows if r["hit_rate"] is not None]
+    speeds = [r["speed"] for r in rows if r["speed"]]
+    return {
+        "ok": True, "days": days, "page": page, "size": size, "pages": pages, "total": total,
+        "models": models,
+        "model_options": [{"id": m, "label": model_label(m)} for m in models],
+        "rows": rows[start:start + size],
+        "stats": {
+            "today": sum(1 for r in rows if r["ts"] >= today0),
+            "week": sum(1 for r in rows if r["ts"] >= now() - 7 * 86400),
+            "cost": round(sum(costs), 2),
+            "avg_cost": round(sum(costs) / len(costs), 4) if costs else None,
+            "avg_hit": round(sum(hits) / len(hits), 1) if hits else None,
+            "avg_speed": round(sum(speeds) / len(speeds), 1) if speeds else None,
+        },
+        "note": "逐请求数据来自 agy 会话库 gen_metadata，时间来自 steps 时间戳。"
+                "首字 ≈ 上一条落盘到本条创建的间隔（含客户端组装，偏高）；"
+                "总耗时 ≈ 本条从创建到落盘；速度 ≈ 输出 / 总耗时（含首字等待，偏低）。",
     }
 
 
@@ -8970,6 +9222,17 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                 self._json(calls_payload(days=days, limit=limit, offset=offset,
                                          account=(qs.get("account") or "").strip(),
                                          kind=(qs.get("kind") or "").strip()))
+            elif path.path == "/api/requests":
+                qs = dict(urllib.parse.parse_qsl(path.query or ""))
+                try:
+                    raw_days = (qs.get("days") or "1").strip().lower()
+                    days = 0 if raw_days in ("all", "0") else max(1, min(3650, int(raw_days)))
+                    page = max(1, min(10 ** 6, int(qs.get("page", "1"))))
+                    size = max(1, min(500, int(qs.get("size", "50"))))
+                except ValueError:
+                    days, page, size = 1, 1, 50
+                self._json(agy_request_log(days=days, page=page, size=size,
+                                           model=(qs.get("model") or "").strip()))
             elif path.path == "/api/usage":
                 qs = dict(urllib.parse.parse_qsl(path.query or ""))
                 hours = 0
