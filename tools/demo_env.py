@@ -189,13 +189,24 @@ def step_meta(start: float, end: float, persist: float) -> bytes:
             pb(7, 2, ts_body(persist)) + pb(8, 2, ts_body(persist)) + pb(32, 2, ts_body(persist)))
 
 
+def duration_msg(ms: int) -> bytes:
+    return pb(1, 0, int(ms) // 1000) + pb(2, 0, (int(ms) % 1000) * 1_000_000)
+
+
 def gen_record(model: str, inp: int, out: int, cached: int, thoughts: int, ts: int, ref: int,
-               last_step: int = 0) -> bytes:
+               first_ms: int = 0, stream_ms: int = 0, last_step: int = 0) -> bytes:
     usage = pb(2, 0, inp) + pb(3, 0, out) + pb(5, 0, cached) + pb(9, 0, thoughts)
     clock = pb(4, 2, pb(1, 0, int(ts)))
     meta = pb(20, 2, pb(1, 2, b"last_step_index") + pb(2, 2, str(last_step).encode()))
-    step = pb(19, 2, model) + pb(4, 2, usage) + pb(9, 2, clock) + meta
+    timing = pb(11, 2, duration_msg(first_ms)) + pb(12, 2, duration_msg(stream_ms))
+    response_meta = pb(19, 2, model) + pb(21, 2, model.replace("-", " ").title())
+    step = response_meta + timing + pb(4, 2, usage) + pb(9, 2, clock) + meta
     return pb(1, 2, step) + pb(2, 2, pb_varint(ref))
+
+
+def gen_step_meta(step: int, ref: int, start: float, end: float, persist: float) -> bytes:
+    ref_msg = (pb(1, 2, b"demo-step-" + str(step).encode()) + pb(2, 0, step) + pb(3, 0, ref))
+    return step_meta(start, end, persist) + pb(20, 2, ref_msg)
 
 
 CONV_TITLES = [
@@ -209,22 +220,45 @@ CONV_TITLES = [
 
 
 def build_usage_db(path: Path, conv_idx: int, days_ago: int, events) -> None:
+    """原生会话库（模型 + 毫秒级首字/流式耗时）与 brain transcript（token 账本）。"""
     con = sqlite3.connect(str(path))
     try:
         con.execute("CREATE TABLE gen_metadata(idx INTEGER, data BLOB, size INTEGER)")
-        con.execute("CREATE TABLE steps(idx INTEGER, metadata BLOB)")
+        con.execute("CREATE TABLE steps(idx INTEGER, step_type INTEGER, metadata BLOB)")
         con.execute("CREATE TABLE trajectory_metadata_blob(data BLOB)")
         for i, (model, inp, out, cached, thoughts, ts, dur) in enumerate(events):
-            data = gen_record(model, inp, out, cached, thoughts, ts, i, last_step=i - 1)
+            first_ms = random.randint(1200, min(9000, max(1500, int(dur * 600))))
+            stream_ms = max(300, int(dur * 1000) - first_ms)
+            data = gen_record(model, inp, out, cached, thoughts, ts, i,
+                              first_ms=first_ms, stream_ms=stream_ms, last_step=i - 1)
             con.execute("INSERT INTO gen_metadata(idx, data, size) VALUES (?,?,?)", (i, data, len(data)))
-            con.execute("INSERT INTO steps(idx, metadata) VALUES (?,?)",
-                        (i, step_meta(ts, ts + dur, ts + dur + 0.2)))
+            con.execute("INSERT INTO steps(idx, step_type, metadata) VALUES (?,?,?)",
+                        (i, 15, gen_step_meta(i, i, ts, ts + dur, ts + dur + 0.2)))
         project = ["alpha", "beta", "gamma"][conv_idx % 3]
         con.execute("INSERT INTO trajectory_metadata_blob(data) VALUES (?)",
                     (b"\x12#file:///home/demo/projects/" + project.encode(),))
         con.commit()
     finally:
         con.close()
+    stamp = NOW_TS - days_ago * 86400
+    os.utime(path, (stamp, stamp))
+
+
+def build_transcript(conv_dir: Path, cid: str, days_ago: int, events) -> None:
+    """会话日志：一个模型请求一行，token 都在这里（与 cc-switch 的 agy 导入同源）。"""
+    logs = conv_dir.parent / "brain" / cid / ".system_generated" / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    lines = []
+    for step, (model, inp, out, cached, thoughts, ts, _dur) in enumerate(events):
+        created = datetime.fromtimestamp(ts, tz=timezone.utc)
+        lines.append(json.dumps({
+            "step_index": step, "source": "MODEL", "type": "PLANNER_RESPONSE",
+            "status": "DONE", "created_at": iso(created),
+            "input_tokens": inp, "output_tokens": out,
+            "cache_read_tokens": cached, "thinking": "" if not thoughts else "thinking...",
+        }, ensure_ascii=False))
+    path = logs / "transcript_full.jsonl"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     stamp = NOW_TS - days_ago * 86400
     os.utime(path, (stamp, stamp))
 
@@ -245,6 +279,7 @@ def build_conversations(gemini: Path) -> None:
                            int(inp * random.uniform(0.2, 0.85)), thoughts, int(ts), dur))
             ts += dur + random.uniform(1.5, 28.0)
         build_usage_db(conv_dir / f"{cid}.db", idx, idx + 1, events)
+        build_transcript(conv_dir, cid, idx + 1, events)
 
 
 def build_logs(gemini: Path) -> None:

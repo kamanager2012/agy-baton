@@ -88,15 +88,6 @@ def shoot(lang: str, port: int, root: Path, out: Path) -> list:
                 target = out / lang / f"{route}.png"
                 page.screenshot(path=str(target), full_page=True)
                 print(f"  {lang}/{route}.png -> {target}")
-                if route == "usage":
-                    # 明细页是逐请求表的入口，单独截一张供文档引用
-                    detail = page.get_by_role("button", name=re.compile("明细|Details"))
-                    if detail.count():
-                        detail.first.click()
-                        time.sleep(2.0)
-                        target = out / lang / "usage-detail.png"
-                        page.screenshot(path=str(target), full_page=True)
-                        print(f"  {lang}/usage-detail.png -> {target}")
             browser.close()
     finally:
         proc.terminate()

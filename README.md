@@ -43,11 +43,13 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
   （`fetchAvailableModels`）与重置倒计时。
 - **agy 资格预检**：被 Google 判定不可用（如地区限制）的账号会在 UI 标记；仍可 `--force` 切换。
 - **用量账本**：从 agy 会话库 `gen_metadata` 逆向解析真实 token 用量（输入 / 输出 / 缓存 / 思考），
-  成本按公开 API 单价估算；「明细」页新增逐请求明细（成本 / 新增输入 / 输出 / 缓存命中 / 缓存写入 /
-  命中率 / 速度 / 间隔 / 总耗时），带 ≈ 的为会话库步骤时间戳估算。
-  真实首字需要代理请求才能拿到，本项目明确不做反代，所以表里用「间隔」代替首字并注明口径。
-- **请求日志**：逐条调用审计，来自 agy 运行日志——时间 / 账号 / 类型 / 模型 / 状态 / 会话，
-  可按账号、类型（仅看失败）与天数筛选，分页浏览。
+  成本按公开 API 单价估算。
+- **请求日志**：按 cc-switch 用量页的形态做的逐请求账本——顶部「请求日志 / 供应商 / 模型」三个页签，
+  表列：时间 / 应用 / 供应商 / 模型 / 成本 / 新增输入 / 输出 / 缓存命中 / 缓存写入 / 命中率 / 速度 / 首字 /
+  总耗时，可按模型与时间范围筛选、分页，点一行回到该会话。
+  token 与时间来自 agy 会话日志 `transcript_full.jsonl`，模型和毫秒级首字 / 流式耗时来自会话库
+  `steps` + `gen_metadata`，与 cc-switch 的 agy 导入同源（见 NOTICE）。缓存写入 agy 不记录（—），
+  成本按公开价目表折算；速度 / 首字 / 总耗时不是代理实测，统一标 ≈。
 - **自动切号**：盯日志 429 或额度见底时自动切到更优账号，带冷却、连切上限、空闲保护、
   周额度保留和多种选号策略。
 - **单行状态**：`agy-switch statusline` 可接到 agy 的 statusLine。
@@ -160,8 +162,8 @@ agy-switch serve --open        # 或者只开浏览器标签页
 | --- | --- |
 | 仪表盘 | 账号健康环、额度族卡、最佳账号推荐、7 日调用、token 账本摘要、对话续接 |
 | 账号 | 分组 / 标签 / 筛选、卡片或列表、切换、详情（token 掩码，可展开/复制） |
-| 请求日志 | 逐条调用：时间 / 账号 / 类型 / 模型 / 状态 / 会话，按账号、类型、天数筛选，分页 |
-| 用量统计 | 趋势、24 小时分布、模型占比、分模型吞吐、成本、项目排行、额度快照；明细页含逐请求明细（成本 / 缓存 / 命中率 / 速度 / 间隔 / 总耗时） |
+| 请求日志 | 逐请求账本（请求日志 / 供应商 / 模型三个页签）：时间 / 应用 / 供应商 / 模型 / 成本 / 新增输入 / 输出 / 缓存命中 / 缓存写入 / 命中率 / 速度 / 首字 / 总耗时；按模型、时间筛选，分页，点行回会话 |
+| 用量统计 | 趋势、24 小时分布、模型占比、分模型吞吐、成本、项目排行、额度快照 |
 | 设置 | 通用 / 账号 / 高级 / 关于；语言、自动切号策略、并行实例、备份与自检 |
 
 页面右上角可切换明暗主题与中英文；检测到 agy 在跑时可一键「重启 agy 会话」。
@@ -195,7 +197,7 @@ systemctl --user restart agy-switch-ui.service
 | `~/.config/agy-switch/backups/` | 手动/升级备份（保留最近 10 份） |
 | `~/.config/agy-switch/profiles/` | 并行实例配置目录 |
 | `~/.gemini/antigravity-cli/antigravity-oauth-token` | agy 当前登录凭据（本工具原子替换） |
-| `~/.gemini/antigravity-cli/log/cli-*.log` | 请求日志来源（账号归属、失败原因） |
+| `~/.gemini/antigravity-cli/log/cli-*.log` | 仪表盘/设置里的调用次数、账号归属与失败诊断 |
 | `~/.gemini/antigravity-cli/conversations/*.db` | 对话与 token 用量来源（只读） |
 | `~/.gemini/antigravity-cli/conversation_summaries.db` | 对话列表（只读） |
 
@@ -230,7 +232,7 @@ systemctl --user restart agy-switch-ui.service
 | 切号后新会话还是旧账号 | `agy-switch list` 看「文件被改成 X」；`--restart` 抢占 |
 | 额度一直「未知 / 刷新中」 | `agy-switch doctor` 看额度接口与网络；`agy-switch refresh` 续期 |
 | Web UI 打不开 / 401 | 服务是否在跑、端口是否 3799；重启后令牌失效需刷新页面 |
-| 请求日志为空 | `AGY_LOG_DIR` 是否正确；agy 是否产生过 `cli-*.log` |
+| 请求日志为空 | `AGY_CONVERSATIONS_DIR` 是否正确；`<根>/brain/<会话>/.system_generated/logs/transcript_full.jsonl` 是否存在 |
 | 用量统计为空 | `AGY_CONVERSATIONS_DIR` 是否正确，或该账号还没有生成记录 |
 | 升级失败 | `./install.sh --rollback`；检查 `/healthz` 与 journal |
 

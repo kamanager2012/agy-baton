@@ -3,7 +3,12 @@
 ## 本项目 (agy-switch)
 
 多账号一键切换 Antigravity CLI（agy）的本地工具：账号库、凭据写入（对齐 Antigravity-Manager 的
-keyring + 文件凭据四步链）、额度监控、请求日志（解析 agy 本地日志）、逐请求用量明细（解析 agy 会话库）、原窗口 tmux 重启切换。
+keyring + 文件凭据四步链）、额度监控、请求日志（解析 agy 本地会话库）、原窗口 tmux 重启切换。
+
+请求日志的 agy 会话解析口径（transcript 里的 token / 时间 + `steps`/`gen_metadata` 里的模型与
+毫秒级首字 / 流式耗时，以及速度 / 首字的展示与估算规则）参考了同作者项目 **cc-switch**
+（https://github.com/kamanager2012/cc-switch）的 `session_usage_agy` 实现，按本项目的单文件、
+零依赖约束用 Python 重写；只读本地会话文件，不做任何反代。
 Python 标准库单文件实现，无 Rust/Tauri/反代。
 
 ## 借鉴来源：Antigravity-Manager
@@ -69,6 +74,11 @@ Attribution and license boundaries:
   component patterns, switching behaviour, and keyring/file credential chain are referenced at the
   design level; no source code is copied (upstream is React + Rust, this project is a single Python
   file with vanilla JS).
+- **cc-switch** (<https://github.com/kamanager2012/cc-switch>, author's own project): the agy
+  session-log parsing approach for the request log (tokens/timestamps from `transcript_full.jsonl`
+  plus models and millisecond first-token/streaming durations from `steps`/`gen_metadata`, and the
+  speed / TTFT display and estimation rules) is referenced and rewritten in Python for this
+  zero-dependency single file. Read-only local session files; no reverse proxy.
 - **TokDash** (author's own project, previously All Rights Reserved): the quota normalization model
   and conversation-store protobuf parsing were ported and relicensed by the author under
   CC BY-NC-SA 4.0 on 2026-11-24.

@@ -23,7 +23,7 @@ The documentation is split into usage, design, and audit layers. The main user-f
 
 | 中文 | English |
 | --- | --- |
-| [仪表盘](screenshots/zh/dashboard.png) · [账号](screenshots/zh/accounts.png) · [请求日志](screenshots/zh/requests.png) · [用量](screenshots/zh/usage.png)（[明细](screenshots/zh/usage-detail.png)） · [设置](screenshots/zh/settings.png) | [Dashboard](screenshots/en/dashboard.png) · [Accounts](screenshots/en/accounts.png) · [Request Logs](screenshots/en/requests.png) · [Usage](screenshots/en/usage.png) ([Details](screenshots/en/usage-detail.png)) · [Settings](screenshots/en/settings.png) |
+| [仪表盘](screenshots/zh/dashboard.png) · [账号](screenshots/zh/accounts.png) · [请求日志](screenshots/zh/requests.png) · [用量](screenshots/zh/usage.png) · [设置](screenshots/zh/settings.png) | [Dashboard](screenshots/en/dashboard.png) · [Accounts](screenshots/en/accounts.png) · [Request Logs](screenshots/en/requests.png) · [Usage](screenshots/en/usage.png) · [Settings](screenshots/en/settings.png) |
 
 ## 设计 / Design
 

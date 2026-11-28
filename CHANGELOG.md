@@ -5,6 +5,25 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.0.3（请求日志：按 cc-switch 用量页重做逐请求账本）
+
+- 「请求日志」页按 cc-switch 用量页的形态重做：顶部「请求日志 / 供应商 / 模型」三个页签（带计数），
+  请求日志页签是逐请求表，列：时间 / 应用 / 供应商 / 模型 / 成本 / 新增输入 / 输出 / 缓存命中 /
+  缓存写入 / 命中率 / 速度 / 首字 / 总耗时；点一行回到该会话。供应商 / 模型页签是各自汇总。
+- 数据源换成和 cc-switch 的 agy 导入同源的两处本地记录：
+  - `brain/<会话>/.system_generated/logs/transcript_full.jsonl`：`input_tokens`（新增输入，不含缓存）、
+    `cache_read_tokens`（缓存命中）、`output_tokens`、`created_at`；
+  - `conversations/<会话>.db`：`steps.metadata` 字段 20 引用 `gen_metadata`，字段 11 / 12 是
+    `google.protobuf.Duration` 的毫秒级首字 / 流式耗时，字段 19 / 21 是模型 id / 显示名。
+  首字和总耗时不再用「上一条日志落盘」的时间戳差值猜，而是原生记录里的精确毫秒（展示仍按
+  cc-switch 的会话日志口径标 ≈：不是代理实测）。
+- 展示口径对齐 cc-switch：今天只显示时刻、跨天显示 `MM-DD HH:MM`；token 上万压成 K/M
+  （不足 1 万带千分位）；命中率向下取一位小数（只有真 100% 才写 100%）；缓存写入 agy 不记录显示 —；
+  速度只估输出 ≥ 200 token 且耗时 ≥ 1 秒的请求；成本按公开价目表折算，不是官方账单。
+- 撤掉 1.0.2 里放进用量页「明细」的逐请求表——同一份数据不做两个完整组件，用量页恢复原样。
+- 文档、NOTICE（注明参考 cc-switch 的 `session_usage_agy`）、中英文案与截图同步；
+  请求日志单测按新数据源重写（总计 256）。
+
 ### 1.0.2（修正 1.0.1：请求日志恢复逐条调用，指标移入用量页）
 
 - 修正 1.0.1 的误改：**请求日志页恢复为逐条调用审计**——数据源仍是 agy 运行日志，
