@@ -55,10 +55,12 @@ when you juggle accounts or run out of quota.
 - **Eligibility pre-check** — accounts rejected by Google (e.g. region restrictions) are flagged;
   switching is still possible with `--force`.
 - **Usage ledger** — real token usage (input / output / cached / thoughts) parsed from the agy
-  conversation store (`gen_metadata`), costs estimated at public API prices.
-- **Request log** — one row per model request (time / model / cost / new input / output / cache hit /
-  hit rate / speed / TTFT / duration). Timestamps come from conversation step metadata; TTFT, duration,
-  and speed are marked ≈ with the note that they are estimated upper/lower bounds.
+  conversation store (`gen_metadata`), costs estimated at public API prices; the Details tab adds a
+  per-request table (cost / new input / output / cache hit / cache write / hit rate / speed / gap /
+  duration), where ≈ marks step-timestamp estimates. True TTFT requires proxying requests, which this
+  project deliberately does not do, so the table shows a documented "gap" instead.
+- **Request log** — per-call audit from agy runtime logs: time / account / type / model / status /
+  conversation, filterable by account, type (failures only) and day range, with pagination.
 - **Auto-switch** — on 429s in the log or exhausted 5-hour quota, switch to a better account with
   cooldown, hop limits, idle guard, weekly-quota reserve, and multiple selection strategies.
 - **Status line** — `agy-switch statusline` can feed agy's statusLine.
@@ -177,8 +179,8 @@ agy-switch serve --open        # or just open a browser tab
 | --- | --- |
 | Dashboard | Account health ring, quota family cards, best-account picks, 7-day calls, token ledger summary, conversation resume |
 | Accounts | Groups / tags / filters, card or list view, switching, details (masked token, reveal/copy) |
-| Request Logs | Per-request ledger: model / tokens / cache hit rate / cost / speed / TTFT / duration; filters, pagination, click a row to open the conversation |
-| Usage | Trends, 24-hour distribution, model share, per-model throughput, cost, project ranking, quota snapshots |
+| Request Logs | Per-call audit: time / account / type / model / status / conversation; filter by account, type and days, paginated |
+| Usage | Trends, 24-hour distribution, model share, per-model throughput, cost, project ranking, quota snapshots; the Details tab has a per-request table (cost / cache / hit rate / speed / gap / duration) |
 | Settings | General / Account / Advanced / About: language, auto-switch strategy, parallel instances, backup and self-check |
 
 The header toggles light/dark theme and Chinese/English; when agy is running you can restart its
@@ -214,7 +216,7 @@ hop limit, idle guard, and weekly-quota reserve. Every action is written to the 
 | `~/.config/agy-switch/backups/` | Manual / upgrade backups (newest 10 kept) |
 | `~/.config/agy-switch/profiles/` | Parallel-instance config directories |
 | `~/.gemini/antigravity-cli/antigravity-oauth-token` | Current agy credential (atomically replaced) |
-| `~/.gemini/antigravity-cli/log/cli-*.log` | Account attribution / failure diagnostics (the request log itself comes from the conversation store) |
+| `~/.gemini/antigravity-cli/log/cli-*.log` | Request-log source (account attribution, failure reasons) |
 | `~/.gemini/antigravity-cli/conversations/*.db` | Conversations and token usage (read-only) |
 | `~/.gemini/antigravity-cli/conversation_summaries.db` | Conversation list (read-only) |
 
@@ -253,7 +255,7 @@ See [SECURITY.md](SECURITY.md) for the threat model and vulnerability reporting.
 | New sessions still use the old account | `agy-switch list` shows "file changed by X"; use `--restart` |
 | Quota stuck at "unknown / refreshing" | `agy-switch doctor` for endpoint/network; `agy-switch refresh` |
 | Web UI unreachable / 401 | Is the service running on port 3799? A restart invalidates the token — reload the page |
-| Empty request log | Correct `AGY_CONVERSATIONS_DIR`? Does the conversation store contain `gen_metadata` rows? |
+| Empty request log | Correct `AGY_LOG_DIR`? Has agy produced `cli-*.log`? |
 | Empty usage stats | Correct conversation-store path, or no generation records yet |
 | Upgrade failed | `./install.sh --rollback`; check `/healthz` and the journal |
 

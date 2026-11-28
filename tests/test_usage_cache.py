@@ -89,7 +89,7 @@ class UsageCacheTest(unittest.TestCase):
     def test_event_reparse_updates_memory_cache(self):
         path = str(self.tmp / "conv.db")
         now = time.time()
-        payload = {"days": {}, "events": [(now, "gemini-4-neon", 100, 50, 10, 5, 2.0)]}
+        payload = {"days": {}, "events": [(now, "gemini-4-neon", 100, 50, 10, 5, 2.0, 0.5)]}
         calls = []
         agy.agy_token_usage = lambda days: {"totals": {"runs": 1}, "days_data": {}}
         agy._load_agy_conv_usage = lambda p: calls.append(p) or payload

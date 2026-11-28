@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""请求日志：逐请求解析（token/成本/缓存命中/首字/总耗时）与 API 载荷。"""
+"""用量页逐请求明细：会话库 steps 时间戳 -> 首字/总耗时/速度，以及 token/成本/命中率。"""
 import sqlite3
 import sys
 import tempfile
@@ -61,87 +61,77 @@ def build_db(path: Path, events) -> None:
                         (i, data, len(data)))
             con.execute("INSERT INTO steps(idx, metadata) VALUES (?,?)",
                         (i, step_meta(start, start + dur, start + dur + 0.2)))
-        con.execute("INSERT INTO trajectory_metadata_blob(data) VALUES (?)",
-                    (b"\x12#file:///home/demo/projects/alpha",))
         con.commit()
     finally:
         con.close()
 
 
-class RequestLogTest(unittest.TestCase):
+class UsageEventsTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-switch-reqlog-"))
-        self._orig_dirs = agy._agy_conv_dirs
+        self.tmp = Path(tempfile.mkdtemp(prefix="agy-switch-usage-events-"))
+        self._orig = {"dirs": agy._agy_conv_dirs, "disk": agy._USAGE_DISK}
         agy._agy_conv_dirs = lambda: [str(self.tmp)]
-        agy._REQ_FILE_CACHE = {}
+        agy._USAGE_DISK = {"loaded": True, "dirty": False}
+        agy._AGY_USAGE_FILE_CACHE = {}
+        agy._AGY_USAGE_AGG.clear()
 
     def tearDown(self):
-        agy._agy_conv_dirs = self._orig_dirs
-        agy._REQ_FILE_CACHE = {}
+        agy._agy_conv_dirs = self._orig["dirs"]
+        agy._USAGE_DISK = self._orig["disk"]
+        agy._AGY_USAGE_FILE_CACHE = {}
+        agy._AGY_USAGE_AGG.clear()
 
-    def test_rows_tokens_timing_and_stats(self):
+    def test_events_carry_tokens_cost_and_step_timing(self):
         t0 = NOW - 600
         build_db(self.tmp / "aaaaaaaa-1111-4111-8111-111111111111.db", [
             ("gemini-4-neon", 1000, 200, 8000, 100, t0, 5.0),
             ("claude-opus-5-5-high", 2000, 400, 12000, 50, t0 + 6.5, 20.0),
         ])
-        out = agy.agy_request_log(days=1, page=1, size=50)
-        self.assertEqual(out["total"], 2)
-        self.assertEqual(len(out["rows"]), 2)
-        self.assertEqual(out["models"], ["claude-opus-5-5-high", "gemini-4-neon"])
-        labels = {m["id"]: m["label"] for m in out["model_options"]}
-        self.assertEqual(labels["gemini-4-neon"], agy.model_label("gemini-4-neon"))
-        newest, older = out["rows"]
+        ev = agy.agy_token_events(days=1, limit=600)
+        rows = ev["rows"]
+        self.assertEqual(len(rows), 2)
+        newest, older = rows
         self.assertEqual(newest["model"], "claude-opus-5-5-high")
         self.assertEqual(newest["input"], 2000)
         self.assertEqual(newest["output"], 400)
         self.assertEqual(newest["cached"], 12000)
         self.assertAlmostEqual(newest["hit_rate"], round(12000 / 14000 * 100, 1))
-        self.assertAlmostEqual(newest["total"], 20.2, places=1)
-        self.assertAlmostEqual(newest["ttft"], 1.3, places=1)   # 6.5 - 5.2
-        self.assertAlmostEqual(newest["speed"], round((400 + 50) / 20.2, 1), places=1)
         self.assertGreater(newest["cost"], 0)
-        self.assertEqual(newest["conv"], "aaaaaaaa-1111-4111-8111-111111111111")
-        self.assertEqual(newest["project"], "/home/demo/projects/alpha")
-        self.assertEqual(older["model"], "gemini-4-neon")
-        self.assertIsNone(older["ttft"])                        # 第一条没有上一条
-        st = out["stats"]
-        self.assertEqual(st["today"], 2)
-        self.assertEqual(st["week"], 2)
-        self.assertGreater(st["cost"], 0)
+        self.assertIn(newest["dur"], (20, 21))                  # 时间戳是整秒
+        self.assertIn(newest["gap"], (1, 2))                    # 6.5 - 5.2，整秒截断
+        self.assertAlmostEqual(newest["speed"], round((400 + 50) / newest["dur"]), delta=1)
+        self.assertIsNone(older["gap"])                         # 第一条没有上一条落盘
+        self.assertIn(older["dur"], (5, 6))
 
-    def test_model_filter_paging_and_days(self):
+    def test_days_filter_and_model_performance(self):
         t0 = NOW - 600
         build_db(self.tmp / "bbbbbbbb-2222-4222-8222-222222222222.db", [
             ("gemini-4-neon", 1000, 200, 8000, 100, t0, 5.0),
             ("gemini-4-neon", 1100, 210, 8100, 110, t0 + 10, 5.0),
-            ("claude-opus-5-5-high", 2000, 400, 12000, 50, t0 + 30, 5.0),
         ])
-        page1 = agy.agy_request_log(days=1, page=1, size=2)
-        page2 = agy.agy_request_log(days=1, page=2, size=2)
-        self.assertEqual(page1["total"], 3)
-        self.assertEqual(page1["pages"], 2)
-        self.assertEqual(len(page1["rows"]), 2)
-        self.assertEqual(len(page2["rows"]), 1)
-        filtered = agy.agy_request_log(days=1, page=1, size=10, model="gemini-4-neon")
-        self.assertEqual(filtered["total"], 2)
-        self.assertTrue(all(r["model"] == "gemini-4-neon" for r in filtered["rows"]))
+        build_db(self.tmp / "cccccccc-3333-4333-8333-333333333333.db", [
+            ("gemini-4-carbon", 10, 10, 10, 0, NOW - 40 * 86400, 3.0),
+        ])
+        ev = agy.agy_token_events(days=1, limit=600)
+        self.assertTrue(all(r["ts"] >= NOW - 86400 for r in ev["rows"]))
+        perf = agy._model_performance(ev["rows"])
+        self.assertEqual(perf[0]["model"], "gemini-4-neon")
+        self.assertEqual(perf[0]["samples"], 2)
+        self.assertGreater(perf[0]["p50_tps"], 0)
 
-        old = self.tmp / "cccccccc-3333-4333-8333-333333333333.db"
-        build_db(old, [("gemini-4-carbon", 10, 10, 10, 0, NOW - 40 * 86400, 3.0)])
-        self.assertEqual(agy.agy_request_log(days=1, page=1, size=10)["total"], 3)
-        self.assertEqual(agy.agy_request_log(days=0, page=1, size=10)["total"], 4)
-
-    def test_broken_db_does_not_crash(self):
-        (self.tmp / "broken.db").write_bytes(b"not a sqlite database")
-        out = agy.agy_request_log(days=0, page=1, size=50)
-        self.assertEqual(out["total"], 0)
-        self.assertEqual(out["rows"], [])
-
-    def test_helpers_tolerate_empty_metadata(self):
+    def test_helpers_and_broken_db(self):
         self.assertEqual(agy._step_timing(b""), {})
         self.assertIsNone(agy._gen_last_step(b""))
-        self.assertFalse(agy._load_agy_conv_requests(str(self.tmp / "missing.db")))
+        broken = self.tmp / "broken.db"
+        broken.write_bytes(b"not a sqlite database")
+        self.assertFalse(agy._load_agy_conv_usage(str(broken)))
+        self.assertFalse(agy._load_agy_conv_usage(str(self.tmp / "missing.db")))
+        empty = self.tmp / "empty.db"
+        con = sqlite3.connect(str(empty))
+        con.execute("CREATE TABLE gen_metadata(idx INTEGER, data BLOB, size INTEGER)")
+        con.commit()
+        con.close()
+        self.assertIsNone(agy._load_agy_conv_usage(str(empty)))
 
 
 if __name__ == "__main__":
