@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# CI 不可用期间的本地门禁：推送前跑 ./check.sh（紧急可用 git push --no-verify 跳过）。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ -x ./check.sh ] || exit 0
+if ! ./check.sh >/tmp/agy-switch-pre-push.log 2>&1; then
+  echo "✗ check.sh 未通过，日志：/tmp/agy-switch-pre-push.log"
+  tail -15 /tmp/agy-switch-pre-push.log
+  echo "  确认无碍可跳过：git push --no-verify"
+  exit 1
+fi
+echo "✓ check.sh 通过"

@@ -1,0 +1,47 @@
+# 文档索引 / Documentation Index
+
+agy-switch 的文档分为「使用」「设计」「审计」三层。面向使用者的主文档是仓库根目录的
+[README.md](../README.md)（中文）与 [README.en.md](../README.en.md)（English）。
+
+The documentation is split into usage, design, and audit layers. The main user-facing documents are
+[README.md](../README.md) (Chinese) and [README.en.md](../README.en.md) (English).
+
+## 使用 / Usage
+
+| 文档 | 内容 |
+| --- | --- |
+| [README.md](../README.md) / [README.en.md](../README.en.md) | 安装、CLI、Web UI、自动切号、安全模型、排错 |
+| [CHANGELOG.md](../CHANGELOG.md) | 版本历史 |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | 开发、测试、发布流程 |
+| [SECURITY.md](../SECURITY.md) | 信任边界、漏洞报告 |
+| [NOTICE.md](../NOTICE.md) | 第三方来源与许可边界 |
+
+## 截图 / Screenshots
+
+`docs/screenshots/{zh,en}/` 下的仪表盘、账号、调用记录、用量、设置五页截图均由
+[`tools/screenshots.py`](../tools/screenshots.py) + 合成假数据生成，不含真实账号。
+
+| 中文 | English |
+| --- | --- |
+| [仪表盘](screenshots/zh/dashboard.png) · [账号](screenshots/zh/accounts.png) · [调用记录](screenshots/zh/calls.png) · [用量](screenshots/zh/usage.png) · [设置](screenshots/zh/settings.png) | [Dashboard](screenshots/en/dashboard.png) · [Accounts](screenshots/en/accounts.png) · [Call logs](screenshots/en/calls.png) · [Usage](screenshots/en/usage.png) · [Settings](screenshots/en/settings.png) |
+
+## 设计 / Design
+
+| 文档 | 内容 |
+| --- | --- |
+| [reverse-engineering](archive/readme-legacy-2026-11.md) | 早期逆向记录：凭据文件、OAuth 客户端、额度接口、切换生效时机（历史归档） |
+| [am-rea.md](design/am-rea.md) | Antigravity-Manager 源码 REA 与精简版取舍 |
+| [am-port.md](design/am-port.md) | AM 切号模块移植说明 |
+| [am-binary-rea.md](design/am-binary-rea.md) | agy 二进制取证（OAuth 客户端、接口形状） |
+| [compare-am.md](design/compare-am.md) | 与 AM 的逐项对比 |
+| [competitors.md](design/competitors.md) | 竞品与反代方案分析（明确不采用） |
+| [tokdash-port.md](design/tokdash-port.md) | TokDash 额度/用量模型移植说明 |
+| [archive/](archive/) | 旧版 README 等历史材料 |
+
+## 审计 / Audit
+
+| 文档 | 内容 |
+| --- | --- |
+| [audit-plan-2026-11-23](audit/audit-plan-2026-11-23.md) | 第一性原理审计计划 |
+| [audit-2026-11-26](audit/audit-2026-11-26.md) | 0.20.0 基线审计 |
+| [audit-2026-11-27](audit/audit-2026-11-27.md) | 生产级审计（A2 结论、P1/P2/P3 清单） |

@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""观测：请求计数、延迟分位、守夜状态进入 /api/health。"""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import agy_switch as agy  # noqa: E402
+
+
+class MetricsTest(unittest.TestCase):
+    def setUp(self):
+        agy._METRICS["requests"].clear()
+        agy._METRICS["latency"].clear()
+        agy._METRICS["watch"].clear()
+
+    def test_request_counting_and_latency(self):
+        agy._record_request(200, 3.14)
+        agy._record_request(200, 10.0)
+        agy._record_request(500, 7.5)
+        m = agy._http_metrics()
+        self.assertEqual(m["requests_total"], 3)
+        self.assertEqual(m["requests"]["200"], 2)
+        self.assertEqual(m["requests"]["500"], 1)
+        self.assertEqual(m["latency_ms"]["max"], 10.0)
+        self.assertEqual(m["latency_ms"]["samples"], 3)
+
+    def test_percentile(self):
+        self.assertIsNone(agy._percentile([], 0.5))
+        self.assertEqual(agy._percentile([1, 2, 3, 4], 0.5), 3)   # round(1.5) -> 2 -> 值 3
+        self.assertEqual(agy._percentile([5], 0.95), 5)
+
+    def test_health_payload_carries_http_metrics(self):
+        agy._record_request(200, 1.0)
+        payload = agy.health_payload()
+        self.assertGreaterEqual(payload["http"]["requests_total"], 1)
+        self.assertIn("watch", payload["http"])
+
+
+if __name__ == "__main__":
+    unittest.main()
