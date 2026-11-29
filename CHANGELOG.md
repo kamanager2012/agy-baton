@@ -5,6 +5,14 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.3.6（安全审计跟进）
+
+- 修复导入账号 id / 会话 id 进入内联事件造成的 DOM XSS：导入时拒绝引号、反斜杠、尖括号和控制字符；前端新增 `jsArg` 做 JS 字面量 + HTML 属性双重编码；复制命令用 `shQuote` 做 POSIX shell 引用。
+- 用量与请求日志缓存加上界：最多 600 个会话文件、每文件 2000 条事件；请求日志文件缓存 600；启动预热从 6 个窗口收敛为 1/7/30 天；请求日志解析前按 transcript mtime 跳过窗口外文件，避免会话多时每页重复解析旧文件。
+- `agy` 版本探测缓存加 6 小时 TTL 与二进制 mtime 失效；损坏缓存、候选路径失败或写盘失败不再影响版本显示。
+- 审计日志对 `token`/`authorization` 等秘密字段脱敏；账号复选框补 `aria-label`。
+- 测试：用量测试改用临时缓存路径，不再污染真实 `~/.cache/agy-switch`；请求日志测试固定到当日中午，消除午夜边界偶发失败；新增 8 个审计跟进回归测试，共 317 个。
+
 ### 1.3.5（用量统计可读性优化）
 
 - 「24 小时分布」从颜色热力块改为 24 根柱状图：柱高直接表示 token 用量，保留 0/6/12/18/23 时横向刻度，并显示峰值与合计。
