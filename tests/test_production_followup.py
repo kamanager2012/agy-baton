@@ -401,9 +401,12 @@ class FrontendContractTest(unittest.TestCase):
         self.assert_contains("syncLanguageFromState")
         self.assert_contains("row('语言'")
 
-    def test_today_metrics_only_render_for_today_range(self):
-        self.assert_contains("(todayOnly ? usageStat('activity'")
-        self.assert_contains("(todayOnly ? '今日 $'")
+    def test_usage_metric_cards_render_for_all_ranges(self):
+        self.assert_contains("usageStat('terminal', 'amber'")
+        self.assert_contains("usageStat('activity', 'blue'")
+        self.assert_contains("usageStat('gauge', 'cyan'")
+        self.assert_contains("usageStat('sparkles'")
+        self.assert_contains("todayOnly ? '今日 $'")
         self.assert_contains("am-stat-row cols-4")
 
     def test_long_range_usage_switches_to_monthly_and_heatmap(self):
@@ -412,9 +415,16 @@ class FrontendContractTest(unittest.TestCase):
         self.assert_contains("if (!hoursMode && labels.length > 30)")
         self.assert_contains("monthlyChart ? '按月 token'")
         self.assert_contains("labels.length <= 98 ? '13 周活跃点阵'")
-        self.assert_contains("const chartWidth = monthlyChart ? 0")
-        self.assert_contains("chart-scroll monthly-chart")
+        self.assert_contains("const chartClass = monthlyChart ? 'chart-scroll monthly-chart' : 'chart-scroll';")
+        self.assertNotIn("const chartWidth =", self.src)
         self.assert_contains("style=\"--weeks:' + weeks")
+
+    def test_usage_hour_distribution_uses_bar_chart(self):
+        # 24 小时分布用柱高表示用量，不再用颜色深浅。
+        self.assert_contains('class="hourbars"')
+        self.assert_contains("const HOUR_LABELS = [0, 6, 12, 18, 23]")
+        self.assertNotIn('class="heat"', self.src)
+        self.assert_contains("const tickEvery = Math.max(1, Math.ceil(chartRows.length / 12));")
 
     def test_wide_tables_and_usage_stats_are_responsive(self):
         self.assert_contains(".table-wrap{width:100%;overflow-x:auto")

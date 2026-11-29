@@ -613,6 +613,9 @@
                 word-break:break-all;opacity:.85}
   .modal .code{background:#0d1119;border:1px solid var(--line);border-radius:9px;padding:9px 12px;
         font-family:ui-monospace,Menlo,monospace;font-size:11.5px;word-break:break-all;color:#a9b6cc}
+  /* 窄屏时范围选择器可换行，刷新按钮保持正常高度 */
+  #page-usage .am-head-actions{flex-wrap:wrap}
+  #page-usage .am-head-actions .am-btn-primary{flex:none;white-space:nowrap}
   /* ---- 用量统计：token 账本 ---- */
   .tokbars{display:flex;align-items:flex-end;gap:6px;height:124px;padding-top:6px}
   .tokbars .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;
@@ -625,9 +628,24 @@
   .legend-row{display:flex;gap:14px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:10px}
   .legend-row .lg{display:flex;align-items:center;gap:5px}
   .legend-row .lg i{width:9px;height:9px;border-radius:2px;display:inline-block}
-  .heat{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;margin-top:6px}
-  .heat .hcell{height:46px;border-radius:3px;background:var(--blue)}
-  .heat-x{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:5px}
+  /* 用量图表：左边一条极简 y 轴 + 背景网格，柱高表示数值（cc-switch 风格） */
+  .chart-shell{display:flex;gap:7px;align-items:stretch;margin-top:2px}
+  .chart-y{width:44px;flex:none;display:flex;flex-direction:column;justify-content:space-between;
+           padding:6px 0 25px;text-align:right;font-size:9.5px;line-height:1;
+           font-family:ui-monospace,Menlo,monospace;color:var(--muted3)}
+  .chart-plot{flex:1;min-width:0;position:relative}
+  .chart-grid{position:absolute;left:0;right:0;top:6px;bottom:25px;display:flex;flex-direction:column;
+              justify-content:space-between;pointer-events:none}
+  .chart-grid i{border-top:1px dashed rgba(255,255,255,.075)}
+  html[data-theme="light"] .chart-grid i{border-color:rgba(15,23,42,.09)}
+  .chart-plot .chart-scroll,.chart-plot .tokbars,.chart-plot .bars{position:relative;z-index:1}
+  .chart-plot .tokbars,.chart-plot .bars,.chart-plot .hourbars{padding-left:8px;padding-right:8px}
+  .hourbars{display:flex;align-items:flex-end;gap:3px;height:106px;padding-top:6px;position:relative}
+  .hourbars .hb{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;
+                justify-content:flex-end;align-items:center;gap:5px}
+  .hourbars .hb i{display:block;width:100%;max-width:26px;border-radius:4px 4px 2px 2px;
+                  background:linear-gradient(180deg,#38bdf8,#2563eb);min-height:0}
+  .hourbars .hb b{height:13px;font-size:9.5px;font-weight:400;color:var(--muted3);white-space:nowrap}
   /* ---- tokdash 额度条：已用占比 ---- */
   .ubar{margin:6px 0}
   .uhead{display:flex;align-items:center;gap:8px;font-size:10.5px;
@@ -675,6 +693,9 @@
   .am-stat-ico.amber{background:rgba(245,158,11,.16);color:#f59e0b}
   .am-stat-val{font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.02em;
                font-variant-numeric:tabular-nums;color:var(--text)}
+  .usage-stat .am-stat-label{font-size:12.5px;margin:0}
+  .usage-stat .am-stat-val{font-size:31px;margin-top:2px;line-height:1.12}
+  .usage-stat .am-stat-sub{margin-top:8px}
   .am-stat-label{font-size:13px;color:var(--muted);margin-top:2px}
   .am-stat-sub{font-size:11.5px;color:var(--muted3);margin-top:6px}
   .am-stat-sub.ok{color:var(--green)}
@@ -782,7 +803,7 @@
   .mrow .mcost{width:64px;text-align:right;color:var(--cyan);font-family:ui-monospace,Menlo,monospace;font-size:11px}
   .heat13{display:grid;grid-template-columns:repeat(var(--weeks,13),minmax(0,1fr));
           grid-template-rows:repeat(7,minmax(0,1fr));gap:clamp(1px,.35vw,4px);
-          width:100%;max-width:1040px;aspect-ratio:var(--weeks,13)/7;margin:8px auto 6px}
+          width:100%;max-width:min(1040px,calc(var(--weeks,13) * 30px));aspect-ratio:var(--weeks,13)/7;margin:8px auto 6px}
   .heat13 .hcell13{border-radius:4px;width:100%;height:100%;min-width:0}
   .hcell13{display:inline-block;width:13px;height:13px;border-radius:3px}
   .hcell13.lv0{background:var(--track)}

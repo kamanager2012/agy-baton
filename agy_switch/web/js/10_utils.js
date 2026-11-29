@@ -86,6 +86,7 @@ const EN_TEXT = {
   '请求级明细与失败排查在': 'Request-level details and failure troubleshooting are in',
   '每个账号的额度在': 'Account quotas are in', '今日 Token': 'Today Tokens',
   '缓存命中率': 'Cache hit rate', '估算成本': 'Est. cost', '缓存节省': 'Cache savings',
+  '生成次数': 'Generations', '会话库逐次生成统计': 'From local conversation store',
   '按 API 单价': 'At API prices', '今日 $': 'Today $', '生成': 'Runs', '峰值': 'Peak',
   '今日': 'Today', '24 小时': '24 hours', '概览': 'Overview', '明细': 'Details',
   '按天': 'By day', '按公开 API 价估算': 'Estimated at public API prices',

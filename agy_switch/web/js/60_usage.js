@@ -187,9 +187,10 @@ function renderUsage() {
   }
   const dayTotals = chartRows.map(v => (v.in || 0) + (v.cached || 0) + (v.out || 0) + (v.thoughts || 0));
   const maxDayTok = Math.max.apply(null, dayTotals.concat([1]));
-  const chartWidth = monthlyChart ? 0 : labels.length * 22;
   const chartClass = monthlyChart ? 'chart-scroll monthly-chart' : 'chart-scroll';
-  const chartStyle = chartWidth ? ' style="width:' + chartWidth + 'px"' : '';
+  // 横轴标签抽稀：最多约 12 个刻度，避免 30 天时日期挤在一起或被裁切。
+  const tickEvery = Math.max(1, Math.ceil(chartRows.length / 12));
+  const showTick = i => chartRows.length <= 14 || i === 0 || i === chartRows.length - 1 || i % tickEvery === 0;
   const tokBars = chartRows.map((v, i) => {
     const tot = dayTotals[i] || 0;
     const H = 92;
@@ -199,15 +200,19 @@ function renderUsage() {
     return '<div class="col" title="' + v.key + '：' + fmtTokens(tot) + ' token">' +
       '<div class="stack">' + seg(v.in, 'seg-in') + seg(v.cached, 'seg-cache') +
       seg((v.out || 0) + (v.thoughts || 0), 'seg-out') + '</div>' +
-      '<b>' + esc(v.label) + '</b></div>';
+      '<b>' + (showTick(i) ? esc(v.label) : '&nbsp;') + '</b></div>';
   }).join('');
 
-  // ---- 24 小时热力
+  // ---- 24 小时分布：柱状图（高度表示用量，不再用颜色深浅）
   const hours = tk.hour_totals || new Array(24).fill(0);
-  const maxHour = Math.max.apply(null, hours.concat([1]));
-  const heat = hours.map((v, i) =>
-    '<div class="hcell" title="' + i + ' 点：' + fmtTokens(v) + ' token" style="opacity:' +
-    (v ? (0.18 + 0.82 * v / maxHour).toFixed(2) : 0.06) + '"></div>').join('');
+  const maxHour = Math.max.apply(null, hours.concat([0]));
+  const hourTotal = hours.reduce((a, b) => a + (b || 0), 0);
+  const HOUR_LABELS = [0, 6, 12, 18, 23];
+  const hourBars = hours.map((v, i) => {
+    const h = maxHour ? Math.max(v ? 2 : 0, Math.round((v || 0) / maxHour * 88)) : 0;
+    return '<div class="hb" title="' + i + ' 点：' + fmtTokens(v) + ' token">' +
+      '<i style="height:' + h + 'px"></i><b>' + (HOUR_LABELS.includes(i) ? i + ' 时' : '') + '</b></div>';
+  }).join('');
 
   // ---- 模型明细
   const modelRows = (tk.models || []).slice(0, 12).map(m => {
@@ -251,7 +256,7 @@ function renderUsage() {
     return '<div class="col" title="' + v.key + '：$' + value.toFixed(2) + '">' +
       '<b class="cv">' + (showCostLabel ? (value >= 100 ? '$' + Math.round(value) : value >= 1 ? '$' + value.toFixed(0) : '') : '') + '</b>' +
       '<i style="height:' + Math.max(2, Math.round(value / maxCost * 74)) + 'px"></i>' +
-      '<b>' + esc(v.label) + '</b></div>';
+      '<b>' + (showTick(i) ? esc(v.label) : '&nbsp;') + '</b></div>';
   }).join('');
 
   // ---- 逐请求明细（用量页「明细」用）
@@ -297,7 +302,6 @@ function renderUsage() {
   }).join('');
 
   const hitRate = tk.cache_hit_rate;
-  const unitCost = tk.total_tokens ? (tt.cost || 0) / tk.total_tokens * 1e6 : 0;
   // ---- 模型生态占比（Top 5）
   const mlabels = tk.model_labels || {};
   const allModels = tk.models || [];
@@ -313,7 +317,7 @@ function renderUsage() {
   // ---- 分模型吞吐（Top 3，与趋势桶同粒度）
   const top3 = allModels.slice(0, 3).map(m => m.model);
   const segCls = ['seg-in', 'seg-cache', 'seg-out'];
-  const modelStack = chartRows.length <= 31 ? chartRows.map(row => {
+  const modelStack = chartRows.length <= 31 ? chartRows.map((row, i) => {
     const dm = row.models || {};
     const vals = top3.map(mm => {
       const v = dm[mm] || {};
@@ -324,7 +328,7 @@ function renderUsage() {
     return '<div class="col" title="' + row.key + '：' + fmtTokens(tot) + ' token"><div class="stack">' +
       vals.map((v, i) => v ? '<i class="' + segCls[i] + '" style="height:' +
         Math.max(1, Math.round(v / tot * h)) + 'px"></i>' : '').join('') +
-      '</div><b>' + esc(row.label) + '</b></div>';
+      '</div><b>' + (showTick(i) ? esc(row.label) : '&nbsp;') + '</b></div>';
   }).join('') : '';
   const modelLegend = top3.map((mm, i) =>
     '<span class="lg"><i class="' + segCls[i] + '"></i>' + esc(mlabels[mm] || mm) + '</span>').join('');
@@ -336,7 +340,7 @@ function renderUsage() {
   const thrCard = '<div class="card"><h2>分模型 Token 吞吐 <span class="sub">Top 3 · ' +
     (monthlyChart ? '按月' : hoursMode ? '按小时' : '按天') + '</span></h2>' +
     (modelStack
-      ? '<div class="' + chartClass + '"><div class="tokbars"' + chartStyle + '>' + modelStack + '</div></div><div class="legend-row">' + modelLegend + '</div>'
+      ? '<div class="' + chartClass + '"><div class="tokbars">' + modelStack + '</div></div><div class="legend-row">' + modelLegend + '</div>'
       : '<div class="empty">当前区间过长（' + labels.length + ' 天），切到近 7 / 30 天查看</div>') +
     '</div>';
   // ---- 13 周活跃点阵
@@ -367,10 +371,9 @@ function renderUsage() {
         '<span class="muted">多</span><span class="muted" style="margin-left:auto">首次统计约 1 秒，之后走磁盘缓存</span></div></div>';
   }
   const usageStat = (iconName, tone, val, label, sub, subOk) =>
-    '<div class="am-stat">' +
-      '<div class="am-stat-top"><span class="am-stat-ico ' + tone + '">' + icon(iconName) + '</span></div>' +
-      '<div class="am-stat-val">' + val + '</div>' +
+    '<div class="am-stat usage-stat">' +
       '<div class="am-stat-label">' + label + '</div>' +
+      '<div class="am-stat-val">' + val + '</div>' +
       (sub ? '<div class="am-stat-sub ' + (subOk ? 'ok' : '') + '">' + sub + '</div>' : '') +
     '</div>';
   const tabBar = '<div class="seg" style="margin:0 0 14px">' +
@@ -389,39 +392,49 @@ function renderUsage() {
     '</div>' +
     tabBar +
     '<div class="am-stat-row cols-4">' +
-      (todayOnly ? usageStat('activity', 'blue', fmtTokens((today.in || 0) + (today.cached || 0) + (today.out || 0) + (today.thoughts || 0)),
-        '今日 Token', '输入 ' + fmtTokens(today.in) +
-        ' · 缓存 ' + fmtTokens(today.cached) + ' · 输出 ' + fmtTokens(today.out)) : '') +
-      (todayOnly ? '' : usageStat('gauge', 'cyan', fmtTokens(tk.total_tokens), (tk.all ? '全部' : rangeName) + ' Token',
-        '生成 ' + (tt.runs || 0).toLocaleString() + ' 次 · $' + unitCost.toFixed(2) + ' / 1M')) +
+      usageStat('terminal', 'amber', '$' + (tt.cost || 0).toFixed(2), '估算成本',
+        (todayOnly ? '今日 $' + (today.cost || 0).toFixed(2) + ' · ' : '') +
+        '按 API 单价 · 缓存节省 $' + (tt.saved || 0).toFixed(2), true) +
+      usageStat('activity', 'blue', (tt.runs || 0).toLocaleString(), '生成次数',
+        '会话库逐次生成统计') +
+      usageStat('gauge', 'cyan', fmtTokens(todayOnly
+          ? (today.in || 0) + (today.cached || 0) + (today.out || 0) + (today.thoughts || 0)
+          : tk.total_tokens),
+        todayOnly ? '今日 Token' : (tk.all ? '全部' : rangeName) + ' Token',
+        '输入 ' + fmtTokens(todayOnly ? today.in : tt.in) +
+        ' · 缓存 ' + fmtTokens(todayOnly ? today.cached : tt.cached) +
+        ' · 输出 ' + fmtTokens(todayOnly ? today.out : tt.out)) +
       usageStat('sparkles', (hitRate && hitRate >= 80) ? 'green' : 'amber',
         hitRate === null || hitRate === undefined ? '—' : hitRate.toFixed(1) + '%',
         '缓存命中率', '缓存读 ' + fmtTokens(tt.cached) + ' / 输入 ' + fmtTokens(tt.in), hitRate >= 80) +
-      usageStat('terminal', 'amber', '$' + (tt.cost || 0).toFixed(2), '估算成本',
-        (todayOnly ? '今日 $' + (today.cost || 0).toFixed(2) + ' · ' : '') + '按 API 单价') +
-      usageStat('download', 'green', '$' + (tt.saved || 0).toFixed(2), '缓存节省',
-        '缓存读按更低价计 · 命中 ' + (hitRate === null || hitRate === undefined ? '—' : hitRate.toFixed(1) + '%'), true) +
     '</div>' +
     (USAGE_TAB === 'overview' ? (
     ((USAGE.days === 1 && !hoursMode) ? '' : '<div class="grid two" style="margin-top:14px">' +
       '<div class="card"><h2>' + (monthlyChart ? '按月 token' : hoursMode ? '按小时 token' : '按日 token') + ' <span class="sub">' +
         (hoursMode ? '近 24 小时 · ' + labels.length + ' 个小时' : (tk.all ? '全部 ' + labels.length + ' 天' : '近 ' + (tk.days || USAGE.days) + ' 天')) + '</span></h2>' +
-        '<div class="' + chartClass + '"><div class="tokbars"' + chartStyle + '>' + (tokBars || '<div class="empty">暂无数据</div>') + '</div></div>' +
+        '<div class="chart-shell"><div class="chart-y"><span>' + fmtTokens(maxDayTok) + '</span><span>' + fmtTokens(maxDayTok / 2) + '</span><span>0</span></div>' +
+        '<div class="chart-plot"><div class="chart-grid"><i></i><i></i><i></i></div>' +
+        '<div class="' + chartClass + '"><div class="tokbars">' + (tokBars || '<div class="empty">暂无数据</div>') + '</div></div></div></div>' +
         '<div class="legend-row"><span class="lg"><i class="seg-in"></i>输入</span>' +
         '<span class="lg"><i class="seg-cache"></i>缓存读</span>' +
         '<span class="lg"><i class="seg-out"></i>输出+思考</span>' +
         '<span class="muted" style="margin-left:auto">峰值 ' + fmtTokens(maxDayTok) + '</span></div></div>' +
       '<div class="card"><h2>成本 · ' + (monthlyChart ? '按月' : hoursMode ? '按小时' : '按天') + ' <span class="sub">按公开 API 价估算</span></h2>' +
-        '<div class="' + chartClass + '"><div class="bars"' + chartStyle + '>' + (costBars || '<div class="empty">暂无数据</div>') + '</div></div>' +
+        '<div class="chart-shell"><div class="chart-y"><span>$' + maxCost.toFixed(maxCost >= 10 ? 0 : 2) + '</span><span>$' + (maxCost / 2).toFixed(maxCost >= 10 ? 0 : 2) + '</span><span>$0</span></div>' +
+        '<div class="chart-plot"><div class="chart-grid"><i></i><i></i><i></i></div>' +
+        '<div class="' + chartClass + '"><div class="bars">' + (costBars || '<div class="empty">暂无数据</div>') + '</div></div></div></div>' +
         '<div class="legend-row"><span class="muted">峰值 $' + maxCost.toFixed(2) + '</span>' +
         '<span class="muted" style="margin-left:auto">' +
         (tk.all ? '全部' : (hoursMode ? '24 小时' : USAGE.days + ' 天')) + '合计 $' +
         costVals.reduce((a, b) => a + b, 0).toFixed(2) + '</span></div></div>') +
     '</div>' +
     (hoursMode ? '' : '<div class="grid" style="margin-top:14px"><div class="card">' +
-      '<h2>24 小时分布 <span class="sub">全部模型</span></h2>' +
-      '<div class="heat">' + heat + '</div>' +
-      '<div class="heat-x"><span>0 时</span><span>6 时</span><span>12 时</span><span>18 时</span><span>23 时</span></div>' +
+      '<h2>24 小时分布 <span class="sub">全部模型 · ' + esc(hoursMode ? '近 24 小时' : rangeName) + '</span></h2>' +
+      (hourTotal ? '<div class="chart-shell"><div class="chart-y"><span>' + fmtTokens(maxHour) + '</span><span>' + fmtTokens(maxHour / 2) + '</span><span>0</span></div>' +
+        '<div class="chart-plot"><div class="chart-grid"><i></i><i></i><i></i></div>' +
+        '<div class="hourbars">' + hourBars + '</div></div></div>' : '<div class="empty">暂无小时数据</div>') +
+      '<div class="legend-row"><span class="muted">峰值 ' + fmtTokens(maxHour) + ' token</span>' +
+        '<span class="muted" style="margin-left:auto">合计 ' + fmtTokens(hourTotal) + ' token</span></div>' +
       '<div class="notice">' + esc(tk.note || '') + '</div></div></div>') +
     '<div class="' + (todayOnly ? 'grid' : 'grid two') + '" style="margin-top:14px">' +
       shareCard + (todayOnly ? '' : thrCard) +
