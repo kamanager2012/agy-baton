@@ -371,14 +371,15 @@ function renderAccounts() {
   }
   const cards = accs.map(a => {
     const s = statusOf(a);
+    const pools = poolBars(a) ||
+      '<div class="fam"><div class="muted" style="font-size:12px;padding:8px 0">额度刷新中…</div></div>';
     const body = a.ineligible_reason
       ? '<div class="inelig"><b>⛔ 账号无权限</b><span>' +
-          esc(shortInelig(a.ineligible_reason, a.ineligible_code)) + '</span>' + verifyBtn(a) + '</div>'
+          esc(shortInelig(a.ineligible_reason, a.ineligible_code)) + '</span>' + verifyBtn(a) + '</div>' +
+          (poolBars(a) ? quotaValueLine(a) + poolBars(a) : '')
       : (acctMode === 'pool'
-          ? quotaValueLine(a) + (familyGroups(a).length
-              ? familyBlocks(a, { hideModels: true })
-              : '<div class="fam"><div class="muted" style="font-size:12px;padding:8px 0">额度刷新中…</div></div>')
-          : amModelBars(a));
+          ? quotaValueLine(a) + pools
+          : ((a.models_flat || []).length ? amModelBars(a) : quotaValueLine(a)) + pools);
     const when = (a.calls && a.calls.last_text) ? twoLine(a.calls.last_text) : '从未使用';
     const icos =
       '<button class="icobtn" title="账号详情" data-id="' + esc(a.id) + '" onclick="showDetail(this.dataset.id)">' + ICO.info + '</button>' +
@@ -432,10 +433,12 @@ function renderAccounts() {
     '\';renderAccounts()">' + label + '<b>' + cnt('tier:' + k) + '</b></button>').join('');
   function accountRow(a) {
     const s = statusOf(a);
+    const poolsCompact = poolBars(a, { compact: true });
     const bars = a.ineligible_reason
       ? '<div class="linelig" title="' + esc(a.ineligible_reason) + '">⛔ ' +
-        esc(shortInelig(a.ineligible_reason, a.ineligible_code)) + verifyBtn(a) + '</div>'
-      : quotaValueLine(a) + miniWindows(a);
+        esc(shortInelig(a.ineligible_reason, a.ineligible_code)) + verifyBtn(a) + '</div>' +
+        (poolsCompact ? quotaValueLine(a) + poolsCompact : '')
+      : quotaValueLine(a) + (poolsCompact || miniWindows(a));
     const when = (a.calls && a.calls.last_text) ? twoLine(a.calls.last_text) : '从未使用';
     return '<tr' + (a.is_live ? ' class="live-row"' : '') + (a.disabled ? ' style="opacity:.55"' : '') + '>' +
       '<td style="width:34px;padding-left:14px"><input type="checkbox" class="acctchk" data-id="' + esc(a.id) + '"' +
@@ -476,7 +479,7 @@ function renderAccounts() {
     '<th style="width:34px;padding-left:14px"><input type="checkbox" class="acctchk" ' +
       (accs.length && accs.every(a => acctSel.has(a.id)) ? 'checked' : '') +
       ' onchange="selectAllAccts(this.checked)"></th><th>邮箱</th>' +
-    '<th style="width:40%">模型配额</th><th>最后使用</th><th style="width:120px">操作</th></tr></thead><tbody>' +
+    '<th style="width:40%">5H / 周配额</th><th>最后使用</th><th style="width:120px">操作</th></tr></thead><tbody>' +
     accs.map(accountRow).join('') + '</tbody></table></div></div>'
     : emptyHTML;
   $('#page-accounts').innerHTML =

@@ -538,6 +538,39 @@ function familyGroups(a) {
   });
   return out;
 }
+function poolBars(a, opts) {
+  // 账号页统一进度条：每个 fam（Gemini / Claude）都有 5H/周两条满宽进度条。
+  // 卡片用两族标题 + 逐行满宽条；列表用 2x2 紧凑网格，避免表格行过高。
+  const compact = !!(opts && opts.compact);
+  const fams = familyGroups(a);
+  if (!fams.length) return '';
+  const bar = (f, b) => {
+    const weekly = isWeeklyBucket(b);
+    const p = (b.disabled || b.remaining == null) ? null : Math.round(b.remaining * 100);
+    const cls = quotaColor(p);
+    const cd = b.reset ? resetCompact(b.reset) : '';
+    const label = weekly ? '周配额' : '5H';
+    const val = b.disabled ? '停用' : (p == null ? '—' : p + '%');
+    const name = compact
+      ? '<span class="dotm ' + f.dot + '"></span><span class="pbn">' +
+        esc(f.name.replace('/GPT', '')) + ' ' + label + '</span>'
+      : '<span class="pbn">' + label + '</span>';
+    return '<div class="pbar' + (compact ? ' pbcell' : '') + '"><div class="pbl">' + name +
+      (cd ? '<span class="pbr">R: ' + esc(cd) + '</span>' : '') +
+      '<b class="pbp ' + cls + '">' + val + '</b></div>' +
+      '<div class="ptr"><i class="b-' + cls + '" style="width:' +
+        (p == null ? 0 : Math.max(1.5, p)) + '%"></i></div></div>';
+  };
+  if (compact) {
+    return '<div class="poolbars compact grid">' +
+      fams.map(f => f.items.map(b => bar(f, b)).join('')).join('') + '</div>';
+  }
+  return '<div class="poolbars">' + fams.map(f => {
+    return '<div class="pbfam"><span class="dotm ' + f.dot + '"></span>' +
+      '<span class="pbfname">' + esc(famTitle(a, f.name)) + '</span></div>' +
+      f.items.map(b => bar(f, b)).join('');
+  }).join('') + '</div>';
+}
 function familyBlocks(a, opts) {
   const hideModels = !!(opts && opts.hideModels);
   return familyGroups(a).map(f => {

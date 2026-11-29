@@ -211,6 +211,24 @@
   .acct .mbar .tr i{display:block;height:100%;border-radius:99px}
   .acct .mbar .rs{text-align:right;font-size:10.5px;color:var(--muted2);margin-top:5px;
                   font-family:ui-monospace,Menlo,monospace}
+
+  /* ---- 账号页 5H / 周额度进度条：池/模型、列表/卡片共用 ---- */
+  .poolbars{display:flex;flex-direction:column;gap:9px;margin-top:9px}
+  .poolbars.compact{margin-top:6px}
+  .poolbars.compact.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+  .poolbars.compact .pbar .pbl{font-size:10px;line-height:1.25;margin-bottom:1px}
+  .poolbars.compact .pbar .pbn{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .poolbars.compact .pbar .pbr{font-size:9px}
+  .poolbars.compact .pbar .pbp{font-size:10.5px}
+  .pbfam{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:var(--muted);margin:1px 0 2px}
+  .pbfam .pbfname{color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pbar .pbl{display:flex;align-items:center;gap:5px;font-size:10.5px;line-height:1.35;margin-bottom:2px}
+  .pbar .pbn{color:var(--muted3);white-space:nowrap}
+  .pbar .pbr{margin-left:auto;color:var(--muted3);font-size:9.5px;font-family:ui-monospace,Menlo,monospace;white-space:nowrap}
+  .pbar .pbp{margin-left:5px;font-size:11px;font-weight:700;font-family:ui-monospace,Menlo,monospace;flex:none}
+  .pbar .pbp.emerald{color:#34d399}.pbar .pbp.amber{color:#fbbf24}.pbar .pbp.rose{color:#fb7185}.pbar .pbp.gray{color:var(--text3)}
+  .pbar .ptr{height:6px;border-radius:99px;background:var(--track);overflow:hidden}
+  .pbar .ptr i{display:block;height:100%;border-radius:99px;transition:width .7s ease-out}
   .acct .card-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;
                    gap:6px 8px;margin-top:auto;padding-top:14px}
   .acct .card-foot .when{font-size:10.5px;color:var(--muted3);line-height:1.45;white-space:nowrap}
