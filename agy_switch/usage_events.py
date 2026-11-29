@@ -364,6 +364,7 @@ def agy_token_events(days: int = 7, limit: int = 200) -> dict:
             break
     with mod_state._AGY_USAGE_LOCK:
         mod_state._AGY_USAGE_FILE_CACHE = cache
+    mod_usage_hours._trim_usage_file_cache()
     rows.sort(key=lambda r: r["ts"], reverse=True)
     return {
         "ok": True,

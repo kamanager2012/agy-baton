@@ -14,7 +14,8 @@ class UsageHoursTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="agy-switch-hours-"))
         (self.tmp / "conv.db").write_bytes(b"")
-        self._orig = {"dirs": agy._agy_conv_dirs, "load": agy._load_agy_conv_usage}
+        self._orig = {"dirs": agy._agy_conv_dirs, "load": agy._load_agy_conv_usage,
+                      "cache": agy.USAGE_CACHE_FILE}
         t = agy.now()
         # 事件元组和真实解析器 _load_agy_conv_usage 一致：6 个统计字段 + 总耗时 + 首字。
         # 回归：以前这里按 7 元组解包，真实数据是 8 元组，/api/usage?hours=24 直接 500。
@@ -28,12 +29,16 @@ class UsageHoursTest(unittest.TestCase):
         ]
         agy._agy_conv_dirs = lambda: [str(self.tmp)]
         agy._load_agy_conv_usage = lambda path: {"days": {}, "events": events}
+        agy.USAGE_CACHE_FILE = self.tmp / "usage-cache.json"
+        agy._USAGE_DISK.update({"loaded": False, "dirty": False})
         agy._AGY_USAGE_FILE_CACHE = {}
         agy._AGY_USAGE_AGG.clear()
 
     def tearDown(self):
         agy._agy_conv_dirs = self._orig["dirs"]
         agy._load_agy_conv_usage = self._orig["load"]
+        agy.USAGE_CACHE_FILE = self._orig["cache"]
+        agy._USAGE_DISK.update({"loaded": False, "dirty": False})
         agy._AGY_USAGE_FILE_CACHE = {}
         agy._AGY_USAGE_AGG.clear()
 

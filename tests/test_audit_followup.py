@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""审计跟进回归：导入 id XSS、缓存边界、版本缓存、审计日志与命令引用。"""
+import os
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import agy_switch as agy  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _cred_payload(aid: str) -> dict:
+    return {"version": 1, "accounts": [{
+        "id": aid, "email": "x@example.com",
+        "credential": {"token": {"access_token": "ya29.x", "refresh_token": "1//x"}},
+    }]}
+
+
+class ImportIdValidationTest(unittest.TestCase):
+    def test_rejects_ids_that_break_inline_event_context(self):
+        for aid in ("x');window.__xss=1;//", "x\" onmouseover=1", "x\\y",
+                    "x<y", "x\x00y", "x\x1fy", "x\u2028y"):
+            with self.subTest(aid=aid):
+                with self.assertRaises(ValueError):
+                    agy.import_store_payload(agy.empty_store(), _cred_payload(aid))
+
+    def test_accepts_existing_safe_id_shapes(self):
+        for aid in ("a1", "1234567890", "email:x@example.com", "sub-1_2.3"):
+            with self.subTest(aid=aid):
+                store = agy.empty_store()
+                out = agy.import_store_payload(store, _cred_payload(aid))
+                self.assertEqual(out["added"], ["x@example.com"])
+                self.assertIn(aid, store["accounts"])
+
+
+class FrontendEscapeContractTest(unittest.TestCase):
+    def test_dynamic_inline_values_use_jsarg_and_shell_quote(self):
+        utils = (ROOT / "agy_switch/web/js/10_utils.js").read_text("utf-8")
+        dash = (ROOT / "agy_switch/web/js/40_dashboard.js").read_text("utf-8")
+        actions = (ROOT / "agy_switch/web/js/80_actions.js").read_text("utf-8")
+        self.assertIn("function jsArg", utils)
+        self.assertIn("function shQuote", utils)
+        self.assertIn("copySwitchCmd(email)", utils)
+        self.assertIn("shQuote(email)", utils)
+        self.assertIn("moveAccount(' + jsArg(a.id)", dash)
+        self.assertIn("toggleAcctSel(' + jsArg(a.id)", dash)
+        self.assertIn("copyCmd(' + jsArg('agy --conversation ' + shQuote(c.id))", dash)
+        self.assertIn("rpResume(' + jsArg(c.id)", actions)
+        # 旧写法（把 HTML 转义后的值直接塞进 JS 单引号）必须绝迹。
+        for src in (dash, actions):
+            self.assertNotRegex(src, r"onclick=.*esc\(")
+            self.assertNotRegex(src, r"onchange=.*esc\(")
+
+
+class RequestLogPrefilterTest(unittest.TestCase):
+    def test_old_transcripts_are_not_parsed(self):
+        import tempfile as _tempfile
+        with _tempfile.TemporaryDirectory(prefix="agy-switch-req-prefilter-") as td:
+            root = Path(td)
+            conv = root / "conversations"
+            conv.mkdir()
+            calls = []
+
+            def fake_load(path):
+                calls.append(os.path.basename(path))
+                return []
+
+            for name, age in (("old", 10 * 86400), ("recent", 0)):
+                (conv / (name + ".db")).write_bytes(b"x")
+                tpath = root / "brain" / name / ".system_generated" / "logs" / "transcript_full.jsonl"
+                tpath.parent.mkdir(parents=True)
+                tpath.write_text("{}\n", "utf-8")
+                ts = time.time() - age
+                os.utime(tpath, (ts, ts))
+            orig_dirs, orig_load = agy._agy_conv_dirs, agy._load_agy_conv_requests
+            agy._agy_conv_dirs = lambda: [str(conv)]
+            agy._load_agy_conv_requests = fake_load
+            try:
+                out = agy.agy_request_log(days=1, page=1, size=10)
+            finally:
+                agy._agy_conv_dirs, agy._load_agy_conv_requests = orig_dirs, orig_load
+            self.assertTrue(out["ok"])
+            self.assertEqual(calls, ["recent.db"])
+
+
+class CacheBoundTest(unittest.TestCase):
+    def setUp(self):
+        self._orig_usage = (agy._AGY_USAGE_FILE_CACHE, agy._AGY_USAGE_AGG)
+        self._orig_limits = (agy._AGY_USAGE_CACHE_MAX_FILES, agy._AGY_USAGE_CACHE_MAX_EVENTS)
+        self._orig_req = agy._REQ_FILE_CACHE
+        self._orig_req_limit = agy._REQ_CACHE_MAX_FILES
+
+    def tearDown(self):
+        agy._AGY_USAGE_FILE_CACHE, agy._AGY_USAGE_AGG = self._orig_usage
+        agy._AGY_USAGE_CACHE_MAX_FILES, agy._AGY_USAGE_CACHE_MAX_EVENTS = self._orig_limits
+        agy._REQ_FILE_CACHE = self._orig_req
+        agy._REQ_CACHE_MAX_FILES = self._orig_req_limit
+
+    def test_usage_file_cache_keeps_newest_and_caps_events(self):
+        agy._AGY_USAGE_CACHE_MAX_FILES = 2
+        agy._AGY_USAGE_CACHE_MAX_EVENTS = 2
+        agy._AGY_USAGE_FILE_CACHE = {
+            "/old": (1, 0, {"events": [(1, "m"), (2, "m"), (3, "m")]}),
+            "/mid": (2, 0, {"events": [(1, "m"), (2, "m"), (3, "m")]}),
+            "/new": (3, 0, {"events": [(1, "m"), (2, "m"), (3, "m")]}),
+        }
+        agy._trim_usage_file_cache()
+        self.assertEqual(set(agy._AGY_USAGE_FILE_CACHE), {"/mid", "/new"})
+        for path in ("/mid", "/new"):
+            events = agy._AGY_USAGE_FILE_CACHE[path][2]["events"]
+            self.assertEqual(len(events), 2)
+            self.assertEqual(events[-1][0], 3)
+
+    def test_request_file_cache_keeps_newest(self):
+        agy._REQ_CACHE_MAX_FILES = 2
+        agy._REQ_FILE_CACHE = {
+            "/old": (((1, 0), None), [{"i": 1}]),
+            "/mid": (((2, 0), None), [{"i": 2}]),
+            "/new": (((3, 0), None), [{"i": 3}]),
+        }
+        agy._trim_req_file_cache()
+        self.assertEqual(set(agy._REQ_FILE_CACHE), {"/mid", "/new"})
+
+
+class AgyVersionCacheTest(unittest.TestCase):
+    def test_binary_newer_than_cache_invalidates_version(self):
+        with tempfile.TemporaryDirectory(prefix="agy-switch-version-") as td:
+            cache_dir = Path(td)
+            static = cache_dir / "agy-version"
+            static.write_text("1.5.15", "utf-8")
+            now = time.time()
+            os.utime(static, (now, now))  # TTL 内；失效必须由 binary mtime 触发
+            binary = cache_dir / "agy"
+            binary.write_text("#!/bin/sh\necho 1.5.20\n", "utf-8")
+            binary.chmod(0o755)
+            os.utime(binary, (now + 5, now + 5))
+            with mock.patch("agy_switch.state.CACHE_DIR", cache_dir), \
+                 mock.patch("agy_switch.quota.shutil.which", return_value=str(binary)), \
+                 mock.patch("agy_switch.quota.subprocess.run",
+                            return_value=mock.Mock(stdout="1.5.20\n", stderr="")):
+                self.assertEqual(agy.agy_version(), "1.5.20")
+            self.assertEqual(static.read_text("utf-8").strip(), "1.5.20")
+
+    def test_corrupt_cache_does_not_break_version_lookup(self):
+        with tempfile.TemporaryDirectory(prefix="agy-switch-version-") as td:
+            cache_dir = Path(td)
+            static = cache_dir / "agy-version"
+            static.write_bytes(b"\xff\xfe not utf8")
+            binary = cache_dir / "agy"
+            binary.write_text("#!/bin/sh\necho 1.5.20\n", "utf-8")
+            binary.chmod(0o755)
+            with mock.patch("agy_switch.state.CACHE_DIR", cache_dir), \
+                 mock.patch("agy_switch.quota.shutil.which", return_value=str(binary)), \
+                 mock.patch("agy_switch.quota.subprocess.run",
+                            return_value=mock.Mock(stdout="1.5.20\n", stderr="")):
+                self.assertEqual(agy.agy_version(), "1.5.20")
+            self.assertEqual(static.read_text("utf-8").strip(), "1.5.20")
+
+
+if __name__ == "__main__":
+    unittest.main()

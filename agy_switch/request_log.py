@@ -138,6 +138,27 @@ def _req_chunks(items, size):
 
 
 
+def _trim_req_file_cache() -> None:
+    """请求日志文件缓存也限制数量；调用方不能持锁。"""
+    with mod_state._REQ_LOCK:
+        cache = mod_state._REQ_FILE_CACHE
+        if len(cache) <= mod_state._REQ_CACHE_MAX_FILES:
+            return
+        def sig_key(item):
+            sig = item[1][0] if isinstance(item, (list, tuple)) and item else None
+            return sig[0] if isinstance(sig, (list, tuple)) and sig else 0
+        ordered = sorted(cache.items(), key=sig_key, reverse=True)
+        cache.clear()
+        cache.update(ordered[:mod_state._REQ_CACHE_MAX_FILES])
+
+
+def _request_transcript_path(path: str) -> str:
+    conv = os.path.splitext(os.path.basename(path))[0]
+    root = os.path.dirname(os.path.dirname(os.path.abspath(path)))  # antigravity-cli 根
+    return os.path.join(root, "brain", conv, ".system_generated", "logs",
+                        "transcript_full.jsonl")
+
+
 def _load_agy_conv_requests(path: str):
     """一个会话 = transcript_full.jsonl（token/时间）+ 原生库（模型与精确耗时）。
 
@@ -146,9 +167,7 @@ def _load_agy_conv_requests(path: str):
     steps.metadata 字段 20 引用的 gen_metadata 行（字段 11/12，毫秒精度）。
     """
     conv = os.path.splitext(os.path.basename(path))[0]
-    root = os.path.dirname(os.path.dirname(os.path.abspath(path)))  # antigravity-cli 根
-    tpath = os.path.join(root, "brain", conv, ".system_generated", "logs",
-                         "transcript_full.jsonl")
+    tpath = _request_transcript_path(path)
     try:
         tst = os.stat(tpath)
     except OSError:
@@ -195,6 +214,7 @@ def _load_agy_conv_requests(path: str):
     if not events:
         with mod_state._REQ_LOCK:
             mod_state._REQ_FILE_CACHE[path] = (sig, [])
+        _trim_req_file_cache()
         return []
 
     steps = {}
@@ -278,6 +298,7 @@ def _load_agy_conv_requests(path: str):
     rows.sort(key=lambda r: r["ts"], reverse=True)
     with mod_state._REQ_LOCK:
         mod_state._REQ_FILE_CACHE[path] = (sig, rows)
+    _trim_req_file_cache()
     return rows
 
 
@@ -338,6 +359,16 @@ def agy_request_log(days: int = 7, page: int = 1, size: int = 50, model: str = "
     rows = []
     skipped_files = 0
     for path in paths:
+        # 请求日志按天过滤；transcript 的 mtime 早于 cutoff 时，文件内所有事件
+        # 都不可能进入窗口，直接跳过，避免 >600 个会话时每页重复解析旧文件。
+        if cutoff:
+            try:
+                # 预留 1 小时余量，防止 cp -p/备份恢复把 mtime 回拨导致漏行；
+                # 多解析少量文件只会浪费一点 CPU，结果仍由 rows 的 ts 过滤决定。
+                if os.stat(_request_transcript_path(path)).st_mtime < cutoff - 3600:
+                    continue
+            except OSError:
+                pass
         try:
             data = _load_agy_conv_requests(path)
         except Exception:

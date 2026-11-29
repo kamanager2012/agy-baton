@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 import tarfile
@@ -483,6 +484,15 @@ def parse_store_payload(raw: str) -> dict:
 
 
 
+# 账号 id 会进入 HTML 属性、API 参数和导出文件；导入时先拒绝明显会破坏
+# 内联事件/HTML 的字符。前端仍统一用 jsArg() 编码，这里是第一道防线。
+_AID_BAD_RE = re.compile(r"[\x00-\x1f\x7f'\"\\<>`\u2028\u2029]")
+
+
+def _valid_account_id(aid: str) -> bool:
+    return bool(aid) and len(aid) <= 320 and not _AID_BAD_RE.search(aid)
+
+
 def _valid_credential(cred) -> bool:
     if not isinstance(cred, dict) or not isinstance(cred.get("token"), dict):
         return False
@@ -509,6 +519,8 @@ def _import_identity(item: dict) -> dict:
     sub = cred_sub or file_sub
     email = cred_email or file_email
     aid = str(raw_aid or "").strip() or sub or ("email:" + email if email else "")
+    if aid and not _valid_account_id(aid):
+        raise ValueError("账号 id 含有不安全字符（引号、反斜杠、尖括号或控制字符）")
     return {"cred": cred, "has_cred": has_cred, "cred_sub": cred_sub,
             "cred_email": cred_email, "sub": sub, "email": email, "aid": aid,
             "label": file_email or str(raw_aid or "") or "未知账号"}

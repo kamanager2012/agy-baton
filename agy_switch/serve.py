@@ -19,7 +19,7 @@ from . import watch as mod_watch
 
 
 def _prewarm_usage_cache() -> None:
-    for days in (1, 7, 30, 90, 180, 360):
+    for days in (1, 7, 30):
         try:
             mod_usage_hours.agy_token_usage(days)
             mod_usage_events.agy_token_events(days, limit=120)

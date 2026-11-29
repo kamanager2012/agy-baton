@@ -38,8 +38,8 @@ function updStatusHtml(r) {
   const rel = String(r.url || '');
   const link = rel.indexOf('https://github.com/') === 0
     ? ' <a href="' + esc(rel) + '" target="_blank" rel="noopener">' + esc(L('打开 Release', 'Open release')) + '</a>' : '';
-  const cmd = ' <button class="am-btn-ghost" style="padding:3px 9px;font-size:11.5px" onclick="copyCmd(\'' +
-    esc(r.upgrade_hint || 'git pull && ./install.sh --upgrade') + '\')">' + esc(L('复制升级命令', 'Copy upgrade command')) + '</button>';
+  const cmd = ' <button class="am-btn-ghost" style="padding:3px 9px;font-size:11.5px" onclick="copyCmd(' +
+    jsArg(r.upgrade_hint || 'git pull && ./install.sh --upgrade') + ')">' + esc(L('复制升级命令', 'Copy upgrade command')) + '</button>';
   if (r.has_update) {
     return '<b style="color:var(--amber)">' + esc(L('发现新版本 v' + r.latest, 'New version v' + r.latest)) + '</b>' +
       ' · ' + esc(L('当前 v' + r.current, 'current v' + r.current)) + link + cmd;
@@ -186,7 +186,7 @@ function rpConvRows(filter) {
   const rows = list.filter(c => !q || String(c.title || '').toLowerCase().includes(q) ||
                                 String(c.id || '').toLowerCase().includes(q))
     .map(c =>
-      '<div class="rp-crow"><button onclick="rpResume(\'' + esc(c.id) + '\', this)">' +
+      '<div class="rp-crow"><button onclick="rpResume(' + jsArg(c.id) + ', this)">' +
       '<span class="t">' + esc(c.title || '(无标题)') + '</span>' +
       '<span class="d"><span class="mono">' + esc(c.short || '') + '</span> · ' +
       esc(c.modified_text || '') + ' · ' + (c.steps || 0) + ' steps</span></button></div>').join('');

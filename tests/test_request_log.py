@@ -13,12 +13,15 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import agy_switch as agy  # noqa: E402
 
-NOW = time.time()
+# 固定在“今天中午”，避免 00:00 附近跑测试时 NOW-600 落到昨天，
+# 导致 stats["today"] 的断言在午夜前后随机失败。
+NOW = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0).timestamp()
 
 
 def varint(n: int) -> bytes:

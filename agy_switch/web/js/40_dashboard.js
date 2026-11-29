@@ -189,9 +189,9 @@ function dashConvSection() {
   const rows = convs.slice(0, 3).map(c =>
     '<div class="switch-row"><div><div class="t">' + esc(c.title || '(无标题)') + '</div>' +
     '<div class="d">' + esc(c.modified_text) + ' · ' + c.steps + ' 步 · 会话 ' + esc(c.short) + '</div></div>' +
-    '<div class="ctrl"><button onclick="openConversation(\'' + esc(c.id) + '\')">阅读</button>' +
-    '<button onclick="openTerminal(\'' + esc(c.id) + '\', this)">开新会话</button>' +
-    '<button onclick="copyCmd(\'agy --conversation ' + esc(c.id) + '\')">复制命令</button></div></div>').join('');
+    '<div class="ctrl"><button onclick="openConversation(' + jsArg(c.id) + ')">阅读</button>' +
+    '<button onclick="openTerminal(' + jsArg(c.id) + ', this)">开新会话</button>' +
+    '<button onclick="copyCmd(' + jsArg('agy --conversation ' + shQuote(c.id)) + ')">复制命令</button></div></div>').join('');
   return '<div class="am-panel" style="margin-top:12px">' +
     '<div class="am-panel-h">' + icon('mail') + '<span>对话续接</span>' +
     '<span class="sub-inline">切号不丢历史 · agy 本地会话库</span></div>' + rows +
@@ -335,8 +335,8 @@ function renderAccounts() {
         ? '<button class="icobtn switchbtn" disabled title="当前使用中">当前</button>'
         : '<button class="icobtn switchbtn" title="切换到此账号" data-id="' + esc(a.id) + '" onclick="switchTo(this.dataset.id, this)">切换</button>') +
       '<button class="icobtn" title="复制切号命令" data-email="' + esc(a.email) + '" onclick="copySwitchCmd(this.dataset.email);event.stopPropagation()">' + ICO.copy + '</button>' +
-      '<button class="icobtn" title="上移" onclick="moveAccount(\'' + esc(a.id) + '\', -1);event.stopPropagation()">↑</button>' +
-      '<button class="icobtn" title="下移" onclick="moveAccount(\'' + esc(a.id) + '\', 1);event.stopPropagation()">↓</button>';
+      '<button class="icobtn" title="上移" onclick="moveAccount(' + jsArg(a.id) + ', -1);event.stopPropagation()">↑</button>' +
+      '<button class="icobtn" title="下移" onclick="moveAccount(' + jsArg(a.id) + ', 1);event.stopPropagation()">↓</button>';
     return '<div class="card acct' + (a.is_live ? ' live-card' : '') +
       (a.ineligible_reason ? ' bad-card' : '') + (a.disabled ? ' disabled-card' : '') + '">' +
       '<button class="acct-del" title="删除账号（不会退出 agy 当前登录）" data-id="' + esc(a.id) +
@@ -351,9 +351,9 @@ function renderAccounts() {
           (a.agy_eligible === false ? '<span class="tag bad" style="white-space:nowrap" title="' + esc(a.agy_ineligible_reason || a.agy_ineligible_code || '') + '">agy 不可用</span>' : '') +
           '</div>' + orgBadges(a) + acctChips(a) + '</div>' +
       '</div>' + body +
-      '<div class="card-foot"><input type="checkbox" class="acctchk" data-id="' + esc(a.id) + '"' +
+      '<div class="card-foot"><input type="checkbox" class="acctchk" data-id="' + esc(a.id) + '" aria-label="选择账号"' +
         (acctSel.has(a.id) ? ' checked' : '') +
-        ' onchange="toggleAcctSel(\'' + esc(a.id) + '\', this.checked)" onclick="event.stopPropagation()">' +
+        ' onchange="toggleAcctSel(' + jsArg(a.id) + ', this.checked)" onclick="event.stopPropagation()">' +
         '<span class="when">' + when + '</span>' +
         '<span class="icos">' + icos + '</span></div></div>';
   }).join('');
@@ -393,9 +393,9 @@ function renderAccounts() {
       : quotaValueLine(a) + (poolsCompact || miniWindows(a));
     const when = (a.calls && a.calls.last_text) ? oneLine(a.calls.last_text) : '从未使用';
     return '<tr' + (a.is_live ? ' class="live-row"' : '') + (a.disabled ? ' style="opacity:.55"' : '') + '>' +
-      '<td style="width:34px;padding-left:14px"><input type="checkbox" class="acctchk" data-id="' + esc(a.id) + '"' +
+      '<td style="width:34px;padding-left:14px"><input type="checkbox" class="acctchk" data-id="' + esc(a.id) + '" aria-label="选择账号"' +
         (acctSel.has(a.id) ? ' checked' : '') +
-        ' onchange="toggleAcctSel(\'' + esc(a.id) + '\', this.checked)" onclick="event.stopPropagation()"></td>' +
+        ' onchange="toggleAcctSel(' + jsArg(a.id) + ', this.checked)" onclick="event.stopPropagation()"></td>' +
       '<td><div style="display:flex;align-items:center;gap:9px;min-width:0">' +
         avatarOf(a).replace('class="avatar', 'class="avatar sm') +
         '<div style="min-width:0"><div style="font-weight:600;display:flex;align-items:center;gap:6px" ' +
@@ -416,8 +416,8 @@ function renderAccounts() {
         (a.is_live ? '<button class="icobtn switchbtn" disabled title="当前使用中">当前</button>'
           : '<button class="icobtn switchbtn" title="切换到此账号" data-id="' + esc(a.id) + '" onclick="switchTo(this.dataset.id, this)">切换</button>') +
         '<button class="icobtn" title="复制切号命令" data-email="' + esc(a.email) + '" onclick="copySwitchCmd(this.dataset.email)">' + ICO.copy + '</button>' +
-        '<button class="icobtn" title="上移" onclick="moveAccount(\'' + esc(a.id) + '\', -1)">↑</button>' +
-        '<button class="icobtn" title="下移" onclick="moveAccount(\'' + esc(a.id) + '\', 1)">↓</button>' +
+        '<button class="icobtn" title="上移" onclick="moveAccount(' + jsArg(a.id) + ', -1)">↑</button>' +
+        '<button class="icobtn" title="下移" onclick="moveAccount(' + jsArg(a.id) + ', 1)">↓</button>' +
         '<button class="icobtn danger" title="删除账号" data-id="' + esc(a.id) + '" data-email="' + esc(a.email) + '" onclick="removeAccount(this)">' + ICO.trash + '</button>' +
       '</div></td></tr>';
   }
@@ -426,7 +426,7 @@ function renderAccounts() {
     : '<div class="card empty">暂无账号，先添加账号 <button class="primary" onclick="addAccount()">＋ 添加账号</button></div>';
   const listTable = accs.length ?
     '<div class="card" style="padding:4px 0 0"><div class="table-wrap"><table><thead><tr>' +
-    '<th style="width:34px;padding-left:14px"><input type="checkbox" class="acctchk" ' +
+    '<th style="width:34px;padding-left:14px"><input type="checkbox" class="acctchk" aria-label="全选账号" ' +
       (accs.length && accs.every(a => acctSel.has(a.id)) ? 'checked' : '') +
       ' onchange="selectAllAccts(this.checked)"></th><th>邮箱</th>' +
     '<th style="width:40%">5H / 周配额</th><th>最后使用</th><th style="width:120px">操作</th></tr></thead><tbody>' +
@@ -478,8 +478,8 @@ async function showDetail(id) {
         : (a.agy_eligible === true ? '✓ 可调度' : '未检测（刷新额度后更新）')) + '</span>' +
     '<span>凭据到期</span><span>' + esc(a.expires_text) + (a.expires_at ? '（' + new Date(a.expires_at * 1000).toLocaleString() + '）' : '') + '</span>' +
     '<span>access token</span><span><span class="mono" id="tokView">' + esc(a.token_hint || '—') + '</span> ' +
-      '<button style="padding:2px 8px;font-size:11px" onclick="revealToken(\'' + esc(a.id) + '\')">显示完整</button> ' +
-      '<button style="padding:2px 8px;font-size:11px" onclick="copyToken(\'' + esc(a.id) + '\')">复制</button></span>' +
+      '<button style="padding:2px 8px;font-size:11px" onclick="revealToken(' + jsArg(a.id) + ')">显示完整</button> ' +
+      '<button style="padding:2px 8px;font-size:11px" onclick="copyToken(' + jsArg(a.id) + ')">复制</button></span>' +
     '<span>refresh token</span><span>' + (a.has_refresh_token ? '已保存' : '无') + '</span>' +
     '<span>最近调用</span><span>' + esc(a.calls ? a.calls.last_text : '无') + '</span>' +
     '</div>' +
@@ -517,7 +517,7 @@ async function showDetail(id) {
       '<label>默认<input id="pDef" type="number" min="1" max="100" value="' + (a.priority || 50) + '"></label>' +
       '<label>Gemini<input id="pGem" type="number" min="1" max="100" placeholder="跟随默认" value="' + esc(a.priority_gemini) + '"></label>' +
       '<label>Claude<input id="pCla" type="number" min="1" max="100" placeholder="跟随默认" value="' + esc(a.priority_claude) + '"></label>' +
-      '<button onclick="savePriority(\'' + esc(a.id) + '\')">保存优先级</button>' +
+      '<button onclick="savePriority(' + jsArg(a.id) + ')">保存优先级</button>' +
     '</div>' +
     '<div class="qnote">1–100，数字越小越优先：余量相差不到 10 个百分点时按优先级决胜。族级留空则跟随默认。</div>' +
     ((a.quota_flat || []).length ? (a.quota_flat || []).map(b =>
@@ -537,8 +537,8 @@ async function showDetail(id) {
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
       '<input id="labelInput" value="' + esc(a.label || '') + '" placeholder="自定义备注（如：工作号/备用）" ' +
         'style="flex:1;min-width:180px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:#0d1119;color:var(--text)">' +
-      '<button onclick="saveLabel(\'' + esc(a.id) + '\')">保存备注</button>' +
-      '<button class="' + (a.disabled ? '' : 'warn') + '" onclick="toggleDisabled(\'' + esc(a.id) + '\', ' + (a.disabled ? 'false' : 'true') + ', this)">' +
+      '<button onclick="saveLabel(' + jsArg(a.id) + ')">保存备注</button>' +
+      '<button class="' + (a.disabled ? '' : 'warn') + '" onclick="toggleDisabled(' + jsArg(a.id) + ', ' + (a.disabled ? 'false' : 'true') + ', this)">' +
         (a.disabled ? '取消停用' : '停用账号') + '</button>' +
     '</div>' +
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">' +
@@ -546,15 +546,15 @@ async function showDetail(id) {
         'style="width:160px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:#0d1119;color:var(--text)">' +
       '<input id="tagsInput" value="' + esc((a.tags || []).join(', ')) + '" placeholder="标签，逗号分隔" ' +
         'style="flex:1;min-width:180px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:#0d1119;color:var(--text)">' +
-      '<button onclick="saveOrganization(\'' + esc(a.id) + '\')">保存分组/标签</button>' +
+      '<button onclick="saveOrganization(' + jsArg(a.id) + ')">保存分组/标签</button>' +
     '</div>' +
     '<div class="notice">停用的账号不再参与「最佳账号推荐」；切换仍可用（手动指定）。</div>' +
     '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">' +
-      (a.is_live ? '' : '<button class="primary" onclick="closeModal();switchTo(\'' + esc(a.id) + '\', null, true)">切换并续接</button>') +
-      ((a.is_live || !st.running_count) ? '' : '<button class="warn" title="会结束正在跑的 agy 会话：当前回合中断，随后在新账号下续接同一段对话" onclick="closeModal();switchTo(\'' + esc(a.id) + '\', null, false, true)">切换并原地续接</button>') +
-      (a.is_live ? '' : '<button onclick="closeModal();switchTo(\'' + esc(a.id) + '\')">仅切换</button>') +
+      (a.is_live ? '' : '<button class="primary" onclick="closeModal();switchTo(' + jsArg(a.id) + ', null, true)">切换并续接</button>') +
+      ((a.is_live || !st.running_count) ? '' : '<button class="warn" title="会结束正在跑的 agy 会话：当前回合中断，随后在新账号下续接同一段对话" onclick="closeModal();switchTo(' + jsArg(a.id) + ', null, false, true)">切换并原地续接</button>') +
+      (a.is_live ? '' : '<button onclick="closeModal();switchTo(' + jsArg(a.id) + ')">仅切换</button>') +
       '<button onclick="openTerminal(\'\', this)">开新会话(本账号)</button>' +
-      '<button onclick="copyCmd(\'agy-switch use ' + esc(a.email) + ' -c\')">复制「切换并续接」命令</button>' +
+      '<button onclick="copyCmd(' + jsArg('agy-switch use ' + shQuote(a.email) + ' -c') + ')">复制「切换并续接」命令</button>' +
       '<button onclick="closeModal();addAccount()">重新授权登录</button>' +
     '</div>');
 }
@@ -577,9 +577,9 @@ async function showConversations() {
     const r = await api('/api/conversations?limit=30');
     const rows = (r.conversations || []).map(c =>
       '<tr><td class="mono">' + esc(c.short) + '</td><td>' + esc(c.title || '') + '</td><td>' + c.steps +
-      '</td><td>' + esc(c.modified_text) + '</td><td><button onclick="openConversation(\'' + esc(c.id) + '\')">阅读</button> ' +
-      '<button onclick="openTerminal(\'' + esc(c.id) + '\')">开新会话</button> ' +
-      '<button onclick="copyCmd(\'agy --conversation ' + esc(c.id) + '\')">复制命令</button></td></tr>').join('');
+      '</td><td>' + esc(c.modified_text) + '</td><td><button onclick="openConversation(' + jsArg(c.id) + ')">阅读</button> ' +
+      '<button onclick="openTerminal(' + jsArg(c.id) + ')">开新会话</button> ' +
+      '<button onclick="copyCmd(' + jsArg('agy --conversation ' + shQuote(c.id)) + ')">复制命令</button></td></tr>').join('');
     $('#modal-root').innerHTML = '<div class="overlay" onclick="if(event.target===this)closeModal()">' +
       '<div class="modal"><button class="close" onclick="closeModal()">✕</button>' +
       '<h3>agy 本地对话（' + (r.conversations || []).length + '）</h3>' +
@@ -642,8 +642,8 @@ function renderConversation(keepScroll) {
       (c.messages || []).length + ' 条 · ' + esc(m.modified_text || '') +
       (m.workspace ? ' · ' + esc(m.workspace) : '') + '</div></div>' +
     '<div class="conv-tools">' +
-      '<button class="am-btn-ghost" onclick="openTerminal(\'' + esc(m.id || '') + '\', this)">开新会话</button>' +
-      '<button class="am-btn-ghost" onclick="copyCmd(\'agy --conversation ' + esc(m.id || '') + '\')">复制续接命令</button>' +
+      '<button class="am-btn-ghost" onclick="openTerminal(' + jsArg(m.id || '') + ', this)">开新会话</button>' +
+      '<button class="am-btn-ghost" onclick="copyCmd(' + jsArg('agy --conversation ' + shQuote(m.id || '')) + ')">复制续接命令</button>' +
       '<button class="am-btn-ghost" onclick="closeConv()">关闭</button>' +
     '</div></div>' +
     '<div class="conv-search"><input id="convFilter" placeholder="过滤消息内容…" oninput="filterConv()"></div>';

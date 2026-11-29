@@ -4,6 +4,23 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g,
   c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct = x => (x === null || x === undefined) ? '—' : Math.round(x * 100) + '%';
+// 安全嵌入内联事件：JS 单引号字符串转义 + HTML 属性转义，两层都要做。
+// 攻击者可控的 account.id / 会话 id 不能再直接拼进 onclick 的单引号里。
+function jsArg(value) {
+  const s = String(value === null || value === undefined ? '' : value)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  return "'" + esc(s) + "'";
+}
+// POSIX shell 单引号参数；复制命令时不再直接拼邮箱/会话 ID。
+function shQuote(value) {
+  const s = String(value === null || value === undefined ? '' : value);
+  return "'" + s.replace(/'/g, "'\\''") + "'";
+}
 const pct1 = x => (x === null || x === undefined) ? '—' : (Math.round(x * 1000) / 10) + '%';
 const cls = x => (x === null || x === undefined) ? '' : (x >= 0.5 ? '' : x >= 0.2 ? 'mid' : 'low');
 
@@ -12,6 +29,7 @@ try { UI_LANG = localStorage.getItem('agy_language') || 'zh'; } catch (e) {}
 const EN_TEXT = {
   'Antigravity 账号切换': 'Antigravity Account Switcher',
   '仪表盘': 'Dashboard', '账号': 'Accounts', '请求日志': 'Request Logs',
+  '选择账号': 'Select account', '全选账号': 'Select all accounts',
   '用量统计': 'Usage', '设置': 'Settings', '浅色': 'Light', '深色': 'Dark',
   '切换明暗主题': 'Toggle light/dark theme', '重启 agy 会话': 'Restart agy sessions',
   '你好，': 'Hello, ', '用户': 'User', '添加账号': 'Add account', '刷新配额': 'Refresh quotas',
@@ -620,7 +638,7 @@ function syncThemeBtn() {
 }
 document.addEventListener('DOMContentLoaded', syncThemeBtn);
 function copySwitchCmd(email) {
-  const cmd = 'agy-switch use ' + email + ' --restart -c';
+  const cmd = 'agy-switch use ' + shQuote(email) + ' --restart -c';
   navigator.clipboard.writeText(cmd).then(
     () => toast('已复制：' + cmd),
     () => toast('复制失败：' + cmd)

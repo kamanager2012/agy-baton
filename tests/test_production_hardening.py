@@ -119,17 +119,19 @@ class SecurityGuardTest(ProductionCase):
         self.assertEqual(headers["X-Frame-Options"], "DENY")
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
 
-    def test_audit_log_is_json_without_secrets(self):
+    def test_audit_log_redacts_secret_fields(self):
         buf = io.StringIO()
         with redirect_stderr(buf):
-            agy.audit_log("switch", email="a@example.com", token="SECRET")
+            agy.audit_log("switch", email="a@example.com", token="SECRET",
+                          access_token="ya29.secret", authorization="Bearer x")
         line = buf.getvalue().strip()
         self.assertTrue(line.startswith("agy-switch audit "))
         rec = json.loads(line[len("agy-switch audit "):])
         self.assertEqual(rec["event"], "switch")
-        self.assertEqual(rec["email"], "a@example.com")
-        self.assertEqual(rec["token"], "SECRET")  # 字段被截断而不是泄露完整凭据
-        self.assertLessEqual(len(rec["token"]), 180)
+        self.assertEqual(rec["email"], "a@example.com")  # 身份保留用于追责
+        self.assertEqual(rec["token"], "[redacted]")
+        self.assertEqual(rec["access_token"], "[redacted]")
+        self.assertEqual(rec["authorization"], "[redacted]")
 
 
 class StoreRecoveryTest(ProductionCase):

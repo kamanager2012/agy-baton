@@ -69,8 +69,10 @@ def build_db(path: Path, events) -> None:
 class UsageEventsTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="agy-switch-usage-events-"))
-        self._orig = {"dirs": agy._agy_conv_dirs, "disk": agy._USAGE_DISK}
+        self._orig = {"dirs": agy._agy_conv_dirs, "disk": agy._USAGE_DISK,
+                      "cache": agy.USAGE_CACHE_FILE}
         agy._agy_conv_dirs = lambda: [str(self.tmp)]
+        agy.USAGE_CACHE_FILE = self.tmp / "usage-cache.json"
         agy._USAGE_DISK = {"loaded": True, "dirty": False}
         agy._AGY_USAGE_FILE_CACHE = {}
         agy._AGY_USAGE_AGG.clear()
@@ -78,6 +80,7 @@ class UsageEventsTest(unittest.TestCase):
     def tearDown(self):
         agy._agy_conv_dirs = self._orig["dirs"]
         agy._USAGE_DISK = self._orig["disk"]
+        agy.USAGE_CACHE_FILE = self._orig["cache"]
         agy._AGY_USAGE_FILE_CACHE = {}
         agy._AGY_USAGE_AGG.clear()
 

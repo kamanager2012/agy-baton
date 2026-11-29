@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import threading
 from pathlib import Path
 
@@ -232,35 +233,71 @@ def ensure_fresh(store: dict, acct: dict, margin: int = mod_state.REFRESH_MARGIN
 
 
 
+_AGY_VERSION_TTL = 6 * 3600
+
+
+def _agy_binary_candidates() -> list[Path]:
+    seen = set()
+    out = []
+    for path in (shutil.which("agy"),
+                 str(mod_state.HOME / ".local" / "bin" / "agy"),
+                 "/usr/local/bin/agy"):
+        if not path:
+            continue
+        p = Path(path)
+        if p.exists() and str(p) not in seen:
+            seen.add(str(p))
+            out.append(p)
+    return out
+
+
 def agy_version() -> str:
+    """探测 agy 版本，缓存 6 小时；二进制更新后即使 TTL 未到也立即失效。"""
     static = mod_state.CACHE_DIR / "agy-version"
+    binaries = _agy_binary_candidates()
+    cached = ""
+    fresh = False
     try:
-        if static.exists():
-            data = static.read_text("utf-8").strip()
-            if data:
-                return data
+        st = static.stat()
+        try:
+            cached = static.read_text("utf-8").strip()
+        except (OSError, UnicodeDecodeError):
+            cached = ""
+        fresh = bool(cached) and (time.time() - st.st_mtime < _AGY_VERSION_TTL)
+        if fresh:
+            for binary in binaries:
+                try:
+                    if st.st_mtime < binary.stat().st_mtime:
+                        fresh = False
+                        break
+                except OSError:
+                    continue
+        if fresh:
+            return cached
     except OSError:
         pass
-    candidates = [
-        shutil.which("agy"),
-        str(mod_state.HOME / ".local" / "bin" / "agy"),
-        "/usr/local/bin/agy",
-    ]
-    for path in candidates:
-        if not path or not Path(path).exists():
-            continue
+    for binary in binaries:
         try:
-            out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=20)
+            out = subprocess.run([str(binary), "--version"], capture_output=True,
+                                 text=True, timeout=20)
             text = (out.stdout or out.stderr).strip().splitlines()
-            if text:
-                ver = text[0].strip().lstrip("v")
-                if re.fullmatch(r"\d+(\.\d+)+", ver):
-                    mod_state.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-                    static.write_text(ver, "utf-8")
-                    return ver
+            if not text:
+                continue
+            ver = text[0].strip().lstrip("v")
+            if not re.fullmatch(r"\d+(\.\d+)+", ver):
+                continue
+            try:
+                mod_state.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                tmp = static.with_suffix(".tmp")
+                tmp.write_text(ver, "utf-8")
+                os.replace(tmp, static)
+            except OSError:
+                pass
+            return ver
         except Exception:
             continue
-    return "1.5.14"
+    # 旧缓存比硬编码兜底更接近真实版本；探测失败时保留它。
+    return cached or "1.5.14"
 
 
 

@@ -477,6 +477,12 @@ _LAST_USAGE_STATS: dict = {}
 
 _AGY_USAGE_FILE_CACHE: dict[str, tuple] = {}   # path -> (mtime, size, days)
 
+# 会话库会随使用持续增长，缓存必须有界：只保留最近解析的会话文件与每文件最近事件。
+_AGY_USAGE_CACHE_MAX_FILES = 600
+_AGY_USAGE_CACHE_MAX_EVENTS = 2000
+
+_REQ_CACHE_MAX_FILES = 600
+
 _AGY_USAGE_AGG: dict[int, dict] = {}   # days -> {"ts": float, "data": dict}（多键，避免 7/91 天来回切换反复重算）
 
 USAGE_CACHE_FILE = CACHE_DIR / "usage-cache.json"

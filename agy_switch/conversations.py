@@ -692,10 +692,23 @@ def _note_error(kind: str, exc: BaseException) -> None:
 
 
 
+_AUDIT_SECRET_KEYS = {
+    "token", "access_token", "refresh_token", "id_token", "authorization",
+    "cookie", "set-cookie", "password", "secret", "client_secret",
+}
+
+
 def audit_log(event: str, **fields) -> None:
-    """把切换/删除/导入/重启等敏感操作写入 stderr → journal，供事后核查。"""
+    """把切换/删除/导入/重启等敏感操作写入 stderr → journal，供事后核查。
+
+    邮箱/账号 id 保留用于追责；token/authorization 等秘密字段一律脱敏，
+    避免调用方未来把凭据误传进审计日志。
+    """
     rec = {"ts": int(time.time()), "event": event}
     for key, val in fields.items():
+        if str(key).lower() in _AUDIT_SECRET_KEYS:
+            rec[key] = "[redacted]"
+            continue
         if val is None or val == "" or val is False:
             continue
         rec[key] = str(val)[:180]

@@ -16,7 +16,7 @@ class UsageCacheTest(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="agy-switch-usage-"))
         (self.tmp / "conv.db").write_bytes(b"")
         self._orig = {"dirs": agy._agy_conv_dirs, "load": agy._load_agy_conv_usage,
-                      "usage": agy.agy_token_usage}
+                      "usage": agy.agy_token_usage, "cache": agy.USAGE_CACHE_FILE}
         self.calls = []
 
         def fake_load(path):
@@ -29,6 +29,8 @@ class UsageCacheTest(unittest.TestCase):
 
         agy._agy_conv_dirs = lambda: [str(self.tmp)]
         agy._load_agy_conv_usage = fake_load
+        agy.USAGE_CACHE_FILE = self.tmp / "usage-cache.json"
+        agy._USAGE_DISK.update({"loaded": False, "dirty": False})
         agy._AGY_USAGE_FILE_CACHE = {}
         agy._AGY_USAGE_AGG.clear()
 
@@ -36,6 +38,8 @@ class UsageCacheTest(unittest.TestCase):
         agy._agy_conv_dirs = self._orig["dirs"]
         agy._load_agy_conv_usage = self._orig["load"]
         agy.agy_token_usage = self._orig["usage"]
+        agy.USAGE_CACHE_FILE = self._orig["cache"]
+        agy._USAGE_DISK.update({"loaded": False, "dirty": False})
         agy._AGY_USAGE_FILE_CACHE = {}
         agy._AGY_USAGE_AGG.clear()
 
@@ -128,9 +132,9 @@ class UsageCacheTest(unittest.TestCase):
             agy.agy_token_usage = usage
             agy.agy_token_events = events
         self.assertEqual([days for kind, days in seen if kind == "usage"],
-                         [1, 7, 30, 90, 180, 360])
+                         [1, 7, 30])
         self.assertEqual([days for kind, days in seen if kind == "events"],
-                         [1, 7, 30, 90, 180, 360])
+                         [1, 7, 30])
 
     def test_two_windows_cached_independently(self):
         p7 = agy.agy_token_usage(7, force=True)

@@ -15,6 +15,38 @@ from . import util as mod_util
 
 
 
+def _entry_mtime(item) -> float:
+    try:
+        return float(item[0])
+    except (TypeError, ValueError, IndexError):
+        return 0.0
+
+
+def _trim_usage_file_cache() -> None:
+    """把文件缓存压到硬上限：最近 N 个会话文件、每文件最近 N 条事件。
+
+    解析结果仍需覆盖当前窗口；删掉的只是更老文件的缓存，需要时会重新解析，
+    不会改变统计结果。这个函数在缓存写入后调用，不持有调用方锁。
+    """
+    with mod_state._AGY_USAGE_LOCK:
+        cache = dict(mod_state._AGY_USAGE_FILE_CACHE)
+    if not cache:
+        return
+    ordered = sorted(cache.items(), key=lambda kv: _entry_mtime(kv[1]), reverse=True)
+    limit = int(getattr(mod_state, "_AGY_USAGE_CACHE_MAX_FILES", 600) or 600)
+    event_limit = int(getattr(mod_state, "_AGY_USAGE_CACHE_MAX_EVENTS", 2000) or 2000)
+    kept = {}
+    for path, item in ordered[:max(1, limit)]:
+        payload = item[2] if isinstance(item, (list, tuple)) and len(item) > 2 else None
+        if isinstance(payload, dict):
+            events = payload.get("events")
+            if isinstance(events, list) and len(events) > event_limit:
+                payload["events"] = events[-event_limit:]
+        kept[path] = item
+    with mod_state._AGY_USAGE_LOCK:
+        mod_state._AGY_USAGE_FILE_CACHE = kept
+
+
 def _usage_disk_ensure_loaded() -> None:
     """把上次解析结果读进内存缓存；只存按天聚合，事件明细按需重解析。"""
     if mod_state._USAGE_DISK["loaded"]:
@@ -34,7 +66,7 @@ def _usage_disk_ensure_loaded() -> None:
             if (isinstance(path, str) and isinstance(entry, list) and len(entry) == 3
                     and isinstance(entry[2], dict)):
                 mod_state._AGY_USAGE_FILE_CACHE[path] = (entry[0], entry[1], entry[2])
-
+    _trim_usage_file_cache()
 
 
 def _usage_disk_save() -> None:
@@ -149,6 +181,7 @@ def agy_token_usage(days: int = 7, force: bool = False) -> dict:
                     target[key] += mu.get(key, 0)
     with mod_state._AGY_USAGE_LOCK:
         mod_state._AGY_USAGE_FILE_CACHE = file_cache
+    _trim_usage_file_cache()
     if parsed:
         _usage_disk_save()
     global _LAST_USAGE_STATS
