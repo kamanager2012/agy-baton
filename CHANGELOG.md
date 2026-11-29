@@ -5,6 +5,14 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.3.4（账号页统一完整的池视图）
+
+- 移除账号页「模型 / 池」切换：模型模式只显示每个账号 2 条代表模型，信息不如池视图完整；账号少时切换没有实际决策价值。
+- 卡片和列表现在统一显示每账号 2 族 × 2 窗口（5H + 周）共 4 条池额度条；不可用账号也按同一套池数据展示。
+- 模型级额度明细仍保留在账号详情里，需要时再点开查看。
+- 移除 `#/accounts?mode=model` / `?mode=pool` 深链切换支持。
+- 测试保持 308；更新前端契约测试，确保账号卡片只使用完整池条。
+
 ### 1.3.3（账号页两种额度模式分离 + herdr 重启竞态修复）
 
 - 账号页：
