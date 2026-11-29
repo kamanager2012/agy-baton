@@ -235,18 +235,8 @@ function amModelBars(a) {
   const c = pick(/Claude/i);
   const rows = [g, c].filter(Boolean);
   if (!rows.length) {
-    // 模型级额度暂未取到（刚刷新/接口抖动）时，不要退回整块池视图 —— 那会让同一屏出现两种卡片风格。
-    // 用池额度取前两条，保持卡片结构一致。
-    const q = (a.quota_flat || []).filter(b => b.remaining != null && !b.disabled).slice(0, 2);
-    if (!q.length) return quotaValueLine(a) + '<div class="mbars"><div class="muted" style="font-size:12px">额度刷新中…</div></div>';
-    return quotaValueLine(a) + '<div class="mbars">' + q.map(b => {
-      const p = Math.round((b.remaining || 0) * 100);
-      const cls = quotaColor(p);
-      return '<div class="mbar"><div class="ln"><span class="nm">' + esc(b.label) + '</span>' +
-        '<span class="pc ' + cls + '">' + p + '%</span></div>' +
-        '<div class="tr"><i class="b-' + cls + '" style="width:' + Math.max(1.5, p) + '%"></i></div>' +
-        '<div class="rs">' + (b.reset ? 'R: ' + resetCompact(b.reset) : 'R: —') + '</div></div>';
-    }).join('') + '</div>';
+    // 模型级额度暂未取到（刚刷新/接口抖动）时保持模型模式，不拿池子 bucket 冒充模型条。
+    return quotaValueLine(a) + '<div class="mbars"><div class="muted" style="font-size:12px">模型额度刷新中…</div></div>';
   }
   return quotaValueLine(a) + '<div class="mbars">' + rows.map(m => {
     const p = Math.round((m.remaining || 0) * 100);
@@ -356,13 +346,17 @@ function renderAccounts() {
     const s = statusOf(a);
     const pools = poolBars(a) ||
       '<div class="fam"><div class="muted" style="font-size:12px;padding:8px 0">额度刷新中…</div></div>';
+    // 两种模式各自只展示自己的额度维度：模型模式不混入池子条，池模式不混入模型条。
+    const modelBody = (a.models_flat || []).length ? amModelBars(a) : quotaValueLine(a);
     const body = a.ineligible_reason
       ? '<div class="inelig"><b>⛔ 账号无权限</b><span>' +
           esc(shortInelig(a.ineligible_reason, a.ineligible_code)) + '</span>' + verifyBtn(a) + '</div>' +
-          (poolBars(a) ? quotaValueLine(a) + poolBars(a) : '')
+          (acctMode === 'pool'
+            ? (poolBars(a) ? quotaValueLine(a) + poolBars(a) : '')
+            : ((a.models_flat || []).length ? amModelBars(a) : ''))
       : (acctMode === 'pool'
           ? quotaValueLine(a) + pools
-          : ((a.models_flat || []).length ? amModelBars(a) : quotaValueLine(a)) + pools);
+          : modelBody);
     const when = (a.calls && a.calls.last_text) ? oneLine(a.calls.last_text) : '从未使用';
     const icos =
       '<button class="icobtn" title="账号详情" data-id="' + esc(a.id) + '" onclick="showDetail(this.dataset.id)">' + ICO.info + '</button>' +
