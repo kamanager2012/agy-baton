@@ -5,6 +5,23 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.1.0（会话选择器 / 请求归属 / 兼容降级 / 更新检查）
+
+- **重启会话选择器**：点「重启 agy 会话」不再直接确认，而是先列出正在运行的会话（herdr pane /
+  tmux pane / 裸终端，带工作目录、推断的对话、pid），可以只重启勾选的窗口（后端 `/api/agy/restart`
+  支持 `targets`）；下方可搜索历史会话并「新窗口续接」——按 `agy --conversation <ID>` 打开，
+  自动 cd 回该会话记录的工作区，使用切换后的新账号。
+- **请求日志「账号」列（估算）**：切号时追加 `switch_log` 时间线（`{ts,id,email}`，最多 5000 条），
+  请求行按「时间戳之前最近一次切号」归属账号；新增账号筛选、列开关（默认关闭）、详情抽屉里的
+  「账号（估算）」。会话日志本身没有账号字段，在别处重新登录 agy 的切换无法归属，界面和说明都标了估算。
+- **兼容性降级**：单份会话文件/数据库格式变化或损坏时跳过并计数，不再可能让整个请求日志或用量页失败
+  （请求日志顶部提示有多少文件被跳过）；补了坏 sqlite、坏 transcript、schema 漂移、8 元组事件等回归测试。
+- **更新检查与断连提示**：`/api/update/check` 改走 GitHub Releases API（6 小时缓存，失败回退
+  `git ls-remote`），设置→关于里显示最新版本和 Release 链接；Web UI 启动后每天自动检查一次并给
+  设置页签加小圆点（只提示，不自动升级）。本地服务断开时出现「正在重试」浮动条，5 秒自动重连；
+  页面脚本/未处理 Promise 异常会 toast 提示而不是静默。
+- **测试**：248 → 274，新增账号归属、兼容性降级、更新检查三组用例；全部通过（`./check.sh`）。
+
 ### 1.0.6（账号卡「本周剩余额度」改用深色字）
 
 - 账号卡片里的 `≈ $x · ¥y · ≈n tok` 原来在浅色主题是亮青色字（#67e8f9）压淡青底，对比度不够；

@@ -2,7 +2,7 @@
 
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 248](https://img.shields.io/badge/tests-248%20passing-brightgreen.svg)](#开发与测试)
+[![Tests: 248](https://img.shields.io/badge/tests-274%20passing-brightgreen.svg)](#开发与测试)
 [![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#兼容性)
 
 > English documentation: [README.en.md](README.en.md)
@@ -46,18 +46,23 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
   成本按公开 API 单价估算。
 - **请求日志**：按 cc-switch 用量页的形态做的逐请求账本——顶部「请求日志 / 供应商 / 模型」三个页签，
   表列：时间 / 应用 / 供应商 / 模型 / 成本 / 新增输入 / 输出 / 缓存命中 / 缓存写入 / 命中率 / 速度 / 首字 /
-  总耗时 / 状态码，可按模型、时间范围和状态码筛选、分页；点一行弹出请求详情（可再跳回该会话），
-  「显示的列」可自己开关（状态码默认关闭）。
+  总耗时 / 状态码 / 账号，可按模型、时间范围、状态码和账号筛选、分页；点一行弹出请求详情（可再跳回该会话），
+  「显示的列」可自己开关（状态码、账号默认关闭）。账号列按本工具切号历史的时间区间**估算**归属
+  （会话日志不记录账号，外部切换无法归属），只作观察用。
   token 与时间来自 agy 会话日志 `transcript_full.jsonl`，模型和毫秒级首字 / 流式耗时来自会话库
   `steps` + `gen_metadata`，与 cc-switch 的 agy 导入同源（见 NOTICE）。缓存写入 agy 不记录（—），
   成本按公开价目表折算；速度 / 首字 / 总耗时不是代理实测，统一标 ≈。
+- **重启会话选择器**：点「重启 agy 会话」先列出正在运行的 herdr / tmux / 裸终端会话（目录、推断的对话、
+  pid），可只重启勾选的窗口；也能搜索历史会话，按 `agy --conversation <ID>` 在新窗口用当前账号续接，
+  不用再赌 `agy -c` 会接哪一条。
 - **自动切号**：盯日志 429 或额度见底时自动切到更优账号，带冷却、连切上限、空闲保护、
   周额度保留和多种选号策略。
 - **单行状态**：`agy-switch statusline` 可接到 agy 的 statusLine。
 - **MCP**：给 Claude Code / Codex 之类的编排器提供查号、挑号、切号工具（不是代理）。
 - **并行实例**：`agy-switch run <账号>` + `agy-switch profile` 用独立 `--gemini_dir`
   再跑一个账号，互不影响。
-- **运维**：`doctor` 自检、`backup` / `restore`（0600 tar.gz）、`/healthz`、审计日志、升级自动回滚。
+- **运维**：`doctor` 自检、`backup` / `restore`（0600 tar.gz）、`/healthz`、审计日志、升级自动回滚；
+  Web UI 启动后自动检查 GitHub Releases 新版本（只提示、不自动升级），服务断连和页面脚本异常会直接提示。
 - **安全**：回环地址 + 每进程会话令牌 + Host / Origin / Sec-Fetch-Site 校验；文件 `0600`、目录 `0700`。
 - **中英双语**：Web UI 与 CLI 帮助支持中文 / English（`--lang en`）。
 
@@ -221,6 +226,7 @@ systemctl --user restart agy-switch-ui.service
 
 - Linux / WSL；Python 3.9+（仅标准库，可选 Pillow 用于图标导出）。
 - agy 版本会变：额度接口、日志格式、凭据结构都是逆向适配的，升级 agy 后请先跑 `agy-switch doctor`。
+  单份会话文件解析失败时会跳过并计数（请求日志顶部提示、`doctor` 里的用量解析失败数），不会拖垮整页。
 - 系统钥匙串在 WSL 下可能不可用；agy 本身也回退到文件凭据，不影响切号。
 - 已开着的 agy 进程不会热更新账号；需要即时生效请用 `--restart`。
 - Windows 需通过 WSL 使用（桌面启动器依赖 WSL 环境）。

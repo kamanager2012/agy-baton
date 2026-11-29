@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import bisect
 import concurrent.futures
 import contextlib
 import fcntl
@@ -54,7 +55,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = "1.0.6"
+VERSION = "1.1.0"
 STARTED_AT = time.time()
 TOKEN_HEADER = "X-Agy-Switch-Token"
 
@@ -474,6 +475,23 @@ def _normalize_store(data: dict) -> dict:
             acct["sort_order"] = _clean_sort_order(acct.get("sort_order"))
             fixed[aid] = acct
     data["accounts"] = fixed
+    log = data.get("switch_log")
+    clean_log = []
+    if isinstance(log, list):
+        for item in log:
+            if not isinstance(item, dict):
+                continue
+            try:
+                ts = int(item.get("ts") or 0)
+            except (TypeError, ValueError):
+                continue
+            if ts <= 0:
+                continue
+            clean_log.append({"ts": ts, "id": str(item.get("id") or ""),
+                              "email": str(item.get("email") or ""),
+                              "prev_id": str(item.get("prev_id") or "")})
+    clean_log.sort(key=lambda e: e["ts"])
+    data["switch_log"] = clean_log[-5000:]
     if not isinstance(data.get("settings"), dict):
         data.pop("settings", None)
     if not isinstance(data.get("last_switch"), dict):
@@ -1443,7 +1461,8 @@ def herdr_restart_pane(pane: str, pid: int, conversation: str = "") -> dict | No
 
 
 def restart_agy_sessions(grace: float = 3.0, conversation: str = "",
-                         respawn_bare: bool = True, kill_bare: bool = True) -> dict:
+                         respawn_bare: bool = True, kill_bare: bool = True,
+                         targets: list | None = None) -> dict:
     """让新账号立即生效。
 
     herdr 里的会话 → 在同一个 pane 结束 agy 后 `herdr agent start agy --continue` 原地重启
@@ -1452,8 +1471,25 @@ def restart_agy_sessions(grace: float = 3.0, conversation: str = "",
     裸终端里的会话 → 结束进程后，自动在新 Windows Terminal 标签里跑
     `agy -c / --conversation <ID>` 续接（respawn_bare，失败时返回 fallback 命令）。
     没有任何会话 → 也开一个新窗口续接，而不是"点了没反应"。
+    `targets` 非空时只处理选中的会话（UI 的"只重启选中"），每项形如
+    {"kind": "herdr|tmux|bare", "pane": "...", "pid": 123}。
     """
     pids = agy_pids()
+    selected = None
+    if targets:
+        selected = set()
+        for item in targets:
+            if not isinstance(item, dict):
+                continue
+            selected.add((str(item.get("kind") or ""), str(item.get("pane") or ""),
+                          str(item.get("pid") or "")))
+
+    def picked(kind: str, pane: str, pid: int) -> bool:
+        if selected is None:
+            return True
+        return (kind, pane, str(pid)) in selected or (kind, pane, "") in selected
+
+    targeted_bare = bool(selected is not None and any(k == "bare" for k, _p, _pid in selected))
     respawned: list = []
     resolved: dict[int, str] = {}
 
@@ -1467,7 +1503,7 @@ def restart_agy_sessions(grace: float = 3.0, conversation: str = "",
 
     # 1) herdr：在同一个 pane 里原地重启（用户就是这么用 agy 的）
     for pid, pane in list(herdr_agy_panes().items()):
-        if pid not in pids:
+        if pid not in pids or not picked("herdr", pane, pid):
             continue
         if (herdr_restart_pane(pane, pid, conv_for(pid)) or {}).get("ok"):
             respawned.append(pane)
@@ -1475,16 +1511,16 @@ def restart_agy_sessions(grace: float = 3.0, conversation: str = "",
     # 2) tmux：原窗口 respawn
     panes = agy_tmux_panes()
     for pid, pane in list(panes.items()):
-        if pid not in pids:
+        if pid not in pids or not picked("tmux", pane, pid):
             continue
         if respawn_tmux_pane(pane, conv_for(pid)):
             respawned.append(pane)
             pids.remove(pid)
-    if not kill_bare:
+    if not kill_bare or (selected is not None and not targeted_bare):
         # 自动切号只动 tmux/herdr 里的会话；裸终端里正在跑的 agy 不替用户杀
         return {"killed": 0, "respawned": respawned, "terminal": {},
-                "total": len(agy_pids()) + len(respawned)}
-    bare = list(pids)
+                "total": len(agy_pids()) + len(respawned), "targeted": selected is not None}
+    bare = [pid for pid in pids if picked("bare", "", pid)]
     bare_conv = conv_for(bare[0]) if bare else ""
     bare_cwd = _pane_cwd(bare[0]) if bare else ""
     for pid in bare:
@@ -1502,11 +1538,73 @@ def restart_agy_sessions(grace: float = 3.0, conversation: str = "",
             except OSError:
                 pass
     terminal: dict = {}
-    if respawn_bare and not respawned:
-        terminal = open_terminal(conversation=bare_conv or conversation, cwd=bare_cwd)
+    if respawn_bare:
+        if selected is None:
+            if not respawned:      # 没有可原地重启的会话（或本来就没有会话）→ 开新窗口
+                terminal = open_terminal(conversation=bare_conv or conversation, cwd=bare_cwd)
+        elif targeted_bare:
+            terminal = open_terminal(conversation=bare_conv or conversation, cwd=bare_cwd)
     return {"killed": len(bare), "respawned": respawned, "terminal": terminal,
             "resolved": {str(pid): conv for pid, conv in resolved.items() if conv},
-            "total": len(agy_pids()) + len(respawned)}
+            "total": len(agy_pids()) + len(respawned), "targeted": selected is not None}
+
+
+_AGY_SESSIONS_CACHE: dict = {"ts": 0.0, "data": None}
+_AGY_SESSIONS_LOCK = threading.Lock()
+
+
+def agy_running_sessions(fresh: bool = False) -> dict:
+    """运行中的 agy 会话：herdr/tmux/裸终端 + cwd + 推断出的会话 ID 和标题。
+
+    重启弹窗用：让用户看到"哪几个窗口会被重启"，并支持只重启选中的会话。
+    读取 /proc 与 pane 信息，成本偏高，5 秒缓存。
+    """
+    t = time.time()
+    with _AGY_SESSIONS_LOCK:
+        hit = _AGY_SESSIONS_CACHE.get("data")
+        if hit and not fresh and t - _AGY_SESSIONS_CACHE["ts"] < 5.0:
+            return hit
+    pids = agy_pids()
+    herdr = herdr_agy_panes()
+    tmux = agy_tmux_panes()
+    convs: dict = {}
+    rows = []
+    for pid in sorted(pids):
+        cwd = _pane_cwd(pid)
+        conv = conversation_for_cwd(cwd)
+        kind, pane = "bare", ""
+        if pid in herdr:
+            kind, pane = "herdr", herdr[pid]
+        elif pid in tmux:
+            kind, pane = "tmux", tmux[pid]
+        title, modified = "", 0
+        if conv:
+            if not convs:
+                convs = {c["id"]: c for c in list_conversations(300)}
+            item = convs.get(conv) or {}
+            title = item.get("title") or ""
+            modified = item.get("modified") or 0
+        rows.append({
+            "kind": kind, "pane": pane, "pid": pid, "cwd": cwd,
+            "conversation": conv, "title": title, "modified": modified,
+            "restartable": bool(pane),
+        })
+    data = {"running": rows, "running_count": len(rows)}
+    with _AGY_SESSIONS_LOCK:
+        _AGY_SESSIONS_CACHE.update({"ts": t, "data": data})
+    return data
+
+
+def conversation_cwd(cid: str) -> str:
+    """会话 ID → 它记录的工作区路径，用于在新窗口里 cd 回同一个项目。"""
+    cid = str(cid or "").strip()
+    if not CONV_ID_RE.match(cid):
+        return ""
+    for directory in _agy_conv_dirs():
+        path = os.path.join(directory, cid + ".db")
+        if os.path.isfile(path):
+            return _conversation_project(path)
+    return ""
 
 
 def capture_live(store: dict, silent: bool = True) -> str | None:
@@ -2711,6 +2809,7 @@ def switch_to(needle: str, store: dict, *, sync: bool = True, do_refresh: bool =
     target["_switch_restarted"] = rr
     store["last_switch"] = {"id": target["id"], "email": account_email(target),
                             "ts": int(now()), "prev_id": prev_id}
+    _switch_log_append(store, target, prev_id)
     save_store(store)
 
     if verbose:
@@ -3413,6 +3512,8 @@ try {
   .req-dot{width:9px;height:9px;border-radius:3px;flex:none;
            background:linear-gradient(135deg,#7cc4ff,var(--blueb));box-shadow:0 0 0 3px rgba(59,130,246,.13)}
   .req-prov{color:var(--muted);font-size:12px;cursor:help}
+  .req-acct{font-size:11.5px;color:var(--text2);max-width:190px;overflow:hidden;
+            text-overflow:ellipsis;cursor:help}
   .req-model{font-size:12px;color:var(--text2)}
   .req-cost{color:var(--text);font-weight:600}
   .req-code{display:inline-block;padding:0 7px;border-radius:20px;border:1px solid rgba(52,211,153,.28);
@@ -3421,6 +3522,8 @@ try {
   .req-help{display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;border-radius:50%;
             border:1px solid var(--line);color:var(--muted);font-size:9px;font-weight:700;cursor:help;vertical-align:1px}
   .req-empty{padding:30px 0 !important;text-align:center;color:var(--muted) !important;font-size:12.5px}
+  .req-warn{margin:10px 0;padding:9px 12px;border-radius:10px;font-size:12px;line-height:1.6;
+            border:1px solid rgba(245,158,11,.32);background:rgba(245,158,11,.08);color:var(--amber)}
   .req-pager{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:9px 14px;border-top:1px solid var(--line);
              background:var(--panel2);font-size:12px;color:var(--muted)}
   .req-pager select{height:29px;padding:0 7px;border-radius:8px;border:1px solid var(--line);
@@ -3498,6 +3601,19 @@ try {
   .toggle::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#5b6577;transition:.15s}
   .toggle.on{background:rgba(16,185,129,.2);border-color:rgba(16,185,129,.5)}
   .toggle.on::after{left:21px;background:var(--green)}
+  .tab-dot{display:inline-block;width:6px;height:6px;margin-left:5px;border-radius:50%;
+           background:var(--amber);vertical-align:1px;box-shadow:0 0 0 2px var(--panel)}
+  .conn-banner{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:90;
+               display:flex;align-items:center;gap:10px;max-width:92vw;padding:10px 14px;
+               border-radius:12px;background:rgba(190,45,45,.95);color:#fff;font-size:12.5px;
+               box-shadow:0 14px 34px rgba(0,0,0,.35)}
+  .conn-banner.hide{display:none}
+  .conn-banner button{border:1px solid rgba(255,255,255,.42);background:rgba(255,255,255,.14);
+                      color:#fff;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer}
+  .conn-banner button:hover{background:rgba(255,255,255,.24)}
+  .upd-status{font-size:12px;color:var(--muted);margin-left:8px}
+  .upd-status a{color:var(--blue);text-decoration:none}
+  .upd-status a:hover{text-decoration:underline}
   .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;
          background:#20222b;border:1px solid rgba(255,255,255,.16);color:var(--text);padding:9px 16px;border-radius:11px;
          box-shadow:0 10px 30px rgba(0,0,0,.5);transition:.2s;z-index:60;max-width:80vw;font-size:13px}
@@ -3509,6 +3625,44 @@ try {
          border-radius:18px;padding:20px 22px;box-shadow:0 24px 80px rgba(0,0,0,.6)}
   .modal h3{margin:0 0 12px;font-size:15px}
   .modal .close{float:right;margin-top:-4px}
+  /* 重启会话选择器（运行中会话勾选 + 历史会话搜索续接） */
+  .modal.rp{width:min(840px,96vw);max-height:88vh}
+  .rp-sec{margin-top:15px}
+  .rp-h{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--muted);
+        letter-spacing:.02em;margin-bottom:8px}
+  .rp-h .n{font-weight:600;color:var(--muted2);font-variant-numeric:tabular-nums}
+  .rp-h .grow{flex:1}
+  .rp-list{display:flex;flex-direction:column;gap:7px;max-height:236px;overflow:auto}
+  .rp-row{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);
+          border-radius:11px;background:var(--panel2);cursor:pointer;transition:.14s}
+  .rp-row:hover{border-color:var(--muted2)}
+  .rp-row input{flex:none;accent-color:var(--blueb);width:14px;height:14px}
+  .rp-kind{flex:none;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:20px;
+           background:var(--surface3);color:var(--muted);text-transform:lowercase}
+  .rp-kind.herdr{color:var(--blue);background:rgba(96,165,250,.12)}
+  .rp-kind.tmux{color:var(--amber);background:rgba(245,158,11,.12)}
+  .rp-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+  .rp-main b{font-size:12.5px;font-weight:600;color:var(--text);overflow:hidden;
+             text-overflow:ellipsis;white-space:nowrap}
+  .rp-main span{font-size:11.5px;color:var(--muted);overflow:hidden;
+                text-overflow:ellipsis;white-space:nowrap}
+  .rp-pid{flex:none;font-size:10.5px;color:var(--muted2);font-variant-numeric:tabular-nums}
+  .rp-search{width:100%;height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--line);
+             background:var(--panel2);color:var(--text2);font-size:12px;margin-bottom:8px;outline:none}
+  .rp-search:focus{border-color:var(--ring)}
+  .rp-convs{display:flex;flex-direction:column;gap:6px;max-height:210px;overflow:auto}
+  .rp-crow button{width:100%;text-align:left;padding:8px 11px;border:1px solid var(--line);
+                  border-radius:10px;background:var(--panel2);cursor:pointer;transition:.14s}
+  .rp-crow button:hover{background:var(--hover);border-color:var(--card-border)}
+  .rp-crow .t{display:block;font-size:12.5px;color:var(--text);font-weight:600;
+              overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rp-crow .d{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+  .rp-crow .d .mono{font-size:10.5px}
+  .rp-empty{padding:14px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);
+            font-size:12px;text-align:center}
+  .rp-foot{display:flex;gap:9px;justify-content:flex-end;margin-top:16px;padding-top:14px;
+           border-top:1px solid var(--line);flex-wrap:wrap}
+  .rp-foot .am-btn-ghost,.rp-foot .am-btn-primary{font-size:12.5px}
   .modal.conv{width:min(920px,96vw);max-height:90vh;display:flex;flex-direction:column;padding:18px 22px}
   .conv-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
   .conv-head .t{font-weight:650;font-size:14.5px}
@@ -3741,7 +3895,7 @@ try {
   </nav>
   <div class="head-actions">
     <button class="ghost" id="themeBtn" onclick="toggleTheme()" title="切换明暗主题">浅色</button>
-    <button class="ghost hidden" id="restartBtn" onclick="restartAgy(this)">重启 agy 会话</button>
+    <button class="ghost hidden" id="restartBtn" onclick="openRestartPicker(this)">重启 agy 会话</button>
   </div>
 </div></header>
 <div class="wrap"><main>
@@ -3752,6 +3906,10 @@ try {
   <section class="page" id="page-settings"></section>
 </main></div>
 <div class="toast" id="toast"></div>
+<div class="conn-banner hide" id="connBanner">
+  <span class="mono" id="connBannerText"></span>
+  <button onclick="retryConn()">重试 / Retry</button>
+</div>
 <div id="modal-root"></div>
 <script>
 const APP_VERSION = "__APP_BUILD__";
@@ -4011,11 +4169,53 @@ document.addEventListener('DOMContentLoaded', () => {
   langObserver.observe(document.body, { childList: true, characterData: true, subtree: true });
 });
 
+let CONN_RETRY_TIMER = 0;
+function showConnBanner(msg) {
+  const el = $('#connBanner');
+  if (!el) return;
+  const text = $('#connBannerText');
+  if (text) text.textContent = msg || L('与本地服务断开，正在重试…', 'Lost connection to the local service, retrying…');
+  el.classList.remove('hide');
+  if (!CONN_RETRY_TIMER) {
+    CONN_RETRY_TIMER = setInterval(function () {
+      if (!document.hidden) refreshState(false, { keepPage: true }).catch(function () {});
+    }, 5000);
+  }
+}
+function hideConnBanner() {
+  const el = $('#connBanner');
+  if (el) el.classList.add('hide');
+  if (CONN_RETRY_TIMER) { clearInterval(CONN_RETRY_TIMER); CONN_RETRY_TIMER = 0; }
+}
+function retryConn() {
+  hideConnBanner();
+  refreshState(false, { keepPage: true }).catch(function () {});
+}
+window.addEventListener('error', function (ev) {
+  const t = Date.now();
+  if (window.__agyErrAt && t - window.__agyErrAt < 8000) return;
+  window.__agyErrAt = t;
+  try { toast(L('页面脚本异常：', 'Page script error: ') + (ev.message || 'unknown'), true); } catch (e) {}
+});
+window.addEventListener('unhandledrejection', function (ev) {
+  const t = Date.now();
+  if (window.__agyErrAt && t - window.__agyErrAt < 8000) return;
+  window.__agyErrAt = t;
+  const msg = (ev.reason && (ev.reason.message || ev.reason)) || 'unknown';
+  try { toast(L('页面异步异常：', 'Unhandled page error: ') + msg, true); } catch (e) {}
+});
 async function api(path, opts) {
   opts = opts || {};
   const headers = new Headers(opts.headers || {});
   headers.set('X-Agy-Switch-Token', window.__AGY_TOKEN__ || '');
-  const r = await fetch(path, Object.assign({}, opts, { headers: headers }));
+  let r;
+  try {
+    r = await fetch(path, Object.assign({}, opts, { headers: headers }));
+  } catch (e) {
+    showConnBanner();
+    throw new Error(L('无法连接本地服务：', 'Cannot reach the local service: ') + e.message);
+  }
+  hideConnBanner();
   let j = null;
   try { j = await r.json(); } catch (e) { j = { error: '响应不是 JSON (HTTP ' + r.status + ')' }; }
   if (r.status === 401) {
@@ -4406,6 +4606,7 @@ async function boot() {
     syncLanguageFromState();
     renderShell();
     showPage(currentRoute());
+    setTimeout(function () { autoCheckUpdate(); }, 2500);
   } catch (e) {
     $('#page-dashboard').innerHTML = '<div class="card">加载失败：' + esc(e.message) + '</div>';
   }
@@ -5434,7 +5635,7 @@ async function removeAccount(btn) {
 
 /* ============================== 请求日志 ============================== */
 const L = (zh, en) => UI_LANG === 'en' ? en : zh;
-const REQ = { tab: 'logs', days: 7, model: '', status: '', size: 20, page: 1, data: null, cols: null, detail: null };
+const REQ = { tab: 'logs', days: 7, model: '', status: '', account: '', size: 20, page: 1, data: null, cols: null, detail: null };
 let REQ_PROVIDER = '';
 let REQ_PROVIDER_TITLE = '';
 let REQ_HIT_HELP = '';
@@ -5442,6 +5643,8 @@ let REQ_HIT_BODY = '';
 let REQ_SPEED_HELP = '';
 let REQ_TTFT_HELP = '';
 let REQ_DUR_HELP = '';
+let REQ_ACCT_HELP = '';
+let REQ_ACCT_BODY = '';
 let REQ_NOTE = '';
 /* 这些文案要在渲染时按当前语言取，不能在脚本加载时求值（那时 UI_LANG 还没定）。 */
 function reqSyncText() {
@@ -5462,13 +5665,21 @@ function reqSyncText() {
   REQ_DUR_HELP = L(
     '从请求创建到本轮输出结束。带 ≈ 的是没开路由时从 agy 本地会话日志读出的。',
     'Time from request start to the end of this output. ≈ means read from the local agy session log without routing.');
+  REQ_ACCT_HELP = L('账号归属怎么来的', 'How accounts are attributed');
+  REQ_ACCT_BODY = L(
+    '按本工具的切号历史做时间区间估算：一条请求属于它时间戳之前最近一次切换到的账号。会话日志本身不记录账号，' +
+      '在别处重新登录 agy 造成的切换无法归属；这里只是估算，不是计费凭证。',
+    'Estimated from this tool\'s account-switch history: a request belongs to the account most recently switched to before its timestamp. ' +
+      'The session log itself has no account field; switches made outside this tool cannot be attributed. This is an estimate, not a billing record.');
   REQ_NOTE = L(
     '数据来源：agy 会话日志（brain/<会话>/.system_generated/logs/transcript_full.jsonl）的 token 与时间，加上原生会话库的毫秒级首字 / 流式耗时——每个模型请求一行。' +
       '缓存命中是会话日志里的 cache_read，新增输入不含缓存；缓存写入 agy 不记录（—）；成本按公开价目表折算，不是官方账单。' +
-      '速度 / 首字 / 总耗时来自本地会话日志、不是代理实测，带 ≈；速度只估输出不少于 200 token、耗时不少于 1 秒的请求。',
+      '速度 / 首字 / 总耗时来自本地会话日志、不是代理实测，带 ≈；速度只估输出不少于 200 token、耗时不少于 1 秒的请求。' +
+      '「账号」列是按本工具切号历史的时间区间估算，会话日志不含账号，外部切换无法归属。',
     'Source: tokens and timestamps from the agy session log (brain/<session>/.system_generated/logs/transcript_full.jsonl), plus millisecond first-token / streaming durations from the native conversation store — one row per model request. ' +
       'Cache hit is cache_read from the session log; new input excludes cache. agy does not record cache writes (—). Costs are estimated from a public price table, not an official bill. ' +
-      'Speed / TTFT / duration come from the local session log, not a proxy, hence ≈; speed is only estimated for requests with at least 200 output tokens and at least 1 second of duration.');
+      'Speed / TTFT / duration come from the local session log, not a proxy, hence ≈; speed is only estimated for requests with at least 200 output tokens and at least 1 second of duration. ' +
+      'The Account column is estimated from this tool\'s switch history; the session log has no account field and external switches cannot be attributed.');
 }
 
 function reqPad2(n) { return String(n).padStart(2, '0'); }
@@ -5526,14 +5737,14 @@ function reqSecs(ms) {
 }
 /* ---- 请求日志的列：与 cc-switch 的 requestLogColumns 对齐，时间锁死，其余可开关，状态码默认关 ---- */
 const REQ_COLS = [
-  ['time', 0], ['app', 0], ['provider', 0], ['model', 0],
+  ['time', 0], ['app', 0], ['provider', 0], ['account', 0], ['model', 0],
   ['cost', 1], ['input', 1], ['output', 1], ['cached', 1], ['cacheWrite', 1], ['hitRate', 1],
   ['speed', 2], ['first', 2], ['total', 2], ['status', 3],
 ];
 const REQ_COLS_KEY = 'agy_switch_req_cols_v1';
 function reqColsLoad() {
   const out = {};
-  REQ_COLS.forEach(function (c) { out[c[0]] = c[0] !== 'status'; });
+  REQ_COLS.forEach(function (c) { out[c[0]] = c[0] !== 'status' && c[0] !== 'account'; });
   try {
     const saved = JSON.parse(localStorage.getItem(REQ_COLS_KEY) || 'null');
     if (saved && typeof saved === 'object') {
@@ -5554,6 +5765,7 @@ function reqColLabels() {
     time: [L('时间', 'Time'), ''],
     app: [L('应用', 'App'), ''],
     provider: [L('供应商', 'Provider'), ''],
+    account: [L('账号', 'Account'), REQ_ACCT_HELP + '\n' + REQ_ACCT_BODY],
     model: [L('模型', 'Model'), ''],
     cost: [L('成本', 'Cost'), ''],
     input: [L('新增输入', 'New input'), ''],
@@ -5585,7 +5797,8 @@ async function loadRequests(page) {
   if (host && !REQ.data) host.innerHTML = reqSkeleton();
   const q = '/api/requests?days=' + REQ.days + '&page=' + REQ.page + '&size=' + REQ.size +
     (REQ.model ? '&model=' + encodeURIComponent(REQ.model) : '') +
-    (REQ.status ? '&status=' + encodeURIComponent(REQ.status) : '');
+    (REQ.status ? '&status=' + encodeURIComponent(REQ.status) : '') +
+    (REQ.account ? '&account=' + encodeURIComponent(REQ.account) : '');
   try {
     REQ.data = await api(q);
   } catch (e) {
@@ -5626,6 +5839,8 @@ function reqCell(id, r, full) {
     case 'time': return '<td class="mono" title="' + full + '">' + reqTime(r.ts) + '</td>';
     case 'app': return '<td><span class="req-app"><i class="req-dot"></i>Antigravity</span></td>';
     case 'provider': return '<td><span class="req-prov" title="' + esc(REQ_PROVIDER_TITLE) + '">' + REQ_PROVIDER + '</span></td>';
+    case 'account': return '<td class="req-acct" title="' + esc(REQ_ACCT_BODY) + '">' +
+      (r.account ? esc(r.account) : '<span class="is-nil">—</span>') + '</td>';
     case 'model': return '<td class="mono req-model" title="' + esc(r.model_label || r.model) + '">' + esc(r.model || '—') + '</td>';
     case 'cost': return '<td class="num req-cost">' + reqMoney(r.cost) + '</td>';
     case 'input': return '<td class="num" title="' + Number(r.input || 0).toLocaleString('en-US') + '">' + reqTok(r.input) + '</td>';
@@ -5730,6 +5945,10 @@ function reqDetailHtml(r) {
     reqDetailRow(L('供应商', 'Provider'), REQ_PROVIDER),
     reqDetailRow(L('模型', 'Model'), esc(r.model || '—'), 'mono'),
   ];
+  if (r.account) {
+    basic.push(reqDetailRow(L('账号（估算）', 'Account (est.)'), esc(r.account) +
+      ' <span class="req-help" title="' + esc(REQ_ACCT_BODY) + '">?</span>'));
+  }
   if (r.request_model && r.request_model !== r.model) {
     basic.push(reqDetailRow(L('请求模型', 'Requested model'), esc(r.request_model), 'mono'));
   }
@@ -5815,6 +6034,10 @@ function renderRequests() {
     }).join('');
   const statusOpts = '<option value="">' + L('全部状态码', 'All status codes') + '</option>' +
     '<option value="200"' + (String(REQ.status) === '200' ? ' selected' : '') + '>200</option>';
+  const accountOpts = (d.account_options || []).map(function (a) {
+    return '<option value="' + esc(a.email) + '"' + (REQ.account === a.email ? ' selected' : '') + '>' +
+      esc(a.email) + ' (' + Number(a.count || 0).toLocaleString('en-US') + ')</option>';
+  }).join('');
   const rangeLabel = REQ.days === 0 ? L('全部时间', 'all time') : L('近 ' + REQ.days + ' 天', 'last ' + REQ.days + ' days');
   const stats = d.stats || {};
   const speedTxt = stats.avg_speed ? '≈' + Math.round(stats.avg_speed) + 'tok/s' : '—';
@@ -5835,6 +6058,10 @@ function renderRequests() {
             '<option value="">' + L('全部模型', 'All models') + '</option>' + modelOpts + '</select>' +
           '<select class="req-sel" onchange="REQ.days=+this.value;REQ.page=1;loadRequests()">' + rangeOpts + '</select>' +
           '<select class="req-sel" onchange="REQ.status=this.value;REQ.page=1;loadRequests()">' + statusOpts + '</select>' +
+          ((d.account_options || []).length
+            ? '<select class="req-sel" onchange="REQ.account=this.value;REQ.page=1;loadRequests()">' +
+                '<option value="">' + L('全部账号', 'All accounts') + '</option>' + accountOpts + '</select>'
+            : '') +
         '</div>' +
         '<div class="req-bar-right">' +
           '<span class="req-sum">' + esc(L('窗口 ' + rangeLabel, 'window ' + rangeLabel)) + '</span>' +
@@ -5848,6 +6075,12 @@ function renderRequests() {
           '<button class="req-btn req-btn-primary" onclick="loadRequests(REQ.page)">' + L('刷新', 'Refresh') + '</button>' +
         '</div>' +
       '</div>' +
+      (d.skipped_files
+        ? '<div class="req-warn">' + L(
+            '有 ' + d.skipped_files + ' 个会话文件无法解析（agy 数据格式可能已变化），已跳过；其余数据正常。',
+            d.skipped_files + ' conversation file(s) could not be parsed (the agy data format may have changed) and were skipped; other data is unaffected.') +
+          ' ' + L('建议更新 agy-switch 后重试。', 'Update agy-switch and retry.') + '</div>'
+        : '') +
       '<div class="card req-card"><div class="table-wrap ' + (REQ.detail ? 'has-drawer' : '') + '">' +
         '<table class="req-table"><thead><tr>' + reqThead(cols) + '</tr></thead>' +
         '<tbody>' + reqLogRows(d, cols) + '</tbody></table>' +
@@ -6351,7 +6584,7 @@ function renderSettings() {
       '<div class="am-panel" style="margin-top:12px"><div class="am-panel-h">' + icon('terminal') + '<span>维护操作</span></div>' +
         row('刷新全部额度', '重新向 Google 拉取 5h / 周配额', '<button class="am-btn-ghost" onclick="refreshQuota(this)">立即刷新</button>') +
         row('系统通知', '切号完成 / 配额不足 / 切换被旧会话撤销时弹 Windows 通知', toggle('notify', '系统通知')) +
-        row('重启 agy 会话', '原地重启：herdr/tmux 在同一个 pane 里续接；裸终端才开新窗口', '<button class="am-btn-ghost warn" onclick="restartAgy(this)">重启 (' + (st.running_count || 0) + ')</button>') +
+        row('重启 agy 会话', '原地重启：herdr/tmux 在同一个 pane 里续接；裸终端才开新窗口', '<button class="am-btn-ghost warn" onclick="openRestartPicker(this)">重启 (' + (st.running_count || 0) + ')</button>') +
         row('清空额度快照', '删除本地 quota_history.jsonl（用量趋势重置）', '<button class="am-btn-ghost danger" onclick="clearHistory(this)">清空</button>') +
         row('重新扫描日志', '清空解析缓存，重新统计请求日志', '<button class="am-btn-ghost" onclick="reloadAll(this)">重新扫描</button>') +
       '</div>';
@@ -6405,7 +6638,9 @@ function renderSettings() {
         '请求日志/用量统计改用本机 agy 日志、会话库与额度快照 —— agy 本地不记录 token 计数，所以统计维度是「逐条调用审计 + token 账本 + 额度消耗」。</div>' +
         row('agy 版本', '', '<span class="mono">' + esc(st.agy_version) + '</span>') +
         row('agy-switch 版本', '精简版', '<span class="mono">v' + esc(st.lite_version) + '</span>') +
-        row('检查更新', '对比 git 远端最新 tag（不自动升级）', '<button class="am-btn-ghost" onclick="checkUpdate(this)">检查</button>') +
+        row('检查更新', 'GitHub Releases 最新版本（不自动升级）',
+            '<button class="am-btn-ghost" onclick="checkUpdate(this)">检查</button>' +
+            '<span id="updStatus" class="upd-status"></span>') +
         row('项目地址', 'GitHub（开源仓库）', '<a class="am-btn-ghost" href="https://github.com/kamanager2012/agy-switch" target="_blank" rel="noopener">打开</a>') +
         row('开源协议', 'CC BY-NC-SA 4.0', '<span>非商业 · 署名 · 相同方式共享</span>') +
       '</div>';
@@ -6522,22 +6757,76 @@ async function refreshState(force, opts) {
     window.__quotaRetry = 0;
   }
 }
+function markUpdateBadge(latest) {
+  const link = document.querySelector('a[data-page="settings"]');
+  if (!link || link.querySelector('.tab-dot')) return;
+  link.insertAdjacentHTML('beforeend',
+    '<span class="tab-dot" title="' + esc(L('有新版本 v' + latest, 'New version v' + latest)) + '"></span>');
+}
+function updStatusHtml(r) {
+  if (!r) return '';
+  if (!r.latest) {
+    return esc(L('检查失败：', 'Check failed: ')) + esc(r.error || '—');
+  }
+  const rel = String(r.url || '');
+  const link = rel.indexOf('https://github.com/') === 0
+    ? ' <a href="' + esc(rel) + '" target="_blank" rel="noopener">' + esc(L('打开 Release', 'Open release')) + '</a>' : '';
+  const cmd = ' <button class="am-btn-ghost" style="padding:3px 9px;font-size:11.5px" onclick="copyCmd(\'' +
+    esc(r.upgrade_hint || 'git pull && ./install.sh --upgrade') + '\')">' + esc(L('复制升级命令', 'Copy upgrade command')) + '</button>';
+  if (r.has_update) {
+    return '<b style="color:var(--amber)">' + esc(L('发现新版本 v' + r.latest, 'New version v' + r.latest)) + '</b>' +
+      ' · ' + esc(L('当前 v' + r.current, 'current v' + r.current)) + link + cmd;
+  }
+  const when = r.checked_at ? new Date(r.checked_at * 1000).toLocaleTimeString('zh-CN', { hour12: false }) : '';
+  return esc(L('已是最新 v' + r.current, 'Up to date (v' + r.current + ')')) +
+    (when ? ' · ' + esc(L('检查于 ', 'checked at ') + when) : '') + link;
+}
 async function checkUpdate(btn) {
   const old = btn ? btn.textContent : '';
-  if (btn) { btn.disabled = true; btn.textContent = '检查中…'; }
+  const st0 = $('#updStatus');
+  if (btn) { btn.disabled = true; btn.textContent = L('检查中…', 'Checking…'); }
+  if (st0) st0.textContent = '';
   try {
-    const r = await api('/api/update/check');
+    const r = await api('/api/update/check?force=1');
+    const st = $('#updStatus');
+    if (st) st.innerHTML = updStatusHtml(r);
     if (!r.latest) {
-      toast('检查失败：' + (r.error || '拿不到远端版本'), true);
+      toast(L('检查失败：', 'Check failed: ') + (r.error || L('拿不到远端版本', 'no remote version')), true);
     } else if (r.has_update) {
-      toast('发现新版本 v' + r.latest + '（当前 v' + r.current + '），可 git pull 更新');
+      toast(L('发现新版本 v' + r.latest + '（当前 v' + r.current + '）', 'New version v' + r.latest + ' (current v' + r.current + ')'));
+      markUpdateBadge(r.latest);
     } else {
-      toast('已是最新版本 v' + r.current);
+      toast(L('已是最新版本 v' + r.current, 'Already up to date (v' + r.current + ')'));
     }
+    try {
+      localStorage.setItem('agy_update_check', JSON.stringify({
+        ts: Date.now(), latest: r.latest, has_update: r.has_update, url: r.url,
+      }));
+    } catch (e) {}
   } catch (e) {
-    toast('检查失败：' + e.message, true);
+    toast(L('检查失败：', 'Check failed: ') + e.message, true);
   }
   if (btn) { btn.disabled = false; btn.textContent = old; }
+}
+async function autoCheckUpdate() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('agy_update_check') || 'null'); } catch (e) {}
+  if (saved && saved.has_update && saved.latest) markUpdateBadge(saved.latest);
+  const stale = !saved || !saved.ts || (Date.now() - saved.ts > 24 * 3600 * 1000);
+  if (!stale) return;
+  try {
+    const r = await api('/api/update/check');
+    try {
+      localStorage.setItem('agy_update_check', JSON.stringify({
+        ts: Date.now(), latest: r.latest, has_update: r.has_update, url: r.url,
+      }));
+    } catch (e) {}
+    if (r.has_update) {
+      markUpdateBadge(r.latest);
+      toast(L('发现新版本 v' + r.latest + '，可在「设置 → 关于」查看',
+              'New version v' + r.latest + ' — see Settings → About'));
+    }
+  } catch (e) { /* 静默：更新检查失败不打扰正常使用 */ }
 }
 
 async function refreshQuota(btn) {
@@ -6597,21 +6886,147 @@ async function checkEligibility(btn) {
   } catch (e) { toast('检测资格失败：' + e.message, true); }
   if (btn) btn.disabled = false;
 }
-async function restartAgy(btn) {
-  if (!confirm('结束正在运行的 agy 会话？未完成的对话会中断（历史仍在，可 agy --continue 继续）。')) return;
+let RP_STATE = null;
+
+async function restartAgy(btn) { return openRestartPicker(btn); }
+
+async function openRestartPicker(btn) {
   if (btn) btn.disabled = true;
   try {
-    const r = await postJSON('/api/agy/restart', {});
+    RP_STATE = await api('/api/agy/sessions?limit=80');
+  } catch (e) {
+    toast(L('读取会话失败：', 'Failed to load sessions: ') + e.message, true);
+    if (btn) btn.disabled = false;
+    return;
+  }
+  if (btn) btn.disabled = false;
+  rpRender('');
+}
+
+function rpKindLabel(kind) {
+  if (kind === 'herdr') return 'herdr';
+  if (kind === 'tmux') return 'tmux';
+  return L('裸终端', 'terminal');
+}
+function rpShortCwd(cwd) {
+  if (!cwd) return L('未知目录', 'unknown dir');
+  const parts = String(cwd).split('/').filter(Boolean);
+  return parts.length ? parts.slice(-2).join('/') : String(cwd);
+}
+function rpConvRows(filter) {
+  const list = (RP_STATE && RP_STATE.conversations) || [];
+  const q = String(filter || '').trim().toLowerCase();
+  const rows = list.filter(c => !q || String(c.title || '').toLowerCase().includes(q) ||
+                                String(c.id || '').toLowerCase().includes(q))
+    .map(c =>
+      '<div class="rp-crow"><button onclick="rpResume(\'' + esc(c.id) + '\', this)">' +
+      '<span class="t">' + esc(c.title || '(无标题)') + '</span>' +
+      '<span class="d"><span class="mono">' + esc(c.short || '') + '</span> · ' +
+      esc(c.modified_text || '') + ' · ' + (c.steps || 0) + ' steps</span></button></div>').join('');
+  return rows || '<div class="rp-empty">' + L('没有匹配的历史会话', 'No matching conversations') + '</div>';
+}
+function rpRender(filter) {
+  const d = RP_STATE || { running: [], conversations: [] };
+  const running = d.running || [];
+  const runRows = running.map(s => {
+    const conv = s.conversation
+      ? (esc(s.title || '') + (s.title ? ' ' : '') +
+         '<span class="mono">' + esc(String(s.conversation).slice(0, 8)) + '</span>')
+      : L('按目录自动匹配', 'auto-match by directory');
+    return '<label class="rp-row"><input type="checkbox" class="rp-chk" checked ' +
+      'data-kind="' + esc(s.kind) + '" data-pane="' + esc(s.pane) + '" data-pid="' + s.pid + '" ' +
+      'onchange="rpUpdateCount()">' +
+      '<span class="rp-kind ' + esc(s.kind) + '">' + rpKindLabel(s.kind) + '</span>' +
+      '<span class="rp-main"><b>' + esc(rpShortCwd(s.cwd)) + '</b><span>' + conv + '</span></span>' +
+      '<span class="rp-pid">pid ' + s.pid + (s.restartable ? '' : ' · ' + L('新窗口', 'new window')) + '</span>' +
+      '</label>';
+  }).join('');
+  const runBlock = running.length ? runRows :
+    '<div class="rp-empty">' + L('没有检测到运行中的 agy 会话；点「全部重启」会新开一个窗口续接。',
+                                 'No running agy session. "Restart all" opens a new window to continue.') + '</div>';
+  const html =
+    '<div class="overlay" onclick="if(event.target===this)closeModal()">' +
+    '<div class="modal rp"><button class="close" onclick="closeModal()">✕</button>' +
+    '<h3>' + L('重启 agy 会话', 'Restart agy sessions') + '</h3>' +
+    '<div class="notice" style="margin-top:0">' +
+      L('切换账号后，正在运行的 agy 仍缓存旧凭据；重启会用新账号继续原来的对话。未完成的回合会中断，历史保留。',
+        'Running agy processes keep the old credentials after switching; restarting resumes each conversation under the new account. In-flight turns are interrupted, history is kept.') +
+    '</div>' +
+    '<div class="rp-sec"><div class="rp-h"><span>' + L('正在运行', 'Running') + '</span>' +
+      '<span class="n">' + running.length + '</span><span class="grow"></span>' +
+      '<span class="n">' + L('取消勾选可跳过某个窗口', 'uncheck to skip a window') + '</span></div>' +
+      '<div class="rp-list" id="rpList">' + runBlock + '</div></div>' +
+    '<div class="rp-sec"><div class="rp-h"><span>' + L('续接历史会话', 'Resume a saved conversation') + '</span>' +
+      '<span class="grow"></span><span class="n">' + L('点一条 → 新窗口打开（使用当前账号）', 'click one → opens in a new window with the current account') + '</span></div>' +
+      '<input class="rp-search" id="rpSearch" placeholder="' + L('搜索标题或会话 ID…', 'Search title or conversation ID…') + '" ' +
+        'oninput="rpFilterConvs(this.value)">' +
+      '<div class="rp-convs" id="rpConvs">' + rpConvRows(filter) + '</div></div>' +
+    '<div class="rp-foot">' +
+      '<button class="am-btn-ghost" onclick="closeModal()">' + L('取消', 'Cancel') + '</button>' +
+      '<button class="am-btn-ghost warn" id="rpSelBtn" onclick="rpRestartSelected(this)">' +
+        L('只重启选中', 'Restart selected') + ' (' + running.length + ')</button>' +
+      '<button class="am-btn-primary" onclick="rpRestartAll(this)">' +
+        L('全部重启', 'Restart all') + ' (' + running.length + ')</button>' +
+    '</div></div></div>';
+  $('#modal-root').innerHTML = html;
+  rpUpdateCount();
+}
+function rpFilterConvs(value) {
+  const box = $('#rpConvs');
+  if (box) box.innerHTML = rpConvRows(value);
+}
+function rpTargets() {
+  return Array.from(document.querySelectorAll('.rp-chk:checked')).map(el => ({
+    kind: el.dataset.kind, pane: el.dataset.pane || '', pid: Number(el.dataset.pid || 0),
+  }));
+}
+function rpUpdateCount() {
+  const btn = $('#rpSelBtn');
+  if (!btn) return;
+  const n = rpTargets().length;
+  btn.textContent = L('只重启选中', 'Restart selected') + ' (' + n + ')';
+  btn.disabled = n === 0;
+}
+async function rpRestartSelected(btn) {
+  const targets = rpTargets();
+  if (!targets.length) return;
+  await rpDoRestart(btn, targets);
+}
+async function rpRestartAll(btn) { await rpDoRestart(btn, null); }
+async function rpDoRestart(btn, targets) {
+  if (btn) btn.disabled = true;
+  try {
+    const r = await postJSON('/api/agy/restart', targets ? { targets: targets } : {});
     const term = r.terminal || {};
     const parts = [];
-    if ((r.respawned || []).length) parts.push('原地重启 ' + r.respawned.length + ' 个会话（herdr 原 pane / tmux 原窗口）');
-    if (r.count) parts.push('结束 ' + r.count + ' 个旧会话');
-    if (term.ok) parts.push('已在新窗口打开 agy ' + (term.command || 'agy -c') + ' 续接');
-    else if (term.fallback) { copyCmd(term.fallback); parts.push('新窗口打开失败，已复制命令：' + term.fallback); }
-    else if (!r.count && !(r.respawned || []).length) parts.push('没有运行中的会话');
-    toast(parts.join('，') || '完成');
+    if ((r.respawned || []).length) parts.push(L('原地重启 ' + r.respawned.length + ' 个会话（herdr / tmux 原窗口）',
+                                                  r.respawned.length + ' session(s) restarted in place'));
+    if (r.count) parts.push(L('结束 ' + r.count + ' 个旧会话', r.count + ' old session(s) stopped'));
+    if (term.ok) parts.push(L('已在新窗口打开 agy ' + (term.command || 'agy -c') + ' 续接',
+                              'opened a new window: ' + (term.command || 'agy -c')));
+    else if (term.fallback) { copyCmd(term.fallback); parts.push(L('新窗口打开失败，已复制命令：' + term.fallback,
+                                                                  'could not open a window; command copied: ' + term.fallback)); }
+    else if (!targets && !r.count && !(r.respawned || []).length) parts.push(L('没有运行中的会话', 'no running sessions'));
+    toast(parts.join(L('，', ', ')) || L('完成', 'done'));
+    closeModal();
     await refreshState();
-  } catch (e) { toast('重启失败：' + e.message, true); }
+  } catch (e) { toast(L('重启失败：', 'Restart failed: ') + e.message, true); }
+  if (btn) btn.disabled = false;
+}
+async function rpResume(conv, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const r = await postJSON('/api/terminal/open', { conversation: conv });
+    if (r.ok) {
+      toast(L('已在新窗口打开并续接该会话', 'Opened the conversation in a new window'));
+      closeModal();
+    } else if (r.fallback) {
+      copyCmd(r.fallback);
+      toast(L('新窗口打开失败，已复制命令：', 'Could not open a window; command copied: ') + r.fallback, true);
+    } else {
+      toast(L('打开失败：', 'Open failed: ') + (r.error || 'unknown error'), true);
+    }
+  } catch (e) { toast(L('打开失败：', 'Open failed: ') + e.message, true); }
   if (btn) btn.disabled = false;
 }
 let addTab = 'oauth';
@@ -7093,6 +7508,59 @@ def import_am_accounts(store: dict, emails: list[str] | None = None,
 
 # ---------------------------------------------------------------- 版本检查
 
+def _switch_log_append(store: dict, target: dict, prev_id: str = "") -> None:
+    """记录一次切号（时间 → 账号），请求日志据此估算每条请求属于哪个账号。
+
+    只记本工具发起的切换；在别处重新登录 agy 不会进这条时间线，
+    所以请求日志里的账号归属是「估算」，界面上要标出来。
+    """
+    log = store.get("switch_log")
+    if not isinstance(log, list):
+        log = []
+    log.append({
+        "ts": int(now()),
+        "id": str(target.get("id") or ""),
+        "email": account_email(target),
+        "prev_id": str(prev_id or ""),
+    })
+    log.sort(key=lambda e: int(e.get("ts") or 0))
+    store["switch_log"] = log[-5000:]
+
+
+def request_account_timeline(store: dict) -> list[dict]:
+    """切号时间线（升序），供请求日志做时间区间归属。"""
+    out = []
+    log = store.get("switch_log") if isinstance(store, dict) else None
+    for item in log or []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            ts = int(item.get("ts") or 0)
+        except (TypeError, ValueError):
+            continue
+        if ts > 0:
+            out.append({"ts": ts, "email": str(item.get("email") or ""),
+                        "id": str(item.get("id") or "")})
+    out.sort(key=lambda e: e["ts"])
+    return out
+
+
+def attribute_request_accounts(rows: list, timeline: list) -> None:
+    """按切号时间给每行打上 account 字段（估算）：取时间戳之前最近一次切号。"""
+    if not timeline:
+        for row in rows:
+            row["account"] = ""
+        return
+    times = [e["ts"] for e in timeline]
+    for row in rows:
+        try:
+            ts = int(row.get("ts") or 0)
+        except (TypeError, ValueError):
+            ts = 0
+        idx = bisect.bisect_right(times, ts) - 1
+        row["account"] = timeline[idx]["email"] if idx >= 0 else ""
+
+
 def _version_key(text: str) -> tuple:
     parts = []
     for p in re.split(r"[.\-+]", str(text).strip().lstrip("vV")):
@@ -7100,37 +7568,129 @@ def _version_key(text: str) -> tuple:
     return tuple(parts)
 
 
-def check_update(repo: Path | None = None) -> dict:
-    """对比本地版本与远端最新 tag。私有仓库需先配置 git 凭据（git ls-remote 用）。"""
-    current = VERSION
-    latest = ""
-    error = ""
-    src = repo or SRC_DIR
+UPDATE_REPO_SLUG = "kamanager2012/agy-switch"
+UPDATE_TTL = 6 * 3600
+UPDATE_CACHE_PATH = CACHE_DIR / "update-check.json"
+_UPDATE_LOCK = threading.Lock()
+_UPDATE_CACHE: dict = {"ts": 0.0, "data": None}
+
+
+def _github_latest(timeout: float = 6.0) -> dict:
+    """GitHub Releases API（公开仓库，无需凭据）；非 git 安装也能检查更新。"""
+    req = urllib.request.Request(
+        "https://api.github.com/repos/%s/releases/latest" % UPDATE_REPO_SLUG,
+        headers={"Accept": "application/vnd.github+json",
+                 "User-Agent": "agy-switch/" + VERSION})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        payload = json.loads((resp.read() or b"{}").decode("utf-8"))
+    latest = str(payload.get("tag_name") or "").strip().lstrip("vV")
+    if not latest:
+        raise ValueError("latest release has no tag_name")
+    return {"latest": latest, "url": payload.get("html_url") or "",
+            "name": payload.get("name") or "",
+            "published_at": payload.get("published_at") or "",
+            "source": "github"}
+
+
+def _update_from_disk() -> dict | None:
     try:
-        if src.exists():
-            res = subprocess.run(["git", "-C", str(src), "ls-remote", "--tags", "--refs", "origin"],
-                                 capture_output=True, text=True, timeout=15)
-            if res.returncode == 0:
-                tags = []
-                for line in (res.stdout or "").splitlines():
-                    ref = line.rsplit("\t", 1)[-1].strip()
-                    m = re.fullmatch(r"refs/tags/v?(\d+(?:\.\d+)+)", ref)
-                    if m:
-                        tags.append(m.group(1))
-                if tags:
-                    latest = max(tags, key=_version_key)
-            else:
-                error = (res.stderr or "").strip()[:160]
+        raw = json.loads(UPDATE_CACHE_PATH.read_text("utf-8"))
+    except Exception:
+        return None
+    if not isinstance(raw, dict) or raw.get("current") != VERSION:
+        return None
+    try:
+        checked = float(raw.get("checked_at") or 0)
+    except (TypeError, ValueError):
+        return None
+    if now() - checked > UPDATE_TTL:
+        return None
+    raw["cached"] = True
+    return raw
+
+
+def _update_save(data: dict) -> None:
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        UPDATE_CACHE_PATH.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+    except OSError:
+        pass
+
+
+def _update_git_tags(src: Path) -> tuple[str, str]:
+    latest, err = "", ""
+    try:
+        if not src.exists():
+            return "", "源码目录不存在: " + str(src)
+        res = subprocess.run(["git", "-C", str(src), "ls-remote", "--tags", "--refs", "origin"],
+                             capture_output=True, text=True, timeout=15)
+        if res.returncode == 0:
+            tags = []
+            for line in (res.stdout or "").splitlines():
+                ref = line.rsplit("\t", 1)[-1].strip()
+                m = re.fullmatch(r"refs/tags/v?(\d+(?:\.\d+)+)", ref)
+                if m:
+                    tags.append(m.group(1))
+            if tags:
+                latest = max(tags, key=_version_key)
+        else:
+            err = (res.stderr or "").strip()[:160]
     except Exception as exc:
-        error = str(exc)[:160]
-    return {
+        err = str(exc)[:160]
+    return latest, err
+
+
+def check_update(repo: Path | None = None, force: bool = False) -> dict:
+    """检查最新版本：默认走 GitHub Releases API（6 小时缓存），失败回退 git tag。
+
+    repo 参数保留给测试/离线自建仓库：显式传入时只走 git ls-remote，不联网 GitHub。
+    """
+    current = VERSION
+    latest, error, url, name, published, source = "", "", "", "", "", "github"
+    with _UPDATE_LOCK:
+        hit = _UPDATE_CACHE.get("data")
+        if (repo is None and not force and hit and now() - _UPDATE_CACHE["ts"] < UPDATE_TTL):
+            return hit
+    if repo is None and not force:
+        disk = _update_from_disk()
+        if disk:
+            with _UPDATE_LOCK:
+                _UPDATE_CACHE.update({"ts": now(), "data": disk})
+            return disk
+    if repo is None:
+        try:
+            gh = _github_latest()
+            latest, url, name = gh["latest"], gh["url"], gh["name"]
+            published, source = gh["published_at"], gh["source"]
+        except Exception as exc:
+            error = "GitHub API: " + str(exc)[:140]
+    if not latest:
+        repo_latest, repo_err = _update_git_tags(repo or SRC_DIR)
+        if repo_latest:
+            latest = repo_latest
+            source = "git"
+            error = "" if repo is not None else error
+        else:
+            error = (error + "; " if error else "") + (repo_err or "")
+    result = {
         "current": current,
         "latest": latest,
         "has_update": bool(latest) and _version_key(latest) > _version_key(current),
-        "repo": str(src),
+        "repo": UPDATE_REPO_SLUG,
+        "url": url or ("https://github.com/%s/releases" % UPDATE_REPO_SLUG),
+        "name": name,
+        "published_at": published,
+        "source": source,
+        "upgrade_hint": "git pull && ./install.sh --upgrade",
         "error": error,
         "checked_at": int(now()),
+        "cached": False,
     }
+    if repo is None:
+        with _UPDATE_LOCK:
+            _UPDATE_CACHE.update({"ts": now(), "data": result})
+        _update_save(result)
+    return result
 
 
 def _day_start(ts: float) -> float:
@@ -8475,7 +9035,8 @@ def _req_aggregate(rows) -> dict:
 
 
 def agy_request_log(days: int = 7, page: int = 1, size: int = 50, model: str = "",
-                    status: int = 0) -> dict:
+                    status: int = 0, account: str = "",
+                    switch_log: list | None = None) -> dict:
     """逐请求日志（时间倒序）：token/成本来自会话日志，首字与总耗时来自原生库精确字段。"""
     days = max(0, min(3650, int(days)))
     size = max(1, min(500, int(size)))
@@ -8492,11 +9053,14 @@ def agy_request_log(days: int = 7, page: int = 1, size: int = 50, model: str = "
                 continue
             paths.append(os.path.join(folder, name))
     rows = []
+    skipped_files = 0
     for path in paths:
         try:
             data = _load_agy_conv_requests(path)
         except Exception:
+            # 单个会话文件格式变化/损坏不能拖垮整页；跳过并计数，界面提示存在降级
             data = False
+            skipped_files += 1
         if data:
             rows.extend(data)
     rows = [r for r in rows if r["ts"] >= cutoff]
@@ -8505,6 +9069,25 @@ def agy_request_log(days: int = 7, page: int = 1, size: int = 50, model: str = "
         rows = [r for r in rows if r["model"] == model]
     if status:
         rows = [r for r in rows if r.get("status") == status]
+    account_options: list = []
+    # 注意别原地改 _REQ_FILE_CACHE 里的行：复制一份再打账号标记
+    rows = [dict(r) for r in rows]
+    attributed = switch_log is not None
+    if attributed:
+        attribute_request_accounts(rows, switch_log or [])
+        counts: dict = {}
+        for r in rows:
+            email = r.get("account") or ""
+            if email:
+                counts[email] = counts.get(email, 0) + 1
+        account_options = [{"email": email, "count": count}
+                           for email, count in sorted(counts.items(),
+                                                      key=lambda kv: (-kv[1], kv[0].lower()))]
+        if account:
+            rows = [r for r in rows if (r.get("account") or "") == account]
+    else:
+        for r in rows:
+            r["account"] = ""
     rows.sort(key=lambda r: r["ts"], reverse=True)
     total = len(rows)
     pages = max(1, (total + size - 1) // size)
@@ -8536,6 +9119,9 @@ def agy_request_log(days: int = 7, page: int = 1, size: int = 50, model: str = "
     return {
         "ok": True, "days": days, "page": page, "size": size, "pages": pages,
         "total": total, "status": status,
+        "account": account, "account_options": account_options,
+        "skipped_files": skipped_files,
+        "warnings": ({"skipped_files": skipped_files} if skipped_files else {}),
         "status_options": [200],
         "models": models,
         "model_options": [{"id": m["model"], "label": m["model_label"]}
@@ -8552,7 +9138,9 @@ def agy_request_log(days: int = 7, page: int = 1, size: int = 50, model: str = "
         "note": "数据来源：agy 会话日志（brain/<会话>/.system_generated/logs/transcript_full.jsonl）"
                 "的 token 与时间，加上原生会话库（steps + gen_metadata）记录的模型和毫秒级首字/流式耗时——"
                 "每个模型请求一行。缓存写入 agy 不记录（—）；成本按公开价目表折算（非官方账单）。"
-                "速度 / 首字 / 总耗时来自会话日志，不是代理实测，界面统一标 ≈。",
+                "速度 / 首字 / 总耗时来自会话日志，不是代理实测，界面统一标 ≈。"
+                "「账号」是按本工具的切号历史（时间区间）估算的——会话日志本身不记录账号，"
+                "在别处重新登录 agy 的切换无法归属，显示为 —。",
     }
 
 
@@ -8666,7 +9254,11 @@ def agy_token_usage(days: int = 7, force: bool = False) -> dict:
         if hit and hit[0] == sig[0] and hit[1] == sig[1]:
             payload = hit[2]
         else:
-            payload = _load_agy_conv_usage(path)
+            try:
+                payload = _load_agy_conv_usage(path)
+            except Exception:
+                # 兼容性降级：单份会话解析失败只算失败份数，不影响其他会话和整个用量页
+                payload = False
             parsed += 1
             _USAGE_DISK["dirty"] = True
             file_cache[path] = (sig[0], sig[1], payload)
@@ -9874,8 +10466,13 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                     status = int(qs.get("status") or 0)
                 except ValueError:
                     status = 0
+                with file_lock():
+                    store = get_store()
+                timeline = request_account_timeline(store)
                 self._json(agy_request_log(days=days, page=page, size=size,
-                                           model=(qs.get("model") or "").strip(), status=status))
+                                           model=(qs.get("model") or "").strip(), status=status,
+                                           account=(qs.get("account") or "").strip(),
+                                           switch_log=timeline))
             elif path.path == "/api/usage":
                 qs = dict(urllib.parse.parse_qsl(path.query or ""))
                 hours = 0
@@ -9926,6 +10523,20 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                     "has_refresh_token": bool((cred.get("token") or {}).get("refresh_token")),
                     "id_token_email": cred.get("id_token_email") or "",
                 })
+            elif path.path == "/api/agy/sessions":
+                qs = dict(urllib.parse.parse_qsl(path.query or ""))
+                try:
+                    limit = max(5, min(200, int(qs.get("limit", "60"))))
+                except ValueError:
+                    limit = 60
+                sessions = agy_running_sessions(fresh=(qs.get("force") or "") == "1")
+                self._json({
+                    "ok": True,
+                    **sessions,
+                    "conversations": list_conversations(limit),
+                    "agy_version": agy_version(),
+                    "can_restart": bool(sessions.get("running_count")),
+                })
             elif path.path == "/api/conversations":
                 qs = dict(urllib.parse.parse_qsl(path.query or ""))
                 try:
@@ -9963,7 +10574,8 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                     store = get_store()
                 self._json(export_store_payload(store, include_creds=with_creds))
             elif path.path == "/api/update/check":
-                self._json(dict(ok=True, **check_update()))
+                qs = dict(urllib.parse.parse_qsl(path.query or ""))
+                self._json(dict(ok=True, **check_update(force=(qs.get("force") or "") == "1")))
             elif path.path == "/api/import/sources":
                 live_email = ""
                 try:
@@ -10198,20 +10810,28 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                 self._json(result)
             elif path == "/api/terminal/open":
                 body = self._body()
-                self._json(open_terminal(
-                    conversation=(body.get("conversation") or "").strip(),
-                    cwd=(body.get("cwd") or "").strip(),
-                ))
+                conv = (body.get("conversation") or "").strip()
+                cwd = (body.get("cwd") or "").strip()
+                if not cwd and conv:
+                    # 指定会话时优先 cd 回它记录的工作区，文件工具的相对路径才是对的
+                    cwd = conversation_cwd(conv)
+                self._json(open_terminal(conversation=conv, cwd=cwd))
             elif path == "/api/agy/daemon/restart":
                 self._json(restart_agy_daemon())
             elif path == "/api/agy/restart":
                 body = self._body()
                 conv = (body.get("conversation") or "").strip()
-                rr = restart_agy_sessions(conversation=conv if CONV_ID_RE.match(conv) else "")
+                raw_targets = body.get("targets")
+                targets = raw_targets if isinstance(raw_targets, list) else None
+                rr = restart_agy_sessions(conversation=conv if CONV_ID_RE.match(conv) else "",
+                                          targets=targets)
                 audit_log("restart_agy", conversation=conv or "", killed=rr["killed"],
-                          respawned=len(rr.get("respawned") or []))
+                          respawned=len(rr.get("respawned") or []),
+                          targets=len(targets or []))
                 self._json({"ok": True, "count": rr["killed"], "respawned": rr["respawned"],
-                            "terminal": rr.get("terminal") or {}, "total": rr["total"]})
+                            "terminal": rr.get("terminal") or {}, "total": rr["total"],
+                            "resolved": rr.get("resolved") or {},
+                            "targeted": bool(rr.get("targeted"))})
             elif path == "/api/remove":
                 payload = self._body()
                 with store_txn() as store:

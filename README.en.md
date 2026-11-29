@@ -2,7 +2,7 @@
 
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 248](https://img.shields.io/badge/tests-248%20passing-brightgreen.svg)](#development--tests)
+[![Tests: 248](https://img.shields.io/badge/tests-274%20passing-brightgreen.svg)](#development--tests)
 [![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#compatibility--limits)
 
 > 中文文档：[README.md](README.md)
@@ -58,14 +58,21 @@ when you juggle accounts or run out of quota.
   conversation store (`gen_metadata`), costs estimated at public API prices.
 - **Request log** — a per-request ledger shaped like cc-switch's usage page: tabs for
   Request Logs / Providers / Models, columns for time / app / provider / model / cost / new input /
-  output / cache hit / cache write / hit rate / speed / TTFT / duration / status code, filterable by
-  model, window and status, paginated; click a row for request details (with a link back to the
-  conversation), and pick visible columns from the Columns menu (status is hidden by default).
+  output / cache hit / cache write / hit rate / speed / TTFT / duration / status code / account,
+  filterable by model, window, status and account, paginated; click a row for request details (with a
+  link back to the conversation), and pick visible columns from the Columns menu (status and account
+  are hidden by default). The account column is an **estimate** derived from this tool's switch
+  history by time window (the session log has no account field, so switches made elsewhere cannot be
+  attributed).
   Tokens and timestamps come from the agy session log `transcript_full.jsonl`; models and
   millisecond first-token / streaming durations come from the conversation store (`steps` +
   `gen_metadata`) — the same source cc-switch uses for agy (see NOTICE). agy does not record cache
   writes (—), costs come from a public price table, and speed / TTFT / duration are session-log
   data rather than proxy measurements, so they carry ≈.
+- **Restart session picker** — "Restart agy sessions" first lists the running herdr / tmux / bare-terminal
+  sessions (working directory, inferred conversation, pid) and lets you restart only the checked ones;
+  it also searches saved conversations and resumes one with `agy --conversation <ID>` in a new window
+  under the current account, instead of gambling on which conversation `agy -c` picks.
 - **Auto-switch** — on 429s in the log or exhausted 5-hour quota, switch to a better account with
   cooldown, hop limits, idle guard, weekly-quota reserve, and multiple selection strategies.
 - **Status line** — `agy-switch statusline` can feed agy's statusLine.
@@ -74,7 +81,8 @@ when you juggle accounts or run out of quota.
 - **Parallel instances** — `agy-switch run <account>` + `agy-switch profile` run another account in
   an isolated `--gemini_dir`.
 - **Operations** — `doctor`, `backup` / `restore` (0600 tar.gz), `/healthz`, audit log, upgrade with
-  automatic rollback.
+  automatic rollback; the Web UI auto-checks GitHub Releases (notice only, no self-update) and surfaces
+  connection loss / page script errors.
 - **Security** — loopback only, per-process session token, Host / Origin / Sec-Fetch-Site checks,
   `0600` files and `0700` directories.
 - **Bilingual** — Web UI and CLI help in Chinese and English (`--lang en`).
@@ -246,7 +254,8 @@ See [SECURITY.md](SECURITY.md) for the threat model and vulnerability reporting.
 
 - Linux / WSL; Python 3.9+ (standard library only; optional Pillow for icon export).
 - agy changes over time: quota endpoints, log format, and credential structure are reverse-engineered.
-  Run `agy-switch doctor` after upgrading agy.
+  Run `agy-switch doctor` after upgrading agy. A conversation file that fails to parse is skipped and
+  counted (shown at the top of the request log and in `doctor`), so one bad file cannot break a page.
 - System keyring may be unavailable under WSL; agy itself falls back to file credentials, so switching
   still works.
 - Already-running agy processes are never hot-swapped; use `--restart` when you need it immediately.

@@ -177,6 +177,28 @@ class RequestLogTest(unittest.TestCase):
         self.assertEqual(out["rows"][0]["status"], 200)
         self.assertEqual(agy.agy_request_log(days=1, page=1, size=10, status=500)["total"], 0)
 
+    def test_account_attribution_from_switch_timeline(self):
+        build_case(self.root, "ffffffff-6666-4666-8666-666666666666", [
+            (0, NOW - 600, 1000, 300, 8000, "gemini-4-neon", 2000, 3000),
+            (1, NOW - 300, 1000, 300, 8000, "gemini-4-neon", 2000, 3000),
+        ])
+        timeline = [{"ts": int(NOW - 700), "email": "old@example.com"},
+                    {"ts": int(NOW - 450), "email": "new@example.com"}]
+        out = agy.agy_request_log(days=1, page=1, size=10, switch_log=timeline)
+        self.assertEqual([r["account"] for r in out["rows"]],
+                         ["new@example.com", "old@example.com"])
+        self.assertEqual(out["account"], "")
+        self.assertEqual([(a["email"], a["count"]) for a in out["account_options"]],
+                         [("new@example.com", 1), ("old@example.com", 1)])
+        only_new = agy.agy_request_log(days=1, page=1, size=10, account="new@example.com",
+                                       switch_log=timeline)
+        self.assertEqual(only_new["total"], 1)
+        self.assertEqual(only_new["rows"][0]["account"], "new@example.com")
+        # 没有切号历史时不伪造归属
+        plain = agy.agy_request_log(days=1, page=1, size=10)
+        self.assertEqual(plain["account_options"], [])
+        self.assertTrue(all(r["account"] == "" for r in plain["rows"]))
+
     def test_missing_transcript_and_db_fallback(self):
         out = agy.agy_request_log(days=0, page=1, size=10)
         self.assertEqual((out["total"], out["rows"]), (0, []))
