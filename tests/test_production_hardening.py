@@ -291,6 +291,18 @@ class HttpAuthTest(ProductionCase):
         self.assertEqual(data["version"], agy.VERSION)
         self.assertTrue(data["store_ok"])
 
+    def test_missing_conversation_returns_404(self):
+        status, data = self.request("GET", "/api/conversation?id=does-not-exist")
+        self.assertEqual(status, 404)
+        self.assertFalse(data["ok"])
+
+    def test_bad_setting_value_returns_friendly_400(self):
+        body = json.dumps({"auto_switch_threshold": "not-a-number"}).encode()
+        status, data = self.request("POST", "/api/settings", body=body)
+        self.assertEqual(status, 400)
+        self.assertIn("触发阈值", data["error"])
+        self.assertNotIn("could not convert", data["error"])
+
     def test_evil_host_and_origin_rejected(self):
         status, _ = self.request("GET", "/api/health", headers={"Host": "rebind.example:3799"})
         self.assertEqual(status, 403)

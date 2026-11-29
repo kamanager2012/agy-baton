@@ -37,5 +37,28 @@ class MetricsTest(unittest.TestCase):
         self.assertIn("watch", payload["http"])
 
 
+class MetricHonestyTest(unittest.TestCase):
+    def test_request_aggregate_success_rate_is_unknown(self):
+        rows = [{"cost": 0.01, "input": 10, "output": 5, "cached": 0,
+                 "speed": None, "first": None, "total": None, "model": "m"}]
+        agg = agy._req_aggregate(rows)
+        self.assertIsNone(agg["success_rate"])
+        self.assertEqual(agg["success_rate_scope"], "unavailable")
+        self.assertIn("无法统计", agg["success_rate_note"])
+
+    def test_calls_success_rate_scope_and_denominator(self):
+        base = {"ts": agy.now(), "account": "a@example.com", "session": "s", "model": "m"}
+        calls = [dict(base, failed=False, generate=True) for _ in range(10)]
+        calls += [dict(base, failed=True, generate=True) for _ in range(2)]
+        calls += [dict(base, failed=True, generate=False) for _ in range(10)]
+        totals = agy._calls_stats(calls, days=7)["totals"]
+        self.assertEqual(totals["generate"], 10)
+        self.assertEqual(totals["gen_failed"], 2)
+        self.assertEqual(totals["failed"], 12)      # 含 10 次非生成失败
+        self.assertEqual(totals["success_rate"], 83.3)
+        self.assertEqual(totals["success_rate_scope"], "generate")
+        self.assertIn("gen_failed", totals["success_rate_note"])
+
+
 if __name__ == "__main__":
     unittest.main()

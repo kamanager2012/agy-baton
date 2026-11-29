@@ -5,6 +5,20 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.2.1（指标口径与设置页依赖修正）
+
+- 设置页：`额度阈值触发` 标明依赖——总开关「额度耗尽自动切号」关闭时显示「未生效」提示，
+  开启总开关后提示自动消失；开关自身保存的值不会被重置。
+- 请求日志成功率：会话日志只记录 `status=DONE` 的请求，失败请求不在样本里，成功率不可计算；
+  原来写死的 `100%` 改为 `—`（含 tooltip 说明），不再把“没有失败样本”误读成“全部成功”。
+- 调用统计成功率：明确为「生成成功率 = 生成调用 / (生成调用 + 生成失败)」，API 增加
+  `gen_failed`、`success_rate_scope`、`success_rate_note`，不再让“失败 N 次”与“成功率 100%”无口径并排。
+- 用量统计近 24 小时视图的 `files_parsed` 不再固定为 0，改为真实解析份数，并给出 `files_failed`。
+- `/api/conversation?id=不存在` 返回 404（与其他资源错误一致）；设置坏值返回中文友好提示，
+  不再透出 `could not convert string to float` 等原始异常。
+- SECURITY：把“本机同用户进程不在隔离边界内（页面内嵌会话令牌、export 可导出明文凭据）”
+  写入信任边界，明确不以防本机同用户进程为安全承诺。
+
 ### 1.2.0（公开正式发布：「不反代的安全 agy 换号器」）
 
 - 公开正式发布：运行代码与 1.1.3 一致，变化集中在定位与文档。

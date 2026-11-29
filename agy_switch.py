@@ -55,7 +55,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 STARTED_AT = time.time()
 TOKEN_HEADER = "X-Agy-Switch-Token"
 
@@ -3877,6 +3877,7 @@ try {
   .set-txt{min-width:0}
   .set-txt .t{font-size:13.5px;font-weight:600;color:var(--text)}
   .set-txt .d{font-size:11.5px;color:var(--muted3);margin-top:3px;line-height:1.45}
+  .set-txt .dep{display:block;margin-top:4px;font-size:11px;color:var(--amber)}
   .set-ctrl{flex:none;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text2)}
   .set-ctrl input,.set-ctrl select{max-width:150px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-size:12px}
   .am-btn-ghost.warn{border-color:rgba(245,158,11,.35);color:var(--amber)}
@@ -6059,7 +6060,8 @@ function reqStatsTable(kind, list) {
       '<td class="num">' + Number(m.requests || 0).toLocaleString('en-US') + '</td>' +
       '<td class="num req-cost">' + reqMoney(m.cost) + '</td>' +
       '<td class="num" title="' + Number(m.tokens || 0).toLocaleString('en-US') + '">' + reqTok(m.tokens) + '</td>' +
-      '<td class="num">' + reqHit(m.success_rate === undefined ? 100 : m.success_rate) + '</td>' +
+      '<td class="num" title="' + L('会话日志只含已完成请求，无法统计失败率', 'Request logs only contain completed requests; failure rate is unavailable') + '">' +
+        (m.success_rate === null || m.success_rate === undefined ? '<span class="is-nil">—</span>' : reqHit(m.success_rate)) + '</td>' +
       '<td class="num">' + (m.speed === null || m.speed === undefined ? '<span class="is-nil">—</span>' : '≈' + reqSpeed(m.speed)) + '</td>' +
       '<td class="num">' + (m.first_median_ms === null || m.first_median_ms === undefined ? '<span class="is-nil">—</span>' : '≈' + reqSecs(m.first_median_ms)) + '</td>' +
       '</tr>';
@@ -6711,6 +6713,8 @@ function renderSettings() {
   const st = STATE.data;
   if (!st) return;
   const cfg = st.settings || {};
+  // 额度阈值触发是「额度耗尽自动切号」的附加条件：总开关关闭时该开关不生效。
+  const quotaInert = !!cfg.auto_switch_quota && !cfg.auto_switch;
   const live = st.live || {};
   const daemon = st.daemon || {};
   const row = (title, desc, ctrl) =>
@@ -6752,7 +6756,10 @@ function renderSettings() {
         row('同时写 IDE / 语言服务兼容凭据', 'jetski-standalone / oauth_creds.json / google_accounts.json', toggle('full_sync', '同时写 IDE / 语言服务兼容凭据')) +
         row('切换后自动结束旧 agy 会话', '让新账号立刻生效（会中断正在跑的会话）', toggle('restart_after_switch', '切换后自动结束旧 agy 会话')) +
         row('额度耗尽自动切号', '盯 agy 日志：429 时自动切到余量最多的号（只重启 tmux/herdr 会话）', toggle('auto_switch', '额度耗尽自动切号')) +
-        row('额度阈值触发', '日志没等到 429 时，5H 额度低于阈值也自动切（与日志触发共用策略）', toggle('auto_switch_quota', '额度阈值触发')) +
+        row('额度阈值触发', '日志没等到 429 时，5H 额度低于阈值也自动切（与日志触发共用策略）' +
+            (quotaInert ? '<span class="dep">' + L('未生效：需先开启「额度耗尽自动切号」', 'Inactive: enable “Auto-switch when quota depletes” first') + '</span>' : ''),
+            toggle('auto_switch_quota', '额度阈值触发') +
+            (quotaInert ? '<span class="badge">' + L('未生效', 'Inactive') + '</span>' : '')) +
         row('触发阈值', '5H 剩余低于此比例时触发；0% 表示完全耗尽', '<input type="number" min="0" max="50" step="1" value="' + Math.round((cfg.auto_switch_threshold || 0) * 100) + '" onchange="saveSetting(\'auto_switch_threshold\', Number(this.value)/100, this)">') +
         row('选号策略', '最佳余量 / 账号优先级 / 按优先级轮换候选', '<select onchange="saveSetting(\'auto_switch_strategy\', this.value, this)">' +
           [['best', '最佳余量'], ['priority', '优先级优先'], ['round_robin', '优先级轮换']].map(p => '<option value="' + p[0] + '"' + (cfg.auto_switch_strategy === p[0] ? ' selected' : '') + '>' + p[1] + '</option>').join('') + '</select>') +
@@ -6866,6 +6873,7 @@ async function toggleSetting(el) {
   try {
     const r = await postJSON('/api/settings', { [key]: value });
     STATE.data.settings = r.settings;
+    if (key === 'auto_switch' || key === 'auto_switch_quota') renderSettings();
     toast('已保存设置');
   } catch (e) {
     el.classList.toggle('on', !value);
@@ -7445,6 +7453,37 @@ DEFAULT_SETTINGS = {
 }
 SCORE_BUCKETS_GEMINI = ("gemini-5h", "gemini-weekly")
 SCORE_BUCKETS_CLAUDE = ("3p-5h", "3p-weekly")
+
+
+_SETTING_LABELS_ZH = {
+    "keyring": "同步写入系统钥匙串", "full_sync": "同时写 IDE 兼容凭据",
+    "restart_after_switch": "切换后自动结束旧会话", "notify": "系统通知",
+    "auto_switch": "额度耗尽自动切号", "auto_switch_quota": "额度阈值触发",
+    "language": "界面语言",
+    "auto_switch_threshold": "触发阈值", "auto_switch_cooldown": "冷却时间",
+    "auto_switch_max_hops": "连续切换上限", "auto_switch_strategy": "选号策略",
+    "auto_switch_idle_only": "仅空闲时切换", "auto_switch_idle_seconds": "空闲判定窗口",
+    "auto_switch_reserve": "周额度保留",
+}
+_SETTING_RULES_ZH = {
+    "auto_switch_threshold": "需要 0–50% 之间的数字（例如 5 表示 5%）",
+    "auto_switch_reserve": "需要 0–50% 之间的数字（例如 10 表示保留 10%）",
+    "auto_switch_cooldown": "需要 30–7200 之间的整数秒",
+    "auto_switch_max_hops": "需要 1–20 之间的整数",
+    "auto_switch_idle_seconds": "需要 10–1800 之间的整数秒",
+    "auto_switch_strategy": "只能是 best / priority / round_robin",
+    "language": "只能是 zh 或 en",
+}
+
+
+def friendly_setting_error(key: str) -> str:
+    """把设置校验的原始异常换成给用户看的消息（不暴露英文 Python 异常）。"""
+    label = _SETTING_LABELS_ZH.get(key, key)
+    rule = _SETTING_RULES_ZH.get(key)
+    if rule:
+        return f"「{label}」{rule}"
+    return f"「{label}」需要布尔值" if key in DEFAULT_SETTINGS and isinstance(
+        DEFAULT_SETTINGS.get(key), bool) else f"「{label}」的值无效"
 
 
 def _coerce_setting(key: str, value):
@@ -8055,6 +8094,9 @@ def _calls_stats(calls: list, days: int = 7) -> dict:
         "gen_failed": gen_failed,
         "success_rate": (round(total_generate / (total_generate + gen_failed) * 100, 1)
                          if (total_generate + gen_failed) else None),
+        "success_rate_scope": "generate",
+        "success_rate_note": ("生成成功率 = 生成调用 / (生成调用 + 生成失败)；"
+                              "failed 含全部失败调用，gen_failed 仅生成失败"),
         "sessions": sum(len(a["sessions"]) for a in accounts.values()),
         "accounts": len(accounts),
         "last_call": last_ts,
@@ -9186,7 +9228,11 @@ def _req_aggregate(rows) -> dict:
         "speed": speed,
         "first_median_ms": int(_percentile(firsts, 0.5)) if firsts else None,
         "duration_median_ms": int(_percentile(totals, 0.5)) if totals else None,
-        "success_rate": 100.0,
+        # 会话日志只记录 PLANNER_RESPONSE + status=DONE 的请求，失败请求不在样本里，
+        # 因此成功率不可计算；不要用 100% 占位（会被误读成全部成功）。
+        "success_rate": None,
+        "success_rate_scope": "unavailable",
+        "success_rate_note": "会话日志只含已完成请求，无法统计失败率",
     }
 
 
@@ -9646,6 +9692,8 @@ def agy_token_usage_hours(hours: int = 24) -> dict:
     all_models = sorted(model_totals)
     day1 = agy_token_usage(1)              # 命中聚合缓存，给出「今日」对照口径
     d1 = (day1.get("days_data") or {}).get(datetime.now().strftime("%Y-%m-%d")) or {}
+    parsed_files = sum(1 for item in cache.values() if item[2])
+    failed_files = sum(1 for item in cache.values() if item[2] is False)
     return {
         "ok": True, "days": 1, "all": False, "hours": hours,
         "today": {"in": d1.get("in", 0), "out": d1.get("out", 0),
@@ -9664,7 +9712,8 @@ def agy_token_usage_hours(hours: int = 24) -> dict:
                           for k, m in model_totals.items()),
                          key=lambda x: -(x["in"] + x["out"] + x["thoughts"])),
         "files_scanned": len(cache),
-        "files_parsed": 0,
+        "files_parsed": parsed_files,
+        "files_failed": failed_files,
         "updated": int(now()),
         "note": "近 24 小时按会话库 gen_metadata 的逐次生成时间戳聚合，成本仍按公开 API 单价估算。",
     }
@@ -10305,7 +10354,10 @@ def state_payload(store: dict, force_quota: bool = False, allow_background: bool
             "today": stats["totals"]["today"],
             "week": stats["totals"]["window"],
             "failed": stats["totals"]["failed"],
+            "gen_failed": stats["totals"]["gen_failed"],
             "success_rate": stats["totals"]["success_rate"],
+            "success_rate_scope": stats["totals"]["success_rate_scope"],
+            "success_rate_note": stats["totals"]["success_rate_note"],
             "sessions": stats["totals"]["sessions"],
             "last_text": stats["totals"]["last_call_text"],
             "days": [stats["days_global"].get(k, 0) for k in stats["days"]],
@@ -10718,7 +10770,11 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                     limit = max(10, min(400, int(qs.get("limit", "120"))))
                 except ValueError:
                     limit = 120
-                self._json(read_conversation(cid, before=before_idx, limit=limit))
+                data = read_conversation(cid, before=before_idx, limit=limit)
+                if not data.get("ok"):
+                    # 与 token / add-poll 等路由保持一致：资源不存在返回 404
+                    return self._json(data, 404)
+                self._json(data)
             elif path.path == "/api/profiles":
                 self._json({"ok": True, "profiles": profile_list()})
             elif path.path == "/api/agy/daemon":
@@ -11056,8 +11112,8 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                         continue
                     try:
                         updates[key] = _coerce_setting(key, payload[key])
-                    except (TypeError, ValueError) as exc:
-                        self._json({"error": str(exc)}, 400)
+                    except (TypeError, ValueError):
+                        self._json({"error": friendly_setting_error(key)}, 400)
                         return
                 with store_txn() as store:
                     settings = load_settings(store)

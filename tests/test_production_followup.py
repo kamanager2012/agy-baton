@@ -332,6 +332,19 @@ class FrontendContractTest(unittest.TestCase):
         self.assert_contains('role="switch" aria-checked="')
         self.assert_contains("el.setAttribute('aria-checked'")
 
+    def test_auto_switch_quota_dependency_is_visible(self):
+        self.assert_contains("quotaInert")
+        self.assert_contains("未生效：需先开启")
+        self.assert_contains(
+            "if (key === 'auto_switch' || key === 'auto_switch_quota') renderSettings()")
+
+    def test_success_rate_is_not_hardcoded(self):
+        self.assertNotIn("success_rate: 100.0", self.src)
+        self.assertNotIn("m.success_rate === undefined ? 100", self.src)
+        self.assert_contains("success_rate_scope")
+        self.assert_contains("success_rate_note")
+        self.assertNotIn('"files_parsed": 0', self.src)
+
     def test_selected_export_requires_confirmation(self):
         start = self.src.index("async function batchExportAccts()")
         end = self.src.index("function removeAccount", start)
