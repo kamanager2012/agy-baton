@@ -2,7 +2,7 @@
 
 # agy-switch
 
-**One-command switching for Antigravity CLI (`agy`) accounts — switching and resuming the previous conversation are a single action.**
+**A no-proxy Antigravity CLI account switcher: it only swaps the local login state (≈ how you would switch accounts yourself), then switches and resumes the conversation in one action, with quota and usage visible read-only.**
 
 [![GitHub release](https://img.shields.io/github/v/release/kamanager2012/agy-switch?color=blue&label=release)](https://github.com/kamanager2012/agy-switch/releases)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
@@ -10,20 +10,24 @@
 [![Tests: 280](https://img.shields.io/badge/tests-280%20passing-brightgreen.svg)](#development--tests)
 [![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#compatibility--limits)
 
-[Quick start](#quick-start) · [Features](#features) · [Screenshots](#screenshots) · [FAQ](#faq) · [Common commands](#common-commands) · [中文](README.md) · [Changelog](CHANGELOG.md)
+[Why it is safe](#why-risk-is-low) · [Quick start](#quick-start) · [Features](#features) · [Screenshots](#screenshots) · [FAQ](#faq) · [Common commands](#common-commands) · [中文](README.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
-A local manager for multiple [Antigravity CLI](https://antigravity.google) (`agy`) accounts:
-**switching accounts and resuming the previous conversation is one continuous action**, plus quota
-monitoring, a real token-usage ledger, auto-switch, a single-line status, MCP, and an optional local
-Web UI.
+A local manager for multiple [Antigravity CLI](https://antigravity.google) (`agy`) accounts. Unlike
+proxy / relay setups, it **never touches model requests** — it only replaces this machine's agy login
+credential, automating the same "log out → log in again" step you would do by hand, then combining
+account switching with conversation resume in one action, with plan quota and token usage shown
+read-only.
 
-- One Python standard-library file (`agy_switch.py`) — no third-party runtime dependencies, no
-  reverse proxy, no request-path interception.
-- Three ways to use it: the CLI, the local Web UI in a browser, or the **desktop client window**
-  (`agy-switch app` with a standalone window and desktop / Start-Menu shortcuts).
-- Credentials only move between this machine and Google's OAuth endpoints. No telemetry, no cloud.
+- **Low risk** — no reverse proxy, no forwarding or intercepting of agy requests; it atomically
+  replaces the local credential file (equivalent to switching accounts manually). No account
+  sharing, no relay.
+- **Safe** — credentials only move between this machine and Google's OAuth endpoints; no telemetry,
+  no cloud; the Web UI is loopback-only with a per-process session token; credential files are `0600`.
+- **Convenient** — switching resumes the conversation; quota, per-request logs and token usage are
+  shown read-only; auto-switch, MCP, parallel profiles, desktop window.
+- **Lightweight** — one Python standard-library file (`agy_switch.py`), no third-party runtime deps.
 - Non-commercial project, CC BY-NC-SA 4.0. Not affiliated with Google.
 
 ![Dashboard](docs/screenshots/en/dashboard.png)
@@ -47,6 +51,32 @@ when you juggle accounts or run out of quota.
    take-over (it interrupts the current turn).
 4. Writes touch only credential files and the account library: no process injection, no proxying.
 
+## Why risk is low
+
+Think of it as a **manual account switcher, automated**: every time `agy` starts it reads the local
+`~/.gemini/antigravity-cli/antigravity-oauth-token`; this tool only atomically replaces that
+credential with another logged-in account, and the next `agy` process reads it through its normal
+startup path — **exactly equivalent** to logging out and logging in again by hand.
+
+What it explicitly does not do: forward or intercept model requests, modify request headers or the
+protocol, share or relay accounts, or upload data.
+
+| Dimension | agy-switch | Proxy / relay setups |
+| --- | --- | --- |
+| Model request path | Does not pass through this tool; agy talks to Google directly | Forwarded through a local proxy, protocol / requests may be rewritten |
+| Credentials & accounts | Swaps the local login state only, no sharing | Often shared accounts, account pools, relay services |
+| Data | No telemetry, no cloud; logs parsed locally, read-only | May depend on proxy logs or cloud services |
+| Extra risk | Only the terms / risk checks that apply to multi-account use | Proxy fingerprints, shared-account risk, etc. |
+
+**Boundary, stated plainly:** multiple accounts are still subject to Google's terms of service and
+account risk checks. This tool removes the extra risk introduced by proxying / interception /
+sharing and brings the risk down to the same level as switching accounts manually — it cannot
+promise an account will never be flagged.
+
+Quota and usage are **read-only**: quota comes from Google's quota endpoint, usage is parsed from
+agy's local conversation logs and store on this machine; nothing is uploaded or written back to the
+service.
+
 ## Features
 
 | Capability | What you get |
@@ -56,7 +86,7 @@ when you juggle accounts or run out of quota.
 | **Quota & eligibility** | 5-hour + weekly pools, per-model quota, reset countdowns, account eligibility pre-check |
 | **Ledger & monitoring** | Per-request log, token usage, cost estimates, usage analytics, single-line status |
 | **Automation** | Auto-switch policies, MCP tools, parallel instances, desktop client window |
-| **Ops & security** | Loopback-only listener + session token, backup / rollback, release check, CN/EN UI |
+| **Risk & security** | No proxy / no sharing / no telemetry, loopback-only listener + session token, backup / rollback, CN/EN UI |
 
 - **One-command switching** — CLI (`agy-switch use`), local Web UI, and desktop client window
   (card / list views).
@@ -312,12 +342,14 @@ More investigation notes: [docs/audit](docs/audit).
 
 ## FAQ
 
-**Do I risk a ban because of reverse-proxying?**
+**How risky is it? Why "low risk"?**
 
-No reverse proxy is involved: the tool never forwards or intercepts `agy` model requests. It only
-atomically replaces the local credential file so the next `agy` process starts with the new account —
-and it does no account sharing or relay. Multi-account switching is still subject to Google's terms
-and account risk checks; use at your own risk. That is exactly why this project refuses to proxy.
+Because it works like a manual account switcher: no reverse proxy, no forwarding, no request
+interception. The only thing it changes is the local agy credential file, and the next process reads
+it through the normal startup path — identical to logging out and logging in again by hand. There is
+no account sharing and no relay service, so it does not introduce proxy fingerprints or request
+rewriting. Boundary: multiple accounts are still subject to Google's terms and account risk checks;
+this tool cannot promise an account will never be flagged. See [Why risk is low](#why-risk-is-low).
 
 **How does this relate to cc-switch / Antigravity-Manager?**
 
