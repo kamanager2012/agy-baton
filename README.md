@@ -2,7 +2,7 @@
 
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 248](https://img.shields.io/badge/tests-280%20passing-brightgreen.svg)](#开发与测试)
+[![Tests: 280](https://img.shields.io/badge/tests-280%20passing-brightgreen.svg)](#开发与测试)
 [![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#兼容性)
 
 > English documentation: [README.en.md](README.en.md)
@@ -249,7 +249,7 @@ systemctl --user restart agy-switch-ui.service
 
 ```bash
 ./check.sh        # 本地门禁：py_compile + bash -n + inline JS node --check + ruff + unittest
-python3 -m unittest discover -s tests -v    # 单独跑测试（248 个）
+python3 -m unittest discover -s tests -v    # 单独跑测试（280 个）
 ```
 
 - 单文件实现：`agy_switch.py`（后端 + 内联前端），测试在 `tests/`。
