@@ -54,7 +54,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 STARTED_AT = time.time()
 TOKEN_HEADER = "X-Agy-Switch-Token"
 
@@ -3198,7 +3198,8 @@ try {
         border-color:var(--card-border);box-shadow:var(--shadow)}
   .acct .mbars{display:flex;flex-direction:column;gap:14px;margin-top:14px}
   .quota-value{margin-top:10px;padding:5px 8px;border-radius:8px;background:rgba(34,211,238,.08);
-               border:1px solid rgba(34,211,238,.22);color:#67e8f9;font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
+               border:1px solid rgba(34,211,238,.22);color:#a5f3fc;font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
+  html[data-theme="light"] .quota-value{background:rgba(8,145,178,.07);border-color:rgba(8,145,178,.20);color:#0e7490}
   .acct .mbar .ln{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
   .acct .mbar .nm{font-size:13px;font-weight:600;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .acct .mbar .pc{font-size:13px;font-weight:700;font-family:ui-monospace,Menlo,monospace;flex:none;margin-left:8px}

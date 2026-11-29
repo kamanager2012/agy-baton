@@ -5,6 +5,11 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.0.6（账号卡「本周剩余额度」改用深色字）
+
+- 账号卡片里的 `≈ $x · ¥y · ≈n tok` 原来在浅色主题是亮青色字（#67e8f9）压淡青底，对比度不够；
+  现在浅色主题用深青色（#0e7490），深色主题改用更亮的 #a5f3fc，两套都按可读性取色。
+
 ### 1.0.5（修复用量页 24 小时视图 500）
 
 - 修 `/api/usage?hours=24` 一直 500 的 bug：会话用量事件元组在解析器里是「6 个统计字段 +
