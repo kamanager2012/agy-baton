@@ -16,13 +16,15 @@ class UsageHoursTest(unittest.TestCase):
         (self.tmp / "conv.db").write_bytes(b"")
         self._orig = {"dirs": agy._agy_conv_dirs, "load": agy._load_agy_conv_usage}
         t = agy.now()
+        # 事件元组和真实解析器 _load_agy_conv_usage 一致：6 个统计字段 + 总耗时 + 首字。
+        # 回归：以前这里按 7 元组解包，真实数据是 8 元组，/api/usage?hours=24 直接 500。
         events = [
             # 窗口内：1M 输入 + 2M 缓存读，gemini 价 1.5 / 0.15
-            (t - 7200, "gemini-4-neon", 1_000_000, 0, 2_000_000, 0, None),
+            (t - 7200, "gemini-4-neon", 1_000_000, 0, 2_000_000, 0, 5000, 1200),
             # 窗口内另一小时：0.5M 输出
-            (t - 10800, "gemini-4-neon", 0, 500_000, 0, 0, None),
+            (t - 10800, "gemini-4-neon", 0, 500_000, 0, 0, 3000, 800),
             # 窗口外（30 小时前）
-            (t - 30 * 3600, "gemini-4-neon", 9_000_000, 0, 0, 0, None),
+            (t - 30 * 3600, "gemini-4-neon", 9_000_000, 0, 0, 0, None, None),
         ]
         agy._agy_conv_dirs = lambda: [str(self.tmp)]
         agy._load_agy_conv_usage = lambda path: {"days": {}, "events": events}

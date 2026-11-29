@@ -5,6 +5,15 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.0.5（修复用量页 24 小时视图 500）
+
+- 修 `/api/usage?hours=24` 一直 500 的 bug：会话用量事件元组在解析器里是「6 个统计字段 +
+  总耗时 + 首字」8 项，逐小时聚合那里还按 7 项解包，抛出
+  `ValueError: too many values to unpack (expected 7, got 8)`，页面显示「加载失败：内部错误」。
+  两处消费事件的地方都改成按长度取前 6 项，以后再追加字段不会再炸。
+- 单测的事件夹具改成和真实解析器一致的 8 元组（原夹具用 7 元组，把这个 bug 盖住了）；
+  真机数据验证：24 小时 554 次、7 天 4,396 次，聚合正常。
+
 ### 1.0.4（请求日志补齐详情与状态码，前端整体视觉整理）
 
 - 请求日志补上 cc-switch 有的最后几样：点一行弹出「请求详情」（基本信息 / Tokens / 成本拆分 /

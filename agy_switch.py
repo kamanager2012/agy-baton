@@ -54,7 +54,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = "1.0.4"
+VERSION = "1.0.5"
 STARTED_AT = time.time()
 TOKEN_HEADER = "X-Agy-Switch-Token"
 
@@ -8129,7 +8129,13 @@ def agy_token_events(days: int = 7, limit: int = 200) -> dict:
             cache[path] = (st.st_mtime, st.st_size, payload)
             if not payload:
                 continue
-        for ts, model, inp, out, cached, thoughts, total, ttft in payload.get("events") or []:
+        for ev in payload.get("events") or []:
+            # 事件元组以 6 个统计字段开头，后面可能追加耗时字段；按长度取，别写死等号右边。
+            if len(ev) < 6:
+                continue
+            ts, model, inp, out, cached, thoughts = ev[:6]
+            total = ev[6] if len(ev) > 6 else None
+            ttft = ev[7] if len(ev) > 7 else None
             if ts < cutoff:
                 continue
             pin, pout, pcache = _model_price(model)
@@ -8830,7 +8836,10 @@ def agy_token_usage_hours(hours: int = 24) -> dict:
     for _mt, _sz, payload in cache.values():
         if not payload:
             continue
-        for ts, model, inp, out, cached, thoughts, _dur in payload.get("events") or []:
+        for ev in payload.get("events") or []:
+            if len(ev) < 6:
+                continue
+            ts, model, inp, out, cached, thoughts = ev[:6]
             if ts < cutoff:
                 continue
             hs = int(ts // 3600) * 3600

@@ -55,7 +55,7 @@ class UsageDiskCacheTest(unittest.TestCase):
         agy._AGY_USAGE_FILE_CACHE[str(keep)] = [1.0, 5, {
             "days": {"2026-11-26": {"in": 1, "out": 2, "cached": 0, "thoughts": 0,
                                    "models": {}, "hours": [0] * 24}},
-            "events": [(1, "m", 1, 2, 0, 0, None)]}]
+            "events": [(1, "m", 1, 2, 0, 0, None, None)]}]
         agy._AGY_USAGE_FILE_CACHE[str(gone)] = [1.0, 5, {"days": {}, "events": []}]
         agy._USAGE_DISK["dirty"] = True
         agy._usage_disk_save()
