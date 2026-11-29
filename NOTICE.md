@@ -9,14 +9,14 @@ keyring + 文件凭据四步链）、额度监控、请求日志（解析 agy �
 毫秒级首字 / 流式耗时，以及速度 / 首字的展示与估算规则）参考了 **cc-switch**
 （上游 https://github.com/farion1231/cc-switch，作者 Jason Young；本机核对的是
 https://github.com/kamanager2012/cc-switch 这个 fork 的 v4.0.29）的 `session_usage_agy`
-实现，按本项目的单文件、零依赖约束用 Python 重写；只读本地会话文件，不做任何反代。
-Python 标准库单文件实现，无 Rust/Tauri/反代。
+实现，按本项目的零依赖约束用 Python 重写；只读本地会话文件，不做任何反代。
+Python 标准库实现（现为多文件包，无第三方运行时依赖），无 Rust/Tauri/反代。
 
 ## 借鉴来源：Antigravity-Manager
 
 - 项目：<https://github.com/lbjlaq/Antigravity-Manager>（v5.0.4，commit 9b6dfc1）
 - 许可：**CC BY-NC-SA 4.0**（本项目同样以 CC BY-NC-SA 4.0 发布以满足 ShareAlike）
-- 借鉴内容（设计模式与行为参照，非源码直接复制——上游为 React+antd+daisyUI，本项目为单文件 vanilla JS）：
+- 借鉴内容（设计模式与行为参照，非源码直接复制——上游为 React+antd+daisyUI，本项目为 vanilla JS（多文件按功能拆分））：
   - 界面组件模式：StatsCard、AccountDonutGauge（SVG 分段环）、QuotaItem（配额胶囊，阈值 ≥50/≥20/<20 三色
     与 `utils/format.ts` 一致）、GroupQuotaCard（Gemini / G4 Neon / Claude·GPT 家族分组）、
     BestAccounts（双模型池头带卡）、AccountCard 头像、Accounts 页搜索 + 带计数筛选 + 卡片/列表视图切换；
@@ -29,7 +29,7 @@ Python 标准库单文件实现，无 Rust/Tauri/反代。
 ## 借鉴来源：Antigravity-Manager（沉浸式复用与再核对）
 
 本项目已按其 CC BY-NC-SA 4.0 许可借鉴 Antigravity-Manager v5.0.4（commit 9b6dfc1）。
-0.4.7 追加借鉴的两处（均从源码核对后重写为 stdlib 单文件实现）：
+0.4.7 追加借鉴的两处（均从源码核对后重写为 stdlib 实现）：
 
 - `src-tauri/src/models/quota.rs::normalize_subscription_tier` 的档位归一表
   （含 Ultra 内部代号 `helium`、`free/starter`、`pro/premium/advanced`、`enterprise/standard/gcp_/vertex`）；
