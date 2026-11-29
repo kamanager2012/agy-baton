@@ -55,7 +55,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 STARTED_AT = time.time()
 TOKEN_HEADER = "X-Agy-Switch-Token"
 
@@ -3342,7 +3342,14 @@ try {
   .lbar .tr i{display:block;height:100%;border-radius:99px}
   .lbar .rs{text-align:right;font-size:9.5px;color:var(--muted3);margin-top:1px;font-family:ui-monospace,Menlo,monospace}
   .acct{padding:15px 16px 11px;display:flex;flex-direction:column;min-height:172px;
-        border-color:var(--card-border);box-shadow:var(--shadow)}
+        border-color:var(--card-border);box-shadow:var(--shadow);position:relative}
+  .acct-del{position:absolute;top:8px;right:8px;width:25px;height:25px;display:grid;place-items:center;
+            border:0;border-radius:7px;background:transparent;color:var(--muted3);cursor:pointer;
+            opacity:.38;transition:.15s;z-index:2}
+  .acct-del:hover{background:rgba(244,63,94,.16);color:#fda4af;opacity:1}
+  .acct:hover .acct-del,.acct-del:focus-visible{opacity:1}
+  @media (hover:none){.acct-del{opacity:.8}}
+  html[data-theme="light"] .acct-del:hover{background:rgba(225,29,72,.10);color:#be123c}
   .acct .mbars{display:flex;flex-direction:column;gap:14px;margin-top:14px}
   .quota-value{margin-top:10px;padding:5px 8px;border-radius:8px;background:rgba(34,211,238,.08);
                border:1px solid rgba(34,211,238,.22);color:#a5f3fc;font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
@@ -3354,10 +3361,11 @@ try {
   .acct .mbar .tr i{display:block;height:100%;border-radius:99px}
   .acct .mbar .rs{text-align:right;font-size:10.5px;color:var(--muted2);margin-top:5px;
                   font-family:ui-monospace,Menlo,monospace}
-  .acct .card-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;
-                   margin-top:auto;padding-top:14px}
+  .acct .card-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;
+                   gap:6px 8px;margin-top:auto;padding-top:14px}
   .acct .card-foot .when{font-size:10.5px;color:var(--muted3);line-height:1.45;white-space:nowrap}
   .acct .card-foot .acctchk{margin-right:2px}
+  .acct .card-foot .icos{margin-left:auto}
   .icos{display:flex;gap:1px;flex:none;align-items:center}
   .icos .switchbtn{width:auto;min-width:48px;padding:0 8px;font-size:11.5px;font-weight:600;
                    background:rgba(59,130,246,.16);color:#93c5fd}
@@ -3471,7 +3479,7 @@ try {
   .tag.warn{color:#fbbf24;border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.1)}
   .card.disabled-card{opacity:.55;filter:saturate(.6)}
   .acct-grid{grid-template-columns:repeat(auto-fill,minmax(288px,1fr));gap:12px}
-  .acct .top{display:flex;align-items:center;gap:10px}
+  .acct .top{display:flex;align-items:center;gap:10px;padding-right:24px}
   .acct .email{font-weight:600;font-size:13px;color:var(--text2);display:flex;align-items:center;gap:6px;min-width:0}
   .acct .email>span.em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .acct .tags{display:none}
@@ -5182,10 +5190,12 @@ function renderAccounts() {
         : '<button class="icobtn switchbtn" title="切换到此账号" data-id="' + esc(a.id) + '" onclick="switchTo(this.dataset.id, this)">切换</button>') +
       '<button class="icobtn" title="复制切号命令" data-email="' + esc(a.email) + '" onclick="copySwitchCmd(this.dataset.email);event.stopPropagation()">' + ICO.copy + '</button>' +
       '<button class="icobtn" title="上移" onclick="moveAccount(\'' + esc(a.id) + '\', -1);event.stopPropagation()">↑</button>' +
-      '<button class="icobtn" title="下移" onclick="moveAccount(\'' + esc(a.id) + '\', 1);event.stopPropagation()">↓</button>' +
-      '<button class="icobtn danger" title="删除账号" data-id="' + esc(a.id) + '" data-email="' + esc(a.email) + '" onclick="removeAccount(this)">' + ICO.trash + '</button>';
+      '<button class="icobtn" title="下移" onclick="moveAccount(\'' + esc(a.id) + '\', 1);event.stopPropagation()">↓</button>';
     return '<div class="card acct' + (a.is_live ? ' live-card' : '') +
       (a.ineligible_reason ? ' bad-card' : '') + (a.disabled ? ' disabled-card' : '') + '">' +
+      '<button class="acct-del" title="删除账号（不会退出 agy 当前登录）" data-id="' + esc(a.id) +
+        '" data-email="' + esc(a.email) + '" onclick="event.stopPropagation();removeAccount(this)">' +
+        ICO.trash + '</button>' +
       '<div class="top" title="' + esc((a.plan || '') + ' · ' + (a.expires_text || '')) + '">' + avatarOf(a) +
         '<div style="min-width:0;flex:1"><div class="email"><span class="em">' + esc(a.email) + '</span>' +
           (tierOf(a) ? '<span class="pbadge">' + tierOf(a) + '</span>' : '') +

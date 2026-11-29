@@ -5,6 +5,14 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.1.2（账号卡片：删除按钮移到右上角）
+
+- 卡片模式每张卡底部原来塞了 8 个图标按钮（详情/刷新/停用/切换/复制/上移/下移/删除），
+  288px 宽的卡片放不下，图标行溢出到卡片外，「删除」还紧贴「下移」，容易误点。
+- 现在「删除」独立到卡片右上角：默认低透明度，鼠标悬停/键盘聚焦时变红高亮，点击仍需二次确认；
+  底部只留常用操作，并允许自动换行（窄卡片时图标行落到第二行，不再溢出）。
+- 列表模式的删除按钮保持原位；中英文、深浅色、430–1500px 宽度均验证无溢出。
+
 ### 1.1.1（修复系统服务下「重启会话」看不到目录/对话）
 
 - 1.1.0 的会话选择器在 systemd 用户服务里运行时，运行中的会话显示「未知目录」，也推断不出对话：
