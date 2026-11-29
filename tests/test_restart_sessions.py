@@ -19,9 +19,11 @@ class RestartSessionsTest(unittest.TestCase):
             "_pid_alive": agy._pid_alive,
             "os_kill": agy.os.kill,
             "herdr_agy_panes": agy.herdr_agy_panes,
+            "_herdr_agy_details": agy._herdr_agy_details,
             "herdr_restart_pane": agy.herdr_restart_pane,
         }
         agy.herdr_agy_panes = lambda: {}
+        agy._herdr_agy_details = lambda: {}
         agy.herdr_restart_pane = lambda *a, **k: None
 
         def fake_open_terminal(conversation="", cwd=""):
@@ -40,6 +42,7 @@ class RestartSessionsTest(unittest.TestCase):
         agy._pid_alive = self._saved["_pid_alive"]
         agy.os.kill = self._saved["os_kill"]
         agy.herdr_agy_panes = self._saved["herdr_agy_panes"]
+        agy._herdr_agy_details = self._saved["_herdr_agy_details"]
         agy.herdr_restart_pane = self._saved["herdr_restart_pane"]
 
     def test_bare_terminal_is_respawned_in_new_window(self):
@@ -79,7 +82,7 @@ class RestartSessionsTest(unittest.TestCase):
     def test_herdr_pane_restarts_in_place(self):
         agy.agy_pids = lambda: [1234]
         agy.agy_tmux_panes = lambda: {}
-        agy.herdr_agy_panes = lambda: {1234: "wS:pD"}
+        agy._herdr_agy_details = lambda: {1234: {"pane": "wS:pD", "cwd": "", "title": "", "status": ""}}
         seen = {}
 
         def fake_herdr_restart(pane, pid, conversation=""):
@@ -97,7 +100,7 @@ class RestartSessionsTest(unittest.TestCase):
     def test_herdr_failure_falls_back_to_new_window(self):
         agy.agy_pids = lambda: [1234]
         agy.agy_tmux_panes = lambda: {}
-        agy.herdr_agy_panes = lambda: {1234: "wS:pD"}
+        agy._herdr_agy_details = lambda: {1234: {"pane": "wS:pD", "cwd": "", "title": "", "status": ""}}
         agy.herdr_restart_pane = lambda *a, **k: {"ok": False}
         rr = agy.restart_agy_sessions()
         self.assertEqual(self.calls["kill"], [1234])

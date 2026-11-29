@@ -167,7 +167,8 @@ KillMode=mixed
 Environment=PYTHONUNBUFFERED=1
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 NoNewPrivileges=yes
-PrivateTmp=yes
+# 不能用 PrivateTmp：切号后的「重启会话」要读 /proc/<pid>/cwd、连 tmux/herdr 在 /tmp 的 socket，
+# 私有 /tmp 会让这些在服务进程里全部不可见（v1.1.1 起移除）。
 MemoryMax=2G
 OOMPolicy=stop
 

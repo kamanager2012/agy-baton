@@ -5,6 +5,17 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.1.1（修复系统服务下「重启会话」看不到目录/对话）
+
+- 1.1.0 的会话选择器在 systemd 用户服务里运行时，运行中的会话显示「未知目录」，也推断不出对话：
+  服务单元带了 `PrivateTmp=yes`，私有 /tmp 挂载命名空间会让 `readlink /proc/<别的进程>/cwd`
+  返回 EACCES（普通 shell 不受影响），tmux 在 /tmp 的 socket 同样不可见。现在从服务单元移除
+  `PrivateTmp`（保留 `NoNewPrivileges` / `MemoryMax`），升级后自动重写单元并重启。
+- 同时补了不依赖 /proc 的兜底：herdr 会话的工作目录直接取 `herdr agent list` 的 `cwd`，
+  tmux 会话用 `tmux display-message '#{pane_current_path}'`，裸终端才回落到 /proc；
+  重启时的「按目录找对话」也走同样的兜底，避免服务模式下退化成全局 `--continue`。
+- 新增 `/api/agy/sessions` 的 cwd 兜底与 restart 目标选择单测；测试 274 → 280。
+
 ### 1.1.0（会话选择器 / 请求归属 / 兼容降级 / 更新检查）
 
 - **重启会话选择器**：点「重启 agy 会话」不再直接确认，而是先列出正在运行的会话（herdr pane /

@@ -55,7 +55,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 STARTED_AT = time.time()
 TOKEN_HEADER = "X-Agy-Switch-Token"
 
@@ -1294,11 +1294,15 @@ def _herdr_pane_pid(pane: str) -> int:
     return int(procs[0].get("pid") or 0) if procs else 0
 
 
-def herdr_agy_panes() -> dict[int, str]:
-    """pid -> herdr pane_id：当前在 herdr 里跑着的 agy。"""
+def _herdr_agy_details() -> dict[int, dict]:
+    """pid -> {pane,cwd,title,status}：herdr agent list 里跑着的 agy。
+
+    `cwd` 来自 herdr 自己记录的工作区——systemd 服务带 PrivateTmp 时读
+    /proc/<pid>/cwd 会 EACCES，这个字段是兜底来源（这不影响普通 shell）。
+    """
     data = herdr_call("agent", "list")
     agents = ((data or {}).get("result") or {}).get("agents") or []
-    out: dict[int, str] = {}
+    out: dict[int, dict] = {}
     for a in agents:
         if (a.get("agent") or "") != "agy":
             continue
@@ -1307,8 +1311,44 @@ def herdr_agy_panes() -> dict[int, str]:
             continue
         pid = _herdr_pane_pid(pane)
         if pid:
-            out[pid] = pane
+            out[pid] = {"pane": pane,
+                        "cwd": a.get("cwd") or a.get("foreground_cwd") or "",
+                        "title": a.get("terminal_title_stripped") or "",
+                        "status": a.get("agent_status") or ""}
     return out
+
+
+def herdr_agy_panes() -> dict[int, str]:
+    """pid -> herdr pane_id：当前在 herdr 里跑着的 agy。"""
+    return {pid: d["pane"] for pid, d in _herdr_agy_details().items() if d.get("pane")}
+
+
+def _tmux_pane_cwd(pane: str) -> str:
+    """tmux pane 的当前路径（tmux 自己维护，不依赖 /proc 权限）。"""
+    if not pane or not shutil.which("tmux"):
+        return ""
+    try:
+        res = subprocess.run(["tmux", "display-message", "-p", "-t", pane,
+                              "#{pane_current_path}"],
+                             capture_output=True, text=True, timeout=3)
+    except Exception:
+        return ""
+    return (res.stdout or "").strip() if res.returncode == 0 else ""
+
+
+def _proc_cwd_with_fallbacks(pid: int, herdr: dict | None = None,
+                             tmux: dict | None = None) -> str:
+    """agy 进程的工作目录：/proc 优先，读不到时用 herdr/tmux 自带的信息兜底。"""
+    cwd = _pane_cwd(pid)
+    if cwd:
+        return cwd
+    hd = herdr if herdr is not None else _herdr_agy_details()
+    if pid in hd and hd[pid].get("cwd"):
+        return hd[pid]["cwd"]
+    tp = tmux if tmux is not None else agy_tmux_panes()
+    if pid in tp:
+        return _tmux_pane_cwd(tp[pid])
+    return ""
 
 
 def _resume_args(cmdline: list[str], conversation: str = "") -> list[str]:
@@ -1493,27 +1533,35 @@ def restart_agy_sessions(grace: float = 3.0, conversation: str = "",
     respawned: list = []
     resolved: dict[int, str] = {}
 
-    def conv_for(pid: int) -> str:
+    def conv_for(pid: int, kind: str = "", pane: str = "") -> str:
         """显式指定优先；否则按该进程的 cwd 找最近一次会话，避免 --continue 串项目。"""
         if conversation:
             return conversation
         if pid not in resolved:
-            resolved[pid] = conversation_for_cwd(_pane_cwd(pid))
+            cwd = _pane_cwd(pid)
+            if not cwd and kind == "herdr":
+                cwd = (herdr_map.get(pid) or {}).get("cwd") or ""
+            if not cwd and kind == "tmux":
+                cwd = _tmux_pane_cwd(pane)
+            resolved[pid] = conversation_for_cwd(cwd)
         return resolved[pid]
 
+    herdr_map = _herdr_agy_details()
+    tmux_map = agy_tmux_panes()
+
     # 1) herdr：在同一个 pane 里原地重启（用户就是这么用 agy 的）
-    for pid, pane in list(herdr_agy_panes().items()):
+    for pid, info in list(herdr_map.items()):
+        pane = info.get("pane") or ""
         if pid not in pids or not picked("herdr", pane, pid):
             continue
-        if (herdr_restart_pane(pane, pid, conv_for(pid)) or {}).get("ok"):
+        if (herdr_restart_pane(pane, pid, conv_for(pid, "herdr", pane)) or {}).get("ok"):
             respawned.append(pane)
             pids.remove(pid)
     # 2) tmux：原窗口 respawn
-    panes = agy_tmux_panes()
-    for pid, pane in list(panes.items()):
+    for pid, pane in list(tmux_map.items()):
         if pid not in pids or not picked("tmux", pane, pid):
             continue
-        if respawn_tmux_pane(pane, conv_for(pid)):
+        if respawn_tmux_pane(pane, conv_for(pid, "tmux", pane)):
             respawned.append(pane)
             pids.remove(pid)
     if not kill_bare or (selected is not None and not targeted_bare):
@@ -1522,7 +1570,7 @@ def restart_agy_sessions(grace: float = 3.0, conversation: str = "",
                 "total": len(agy_pids()) + len(respawned), "targeted": selected is not None}
     bare = [pid for pid in pids if picked("bare", "", pid)]
     bare_conv = conv_for(bare[0]) if bare else ""
-    bare_cwd = _pane_cwd(bare[0]) if bare else ""
+    bare_cwd = _proc_cwd_with_fallbacks(bare[0], herdr_map, tmux_map) if bare else ""
     for pid in bare:
         try:
             os.kill(pid, signal.SIGTERM)
@@ -1565,18 +1613,18 @@ def agy_running_sessions(fresh: bool = False) -> dict:
         if hit and not fresh and t - _AGY_SESSIONS_CACHE["ts"] < 5.0:
             return hit
     pids = agy_pids()
-    herdr = herdr_agy_panes()
+    herdr = _herdr_agy_details()
     tmux = agy_tmux_panes()
     convs: dict = {}
     rows = []
     for pid in sorted(pids):
-        cwd = _pane_cwd(pid)
-        conv = conversation_for_cwd(cwd)
         kind, pane = "bare", ""
         if pid in herdr:
-            kind, pane = "herdr", herdr[pid]
+            kind, pane = "herdr", herdr[pid]["pane"]
         elif pid in tmux:
             kind, pane = "tmux", tmux[pid]
+        cwd = _proc_cwd_with_fallbacks(pid, herdr, tmux)
+        conv = conversation_for_cwd(cwd)
         title, modified = "", 0
         if conv:
             if not convs:
