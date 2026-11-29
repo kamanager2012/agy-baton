@@ -200,17 +200,9 @@
   .confirm-pop .cp-ok:hover{background:rgba(244,63,94,.24);color:#fecdd3}
   html[data-theme="light"] .confirm-pop .cp-ok{color:#be123c}
   .confirm-pop button:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-  .acct .mbars{display:flex;flex-direction:column;gap:14px;margin-top:14px}
   .quota-value{margin-top:10px;padding:5px 8px;border-radius:8px;background:rgba(34,211,238,.08);
                border:1px solid rgba(34,211,238,.22);color:#a5f3fc;font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
   html[data-theme="light"] .quota-value{background:rgba(8,145,178,.07);border-color:rgba(8,145,178,.20);color:#0e7490}
-  .acct .mbar .ln{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
-  .acct .mbar .nm{font-size:13px;font-weight:600;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .acct .mbar .pc{font-size:13px;font-weight:700;font-family:ui-monospace,Menlo,monospace;flex:none;margin-left:8px}
-  .acct .mbar .tr{height:6px;border-radius:99px;background:var(--track);overflow:hidden}
-  .acct .mbar .tr i{display:block;height:100%;border-radius:99px}
-  .acct .mbar .rs{text-align:right;font-size:10.5px;color:var(--muted2);margin-top:5px;
-                  font-family:ui-monospace,Menlo,monospace}
 
   /* ---- 账号页 5H / 周额度进度条：池/模型、列表/卡片共用 ---- */
   .poolbars{display:flex;flex-direction:column;gap:9px;margin-top:9px}

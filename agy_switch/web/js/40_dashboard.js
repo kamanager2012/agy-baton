@@ -227,30 +227,6 @@ function quotaValueLine(a) {
     '≈ $' + Number(v.weekly_value_usd || 0).toFixed(2) + ' · ¥' + Number(v.weekly_value_cny || 0).toFixed(2) +
     ' · ≈' + fmtTokens(v.token_equivalent) + ' tok</div>';
 }
-// AM 卡片主体：两个代表模型（Gemini 旗舰 / Claude）各一条「名称+百分比+横条+R 倒计时」
-function amModelBars(a) {
-  const ms = a.models_flat || [];
-  const pick = re => ms.find(m => re.test(m.label || ''));
-  const g = pick(/Gemini.*(Neon|Argon)/i) || pick(/Gemini.*Pro/i) || pick(/^Gemini/i);
-  const c = pick(/Claude/i);
-  const rows = [g, c].filter(Boolean);
-  if (!rows.length) {
-    // 模型级额度暂未取到（刚刷新/接口抖动）时保持模型模式，不拿池子 bucket 冒充模型条。
-    return quotaValueLine(a) + '<div class="mbars"><div class="muted" style="font-size:12px">模型额度刷新中…</div></div>';
-  }
-  return quotaValueLine(a) + '<div class="mbars">' + rows.map(m => {
-    const p = Math.round((m.remaining || 0) * 100);
-    const cls = quotaColor(p);
-    const name = String(m.label || '').replace(/\s*\((?:X?High|Medium|Low|Tiered[^)]*)\)\s*$/i, '');
-    return '<div class="mbar">' +
-      '<div class="ln"><span class="nm">' + esc(name) + '</span>' +
-        '<span class="pc ' + cls + '">' + p + '%</span></div>' +
-      '<div class="tr"><i class="b-' + cls + '" style="width:' + Math.max(1.5, p) + '%"></i></div>' +
-      '<div class="rs">' + (m.reset ? 'R: ' + resetCompact(m.reset) : 'R: —') + '</div>' +
-      '</div>';
-  }).join('') + '</div>';
-}
-
 /* ---- AM 对齐：每账号 4 个窗口（2 族 × 5H/周）+ 模型芯片 + 行内操作 ---- */
 function miniWindows(a) {
   const fams = familyGroups(a);
@@ -319,9 +295,7 @@ function renderAccounts() {
   }
   const fm = /filter=(all|ok|low|bad|fail)/.exec(qv);
   if (fm) accountFilter = fm[1];
-  if (qv.indexOf('mode=model') >= 0) acctMode = 'model';
-  else if (qv.indexOf('mode=pool') >= 0) acctMode = 'pool';
-  else if (qv.indexOf('view=grid') >= 0) accountView = 'grid';
+  if (qv.indexOf('view=grid') >= 0) accountView = 'grid';
   let accs = (st.accounts || []).slice();
   const agyBad = a => a.agy_eligible === false;
   const searchBase = accs.slice();  // 筛选计数基于全集，不受当前状态筛选影响
@@ -346,17 +320,12 @@ function renderAccounts() {
     const s = statusOf(a);
     const pools = poolBars(a) ||
       '<div class="fam"><div class="muted" style="font-size:12px;padding:8px 0">额度刷新中…</div></div>';
-    // 两种模式各自只展示自己的额度维度：模型模式不混入池子条，池模式不混入模型条。
-    const modelBody = (a.models_flat || []).length ? amModelBars(a) : quotaValueLine(a);
+    // 每个账号统一展示完整的 2 族 × 2 窗口池额度（5H + 周），不再提供信息更少的模型模式。
     const body = a.ineligible_reason
       ? '<div class="inelig"><b>⛔ 账号无权限</b><span>' +
           esc(shortInelig(a.ineligible_reason, a.ineligible_code)) + '</span>' + verifyBtn(a) + '</div>' +
-          (acctMode === 'pool'
-            ? (poolBars(a) ? quotaValueLine(a) + poolBars(a) : '')
-            : ((a.models_flat || []).length ? amModelBars(a) : ''))
-      : (acctMode === 'pool'
-          ? quotaValueLine(a) + pools
-          : modelBody);
+          (poolBars(a) ? quotaValueLine(a) + poolBars(a) : '')
+      : quotaValueLine(a) + pools;
     const when = (a.calls && a.calls.last_text) ? oneLine(a.calls.last_text) : '从未使用';
     const icos =
       '<button class="icobtn" title="账号详情" data-id="' + esc(a.id) + '" onclick="showDetail(this.dataset.id)">' + ICO.info + '</button>' +
@@ -472,10 +441,6 @@ function renderAccounts() {
       '<div class="seg">' + segChips + '</div>' +
       (tierChips ? '<div class="seg" title="按订阅档位筛选">' + tierChips + '</div>' : '') +
       '<div style="flex:1"></div>' +
-      '<div class="seg">' +
-        '<button class="' + (acctMode === 'model' ? 'on' : '') + '" onclick="acctMode=\'model\';renderAccounts()">模型</button>' +
-        '<button class="' + (acctMode === 'pool' ? 'on' : '') + '" onclick="acctMode=\'pool\';renderAccounts()">池</button>' +
-      '</div>' +
       (acctSel.size ? '<div class="selbar"><b>已选 ' + acctSel.size + '</b>' +
         '<button onclick="refreshSelectedQuotas(this)">刷新所选</button>' +
         '<button onclick="batchExportAccts()">导出所选</button>' +

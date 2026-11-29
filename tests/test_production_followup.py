@@ -326,11 +326,12 @@ class FrontendContractTest(unittest.TestCase):
         self.assert_contains('id="groupInput"')
         self.assert_contains("/api/account/update")
 
-    def test_model_and_pool_card_modes_are_separate(self):
-        # 模型模式只渲染模型条，池模式只渲染 5H/周池条，不能互相混入。
-        self.assert_contains("const modelBody = (a.models_flat || []).length ? amModelBars(a) : quotaValueLine(a);")
-        self.assert_contains(": modelBody);")
-        self.assertNotIn("? amModelBars(a) : quotaValueLine(a)) + pools", self.src)
+    def test_account_cards_use_complete_pool_bars(self):
+        # 账号少时模型模式的 2 条模型条信息不如池视图完整，已移除；统一显示 4 条 5H/周池条。
+        self.assert_contains("const pools = poolBars(a)")
+        self.assert_contains(": quotaValueLine(a) + pools;")
+        self.assertNotIn("acctMode", self.src)
+        self.assertNotIn("amModelBars", self.src)
 
     def test_account_toolbar_is_compact(self):
         # 账号少时搜索/分组/标签下拉价值低，工具栏只保留高频操作和“更多”。
