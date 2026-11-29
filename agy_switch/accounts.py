@@ -140,6 +140,9 @@ def save_store(store: dict) -> None:
         except OSError:
             pass
         mod_util.atomic_write(mod_state.STORE_PATH, mod_util.json_dumps(store), 0o600)
+        # 写盘后同步进程内缓存：ensure_fresh 等路径会「重读磁盘 → 只合并字段 → 写回」，
+        # 若缓存仍指向旧 dict，下一次 get_store() 会因 mtime 已对齐而返回旧快照。
+        mod_state._STORE_CACHE = store
         mod_state._STORE_MTIME_NS = _store_mtime_ns()
 
 
@@ -371,11 +374,39 @@ def dedupe_store(store: dict) -> list[tuple[str, str]]:
 
 
 
+def _same_live_state(acct: dict, cred: dict) -> bool:
+    """live 文件与账号库里的凭据是否是同一份状态（用于避免轮询触发无意义写盘）。"""
+    old = acct.get("credential") or {}
+    old_tok = old.get("token") or {}
+    new_tok = cred.get("token") or {}
+    for key in ("access_token", "refresh_token", "expiry", "expiry_time", "token_type"):
+        if old_tok.get(key) != new_tok.get(key):
+            return False
+    claims = account_claims(cred)
+    old_email = (account_email(acct) or "").lower()
+    new_email = (claims.get("email") or "").lower()
+    if new_email and old_email != new_email:
+        return False
+    new_sub = claims.get("sub")
+    if new_sub and acct.get("sub") not in (None, "", new_sub):
+        return False
+    return True
+
+
+
 def upsert_live(store: dict, cred: dict, touch_active: bool = True) -> str:
-    """把一份凭据收进账号库，返回账号 id。"""
+    """把一份凭据收进账号库，返回账号 id。
+
+    live 文件通常每次 agy 启动/刷新都会重写；如果 token 和当前 active 都没变，
+    这里不改任何字段，避免 4 秒一次的 /api/state 轮询把 accounts.json 写放大。
+    """
     claims = account_claims(cred)
     sub, email = claims.get("sub"), (claims.get("email") or "").lower()
     aid, acct = find_account(store, cred)
+    if (acct is not None and _same_live_state(acct, cred)
+            and (not touch_active or store.get("active") == aid)
+            and not acct.get("requires_reauth")):
+        return aid
     created = acct is None
     if acct is None:
         if sub:

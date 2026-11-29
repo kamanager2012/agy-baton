@@ -325,6 +325,12 @@ class HttpAuthTest(ProductionCase):
         status, _ = self.request("POST", "/api/settings", body=b"{}")
         self.assertEqual(status, 200)
 
+    def test_malformed_json_returns_400_not_silent_success(self):
+        for path in ("/api/settings", "/api/import/apply"):
+            status, data = self.request("POST", path, body=b"{not json")
+            self.assertEqual(status, 400, path)
+            self.assertIn("JSON", data["error"], path)
+
 
 if __name__ == "__main__":
     unittest.main()

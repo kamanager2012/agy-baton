@@ -161,7 +161,7 @@ def auto_switch_react(store: dict, *, dry_run: bool = False, state: dict | None 
         mod_conversations._note_error("auto_switch_prewarm", exc)
     with mod_util.file_lock():
         fresh = mod_accounts.get_store()
-        mod_switch.switch_to(target["id"], fresh, sync=True, do_refresh=True, verbose=False,
+        mod_switch.switch_to(target["id"], fresh, sync=True, do_refresh=False, verbose=False,
                   keyring=bool(settings.get("keyring", True)),
                   full_sync=bool(settings.get("full_sync")), restart=False)
         mod_accounts.save_store(fresh)

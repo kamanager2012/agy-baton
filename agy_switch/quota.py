@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import concurrent.futures
+import copy
 import json
 import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 from pathlib import Path
 
@@ -75,26 +77,158 @@ def prewarm_credential(store: dict, account: str) -> None:
 
 
 
+_REFRESH_LOCKS: dict[str, threading.Lock] = {}
+_REFRESH_LOCKS_GUARD = threading.Lock()
+_TOKEN_COMPARE_KEYS = ("access_token", "refresh_token", "expiry", "expiry_time", "token_type")
+
+
+def _refresh_lock_for(aid: str) -> threading.Lock:
+    """同一账号的续期在进程内单飞：quota 线程池/资格检查/prewarm 同时续期时只打一次 Google。"""
+    key = str(aid or "")
+    with _REFRESH_LOCKS_GUARD:
+        lock = _REFRESH_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _REFRESH_LOCKS[key] = lock
+        return lock
+
+
+def _token_view(cred: dict | None) -> dict:
+    return ((cred or {}).get("token") or {})
+
+
+def _credential_advanced(current: dict | None, base: dict | None) -> bool:
+    """磁盘上的凭据是否已被另一个进程刷新成了更新的有效凭据。
+
+    跨进程（serve/watch/CLI 同时续期）没有 in-process 单飞锁；如果另一个进程
+    已经拿到新 token，本进程再拿旧 refresh_token 去刷新可能得到 invalid_grant，
+    绝不能因此把健康账号标成 requires_reauth，也不能把旧凭据覆盖回去。
+    """
+    cur_tok, base_tok = _token_view(current), _token_view(base)
+    if not cur_tok or not base_tok:
+        return False
+    if str(cur_tok.get("refresh_token") or "") != str(base_tok.get("refresh_token") or ""):
+        return True
+    changed = any(cur_tok.get(k) != base_tok.get(k)
+                  for k in ("access_token", "expiry", "expiry_time", "token_type"))
+    if not changed:
+        return False
+    exp = mod_util.parse_ts(cur_tok.get("expiry") or cur_tok.get("expiry_time"))
+    return not exp or exp > mod_util.now()
+
+
+def _merge_fresh_credential(acct: dict, aid: str, cred: dict,
+                            base_cred: dict) -> tuple[dict, bool]:
+    """把新凭据合并进磁盘上的最新账号库，而不是把手里可能过期的整份 store 写回。
+
+    返回 ``(最新凭据, 是否复用了别的进程刚写入的凭据)``。
+    """
+    with mod_util.file_lock():
+        fresh = mod_accounts.load_store()
+        real = (fresh.get("accounts") or {}).get(aid)
+        if real:
+            real_cred = real.get("credential") or {}
+            if _credential_advanced(real_cred, base_cred):
+                # 另一个进程/线程已经续期成功：复用它的凭据，不覆盖它。
+                mod_accounts.merge_credential(acct, real_cred)
+                acct["requires_reauth"] = bool(real.get("requires_reauth"))
+                if not acct["requires_reauth"]:
+                    acct.pop("reauth_reason", None)
+                return real_cred, True
+            mod_accounts.merge_credential(real, cred)
+            real["requires_reauth"] = False
+            real.pop("reauth_reason", None)
+            real["last_refreshed_at"] = int(mod_util.now())
+            mod_accounts.save_store(fresh)
+            mod_accounts.merge_credential(acct, (real.get("credential") or cred))
+            acct["requires_reauth"] = False
+            acct.pop("reauth_reason", None)
+            acct["last_refreshed_at"] = real["last_refreshed_at"]
+        else:
+            # 账号在续期期间被删除：不要把已删除的账号写回，只更新调用方手里的副本
+            mod_accounts.merge_credential(acct, cred)
+            acct["requires_reauth"] = False
+            acct.pop("reauth_reason", None)
+    return cred, False
+
+
+def _mark_reauth(acct: dict, aid: str, exc: BaseException,
+                 base_cred: dict) -> dict | None:
+    """标记需要重新登录；若磁盘凭据已被别的进程刷新，则返回新凭据而不是误标。"""
+    msg = str(exc)
+    with mod_util.file_lock():
+        fresh = mod_accounts.load_store()
+        real = (fresh.get("accounts") or {}).get(aid)
+        if real:
+            real_cred = real.get("credential") or {}
+            if _credential_advanced(real_cred, base_cred):
+                mod_accounts.merge_credential(acct, real_cred)
+                acct["requires_reauth"] = bool(real.get("requires_reauth"))
+                if not acct["requires_reauth"]:
+                    acct.pop("reauth_reason", None)
+                return real_cred
+            real["requires_reauth"] = True
+            real["reauth_reason"] = msg
+            mod_accounts.save_store(fresh)
+    acct["requires_reauth"] = True
+    acct["reauth_reason"] = msg
+    return None
+
+
+def _refresh_and_merge(store: dict, acct: dict) -> dict:
+    aid = str(acct.get("id") or "")
+    base_cred = copy.deepcopy(acct.get("credential") or {})
+    cred = copy.deepcopy(base_cred)
+    try:
+        cred = refresh_credential(cred)
+    except mod_oauth.ReauthNeeded as exc:
+        latest = _mark_reauth(acct, aid, exc, base_cred)
+        if latest is not None:
+            return latest
+        raise
+    latest, _reused = _merge_fresh_credential(acct, aid, cred, base_cred)
+    return latest
+
+
+def _latest_account(aid: str) -> dict | None:
+    try:
+        return (mod_accounts.load_store().get("accounts") or {}).get(aid)
+    except Exception:
+        return None
+
+
 def ensure_fresh(store: dict, acct: dict, margin: int = mod_state.REFRESH_MARGIN) -> dict:
-    """保证账号的 access token 可用；返回最新凭据。"""
+    """保证账号的 access token 可用；返回最新凭据。
+
+    后台/资格检查/prewarm 路径都在全局锁之外续期，避免网络 I/O 冻住所有写操作，
+    并让同一账号的续期在进程内单飞，避免 quota 线程池、资格检查和 prewarm
+    各刷新一次、互相覆盖。
+    如果调用方已经持有全局锁（switch_to 的事务路径），就不再拿 per-account 锁，
+    直接续期并只合并字段——否则「持全局锁等 per-account 锁」和「持 per-account
+    锁等全局锁」会互相死锁。该路径是旧版 switch 的兼容回退，正常入口都会先
+    prewarm；仍可能把一次续期网络请求带进锁内，这是已知的剩余边界。
+    """
     exp = mod_accounts.account_expiry(acct)
     if exp and exp - mod_util.now() > margin:
         return acct["credential"]
-    try:
-        cred = refresh_credential(dict(acct["credential"]))
-    except mod_oauth.ReauthNeeded as exc:
-        with mod_util.file_lock():
-            acct["requires_reauth"] = True
-            acct["reauth_reason"] = str(exc)
-            mod_accounts.save_store(store)
-        raise
-    with mod_util.file_lock():
-        mod_accounts.merge_credential(acct, cred)
-        acct["requires_reauth"] = False
-        acct.pop("reauth_reason", None)
-        acct["last_refreshed_at"] = int(mod_util.now())
-        mod_accounts.save_store(store)
-    return cred
+    aid = str(acct.get("id") or "")
+    if getattr(mod_state._LOCK_STATE, "depth", 0) > 0:
+        return _refresh_and_merge(store, acct)
+    with _refresh_lock_for(aid):
+        # 等锁期间别的线程可能已经续好了；以磁盘上的最新凭据为准再判一次。
+        latest = _latest_account(aid) or acct
+        exp = mod_accounts.account_expiry(latest)
+        if exp and exp - mod_util.now() > margin:
+            if latest is not acct:
+                mod_accounts.merge_credential(acct, latest.get("credential") or {})
+            return acct["credential"]
+        target = latest if latest is not acct else acct
+        cred = _refresh_and_merge(store, target)
+        if target is not acct:
+            mod_accounts.merge_credential(acct, cred)
+            acct["requires_reauth"] = False
+            acct.pop("reauth_reason", None)
+        return cred
 
 
 
@@ -373,13 +507,36 @@ def parse_quota(summary: dict, plan: dict | None) -> dict:
 
 
 
+def _merge_eligibility_flags(updates: dict[str, dict]) -> None:
+    """把逐账号资格结果合并进磁盘上的最新账号库（只改标记，不覆盖并发新增/删除）。"""
+    if not updates:
+        return
+    with mod_accounts.store_txn() as fresh:
+        for aid, flags in updates.items():
+            real = (fresh.get("accounts") or {}).get(aid)
+            if not real:
+                continue
+            if "agy_check_error" in flags:
+                real["agy_check_error"] = flags["agy_check_error"]
+            else:
+                real.pop("agy_check_error", None)
+                real.update(flags)
+
+
 def check_agy_eligibility(store: dict) -> dict:
-    """逐个账号只调 loadCodeAssist 判定 agy 资格，并持久化；不碰额度/推理接口。"""
+    """逐个账号只调 loadCodeAssist 判定 agy 资格，并持久化；不碰额度/推理接口。
+
+    网络调用必须在全局写锁之外：ensure_fresh 最长 12s、loadCodeAssist 最长 25s，
+    6 个账号串行就是几分钟；旧实现把整个循环包在 store_txn 里，会冻住所有
+    切号/设置/刷新写入，连 /api/state 轮询也跟着卡死。
+    """
     checked: list[str] = []
     blocked: list[dict] = []
     failed: list[str] = []
-    for acct in store["accounts"].values():
+    updates: dict[str, dict] = {}
+    for acct in list(store["accounts"].values()):
         email = mod_accounts.account_email(acct)
+        aid = str(acct.get("id") or "")
         try:
             cred = ensure_fresh(store, acct)
             token = ((cred.get("token") or {}).get("access_token")) or ""
@@ -393,17 +550,21 @@ def check_agy_eligibility(store: dict) -> dict:
             elig = agy_eligibility_from_plan(plan)
         except Exception as exc:
             failed.append(email)
-            acct["agy_check_error"] = str(exc)[:160]
+            flags = {"agy_check_error": str(exc)[:160]}
+            acct["agy_check_error"] = flags["agy_check_error"]
+            updates[aid] = flags
             continue
+        flags = {"agy_eligible": elig["eligible"],
+                 "agy_ineligible_code": elig["code"],
+                 "agy_ineligible_reason": elig["reason"],
+                 "agy_checked_at": int(mod_util.now())}
         acct.pop("agy_check_error", None)
-        acct["agy_eligible"] = elig["eligible"]
-        acct["agy_ineligible_code"] = elig["code"]
-        acct["agy_ineligible_reason"] = elig["reason"]
-        acct["agy_checked_at"] = int(mod_util.now())
+        acct.update(flags)
+        updates[aid] = flags
         checked.append(email)
         if not elig["eligible"]:
             blocked.append({"email": email, "code": elig["code"], "reason": elig["reason"]})
-    mod_accounts.save_store(store)
+    _merge_eligibility_flags(updates)
     return {"ok": True, "checked": len(checked), "blocked": blocked, "failed": failed}
 
 
@@ -448,6 +609,21 @@ def _persist_quota_flags(store: dict, acct: dict, flags: dict, persist: bool) ->
         for key in ("ineligible_reason", "ineligible_code", "ineligible_url"):
             real.pop(key, None)
 
+
+
+def _persist_ineligible_flags(store: dict, acct: dict, flags: dict, persist: bool) -> None:
+    """只把 403/验证相关的字段合并进最新账号库，不整份写回额度线程的旧快照。"""
+    acct.update(flags)
+    if not persist:
+        return
+    aid = acct.get("id")
+    with mod_accounts.store_txn() as fresh:
+        real = (fresh.get("accounts") or {}).get(aid)
+        if not real:
+            return
+        for key, value in flags.items():
+            if value:
+                real[key] = value
 
 
 def fetch_quota(store: dict, acct: dict, persist: bool = False) -> dict:
@@ -497,13 +673,12 @@ def fetch_quota(store: dict, acct: dict, persist: bool = False) -> dict:
                             msg = msg + "（" + code + "）"
             except Exception:
                 pass
-            with mod_util.file_lock():
-                acct["ineligible_reason"] = msg
-                if code:
-                    acct["ineligible_code"] = code
-                if url:
-                    acct["ineligible_url"] = url
-                mod_accounts.save_store(store)
+            flags = {"ineligible_reason": msg}
+            if code:
+                flags["ineligible_code"] = code
+            if url:
+                flags["ineligible_url"] = url
+            _persist_ineligible_flags(store, acct, flags, persist)
             return {
                 "error": (f"HTTP {status} " if status else "") + msg,
                 "groups": [], "plan": None, "tier": None, "ineligible": True,
@@ -593,17 +768,37 @@ def _quota_cache_ensure_loaded() -> None:
 
 
 def _quota_cache_save(force: bool = False) -> None:
+    """把进程内额度缓存原子写盘。
+
+    旧实现用固定 `.tmp` 名，且节流检查在锁外：额度线程池里两个线程可以同时
+    通过检查、同时写同一个临时文件，再各自 os.replace，可能产生半截 JSON。
+    现在节流判断和快照复制都在锁内，临时文件用 mkstemp 唯一命名，写满并 fsync
+    后再 os.replace；并发写盘互不影响，最坏也是最后一个完整快照生效。
+    """
     global _QUOTA_SAVE_TS
-    if not force and mod_util.now() - mod_state._QUOTA_SAVE_TS < 3:
-        return
-    mod_state._QUOTA_SAVE_TS = mod_util.now()
     with mod_state._quota_lock:
+        if not force and mod_util.now() - mod_state._QUOTA_SAVE_TS < 3:
+            return
+        mod_state._QUOTA_SAVE_TS = mod_util.now()
         payload = dict(mod_state._quota_cache)
+    tmp = ""
     try:
-        tmp = mod_state._QUOTA_CACHE_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False), "utf-8")
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, mod_state._QUOTA_CACHE_FILE)
+        mod_state._QUOTA_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".quota_cache.", suffix=".tmp",
+                                   dir=str(mod_state._QUOTA_CACHE_FILE.parent))
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, mod_state._QUOTA_CACHE_FILE)
+        finally:
+            if tmp and os.path.exists(tmp):
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
     except OSError:
         pass
 
@@ -643,7 +838,8 @@ def quota_all(store: dict, force: bool = False, account_ids=None) -> dict[str, d
             try:
                 out[acct["id"]] = fut.result()
             except Exception as exc:
-                out[acct["id"]] = {"error": str(exc), "groups": [], "plan": None, "tier": None}
+                out[acct["id"]] = {"error": str(exc), "groups": [], "plan": None,
+                                   "tier": None, "_ts": mod_util.now()}
     return out
 
 
@@ -692,8 +888,21 @@ def refresh_quota_in_background() -> bool:
 
 
 def _quota_refresh_worker() -> None:
+    started = mod_util.now()
     try:
-        quota_all(mod_accounts.get_store(), force=False)
+        results = quota_all(mod_accounts.get_store(), force=False)
+        # fetch_quota 把失败收进 {"error": ...} 而不是抛异常，旧实现因此永远走不到
+        # 下面的退避分支：Google 接口挂了，UI 每 4 秒轮询仍然每轮都打上游。
+        # 只把「本轮真的打了网络、且全部失败」认定为上游/网络故障：
+        # - 403 ineligible 是账号级状态，不是上游挂了，不能退避；
+        # - quota_for 命中的 TTL 缓存失败结果（_ts 很旧）本轮根本没发请求，也不能算。
+        failures = [r for r in results.values()
+                    if isinstance(r, dict) and r.get("error")
+                    and not r.get("requires_reauth") and not r.get("ineligible")
+                    and float(r.get("_ts") or 0) >= started - 1.0]
+        if results and len(failures) == len(results):
+            sample = str(failures[0].get("error") or "")[:120]
+            raise RuntimeError("额度刷新全部失败（%d 个账号）：%s" % (len(failures), sample))
     except Exception as exc:
         mod_conversations._note_error("quota_refresh", exc)
         with mod_state._QUOTA_REFRESH_LOCK:

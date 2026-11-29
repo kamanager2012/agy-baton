@@ -1,6 +1,7 @@
 """HTTP 服务器、路由与安全校验。"""
 from __future__ import annotations
 
+import copy
 import http.server
 import json
 import os
@@ -115,10 +116,16 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
             return {}
         if length > mod_state.MAX_BODY_BYTES:
             raise mod_net.BodyTooLarge("请求体 %d 字节，超过上限 %d" % (length, mod_state.MAX_BODY_BYTES))
-        try:
-            return json.loads(self.rfile.read(length) or b"{}")
-        except json.JSONDecodeError:
+        raw = self.rfile.read(length)
+        if not raw.strip():
             return {}
+        try:
+            data = json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise mod_net.BadRequest("请求体不是合法 JSON") from exc
+        if not isinstance(data, dict):
+            raise mod_net.BadRequest("请求体必须是 JSON 对象")
+        return data
 
     def do_GET(self):
         self._t0 = time.perf_counter()
@@ -143,8 +150,10 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                 force = "force=1" in (path.query or "")
                 with mod_util.file_lock():
                     store = mod_accounts.get_store()
+                    before = copy.deepcopy(store)
                     mod_credentials.capture_live(store)
-                    mod_accounts.save_store(store)
+                    if store != before:          # live 无变化时不再每次轮询都重写账号库
+                        mod_accounts.save_store(store)
                 payload = mod_conversations.state_payload(store, force_quota=force)
                 payload["app_version"] = mod_state.VERSION
                 self._json(payload)
@@ -192,8 +201,10 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                     days, hours = 7, 0
                 with mod_util.file_lock():
                     store = mod_accounts.get_store()
+                    before = copy.deepcopy(store)
                     mod_credentials.capture_live(store)
-                    mod_accounts.save_store(store)
+                    if store != before:
+                        mod_accounts.save_store(store)
                 quotas = mod_quota.cached_quotas(store)
                 if store["accounts"] and mod_quota.quota_stale_ids(store):
                     mod_quota.refresh_quota_in_background()
@@ -359,7 +370,10 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                     conv_hint = str(payload.get("conversation") or "").strip()
                     if not mod_state.CONV_ID_RE.match(conv_hint):
                         conv_hint = ""
+                    # 续期已在锁外由 prewarm_credential 完成；锁内只做凭据写入/库事务，
+                    # 避免 Google 变慢时 switch_to 里的 ensure_fresh 把全局锁占住 12s。
                     target = mod_switch.switch_to(payload.get("id", ""), store, verbose=False,
+                                       do_refresh=False,
                                        keyring=keyring, full_sync=full_sync, restart=restart,
                                        conversation=conv_hint)
                     mod_accounts.save_store(store)
@@ -555,9 +569,10 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                 mod_conversations.audit_log("remove_account", id=aid, email=mod_accounts.account_email(account))
                 self._json({"ok": True, "email": mod_accounts.account_email(account)})
             elif path == "/api/eligibility/check":
-                with mod_accounts.store_txn() as store:
-                    result = mod_quota.check_agy_eligibility(store)
-                self._json(result)
+                # 锁只保护快照获取；资格检查会做网络 I/O，绝不能把全局写锁带进去
+                with mod_util.file_lock():
+                    store = mod_accounts.get_store()
+                self._json(mod_quota.check_agy_eligibility(store))
             elif path == "/api/quota/refresh":
                 qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 one = (qs.get("id") or [""])[0].strip()
@@ -746,6 +761,8 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
             self._json({"error": str(exc)}, 400)
         except mod_net.BodyTooLarge as exc:
             self._json({"error": str(exc)}, 413)
+        except mod_net.BadRequest as exc:
+            self._json({"error": str(exc)}, 400)
         except Exception as exc:
             mod_conversations._note_error("http_post", exc)
             mod_conversations.audit_log("http_error", method="POST", path=path,

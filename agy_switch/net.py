@@ -14,6 +14,10 @@ class BodyTooLarge(Exception):
     """请求体超过上限；由 HTTP 层转成 413，而不是静默丢掉。"""
 
 
+class BadRequest(Exception):
+    """请求体/参数不合法；由 HTTP 层转成 400，而不是静默吞成空对象。"""
+
+
 
 def http_json(url: str, payload: dict | None = None, token: str | None = None,
               ua: str | None = None, timeout: int = mod_state.HTTP_TIMEOUT,

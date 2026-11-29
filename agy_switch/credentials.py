@@ -210,7 +210,9 @@ def _herdr_pane_pid(pane: str) -> int:
     for p in procs:
         if (p.get("name") or "") == "agy":
             return int(p.get("pid") or 0)
-    return int(procs[0].get("pid") or 0) if procs else 0
+    # 找不到 agy 就返回 0，绝不回退到「第一个前台进程」：pane 里 agy 刚退出、
+    # 用户已经开了 vim 的竞态窗口里，回退会把无关进程当成 agy 杀掉。
+    return 0
 
 
 

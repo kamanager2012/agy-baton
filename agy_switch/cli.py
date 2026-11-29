@@ -67,11 +67,13 @@ def profile_clone_config(needle: str, force: bool = False) -> dict:
 
 
 def run_isolated(needle: str, agy_args: list[str]) -> int:
+    # 续期是网络操作，必须在全局锁之外；锁内只重新取最新账号库
+    store = mod_accounts.get_store()
+    target = mod_credentials.resolve_account(store, needle)
+    mod_quota.ensure_fresh(store, target)
     with mod_util.file_lock():
         store = mod_accounts.get_store()
         target = mod_credentials.resolve_account(store, needle)
-        mod_quota.ensure_fresh(store, target)
-        mod_accounts.save_store(store)
     profile = mod_profiles._prepare_profile(mod_accounts.get_store(), target)
     agy_bin = mod_conversations.agy_binary()
     cmd = [agy_bin, f"--gemini_dir={profile}"] + agy_args
@@ -270,8 +272,9 @@ def cmd_use(args) -> int:
     with mod_util.file_lock():
         store = mod_accounts.get_store()
         try:
+            # 续期已在锁外 prewarm；锁内不再发网络请求（见 cmd_use 开头注释）
             target = mod_switch.switch_to(account, store, sync=not args.no_sync,
-                               do_refresh=not args.no_refresh, force=args.force,
+                               do_refresh=False, force=args.force,
                                keyring=args.keyring, full_sync=args.full_sync,
                                restart=args.restart,
                                conversation=(getattr(args, "conversation", None) or ""))
@@ -550,9 +553,13 @@ def cmd_add(args) -> int:
     print(mod_core.green("  ✓ 已添加 ") + mod_core.bold(mod_accounts.account_label(acct)))
     print(mod_core.dim("  用 `agy-switch list` 查看，`agy-switch use <邮箱>` 切换。"))
     if args.use_after:
+        try:
+            mod_quota.prewarm_credential(mod_accounts.get_store(), aid)
+        except Exception:
+            pass
         with mod_util.file_lock():
             store = mod_accounts.get_store()
-            mod_switch.switch_to(aid, store)
+            mod_switch.switch_to(aid, store, do_refresh=False)
             mod_accounts.save_store(store)
     return 0
 

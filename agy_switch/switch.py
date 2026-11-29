@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-import re
 from pathlib import Path
 
 from . import accounts as mod_accounts
@@ -208,6 +207,30 @@ def reconcile_live(store: dict, min_interval: float = 20.0, window: float = 900.
 
 
 
+AGY_BASENAMES = frozenset({"agy", "antigravity"})
+
+
+def _cmdline_is_agy(raw: bytes, pid: int | str = "") -> bool:
+    """判断 /proc/<pid>/cmdline 是否真的是 agy。
+
+    旧实现用 `(^|\\s|/)(agy|antigravity)(\\s|$)` 匹配整条 cmdline，
+    `vim agy`、`tail /var/log/agy`、`python agy` 都会被当成 agy；手动
+    「重启 agy 会话」会对这些 PID 直接 SIGTERM/SIGKILL。这里只认 argv[0]
+    的 basename 精确等于 agy/antigravity，再用 /proc/<pid>/exe 兜底
+    （处理 argv[0] 被改成别名、但仍执行同一二进制的情况）。
+    """
+    argv0 = raw.split(b"\x00", 1)[0].decode("utf-8", "replace").strip()
+    if argv0 and os.path.basename(argv0) in AGY_BASENAMES:
+        return True
+    if pid:
+        try:
+            exe = os.readlink(f"/proc/{pid}/exe")
+        except OSError:
+            return False
+        return os.path.basename(exe) in AGY_BASENAMES
+    return False
+
+
 def agy_running() -> list[str]:
     pids = []
     try:
@@ -215,11 +238,13 @@ def agy_running() -> list[str]:
             if not entry.isdigit():
                 continue
             try:
-                cmdline = Path(f"/proc/{entry}/cmdline").read_bytes().replace(b"\x00", b" ").decode("utf-8", "replace")
+                raw = Path(f"/proc/{entry}/cmdline").read_bytes()
             except OSError:
                 continue
-            if re.search(r"(^|\s|/)(agy|antigravity)(\s|$)", cmdline) and "agy-switch" not in cmdline:
-                pids.append(f"{entry}: {cmdline.strip()[:90]}")
+            if not _cmdline_is_agy(raw, entry):
+                continue
+            cmdline = raw.replace(b"\x00", b" ").decode("utf-8", "replace").strip()
+            pids.append(f"{entry}: {cmdline[:90]}")
     except OSError:
         pass
     return pids
