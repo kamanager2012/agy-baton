@@ -158,7 +158,6 @@ verify_source() {
   python3 -m compileall -q "$PKG_SRC" \
     || die "agy_switch/ 包无法编译"
   if [ -n "$EXPECT_SHA" ]; then
-    command -v sha256sum >/dev/null || die "环境里没有 sha256sum，无法校验 --sha256"
     actual_line="$(tree_digest)"
     actual="${actual_line%% *}"
     [ "$actual" = "$EXPECT_SHA" ] || die "sha256 不匹配: 期望 $EXPECT_SHA，实际 $actual_line"
@@ -213,7 +212,7 @@ install_app() {
   mv "$APP_STAGE" "$APP_DIR"
   log "✓ 已安装应用包: $APP_DIR"
   write_launcher
-  version="$("$BIN" version 2>/dev/null || true)"
+  version="$(PYTHONDONTWRITEBYTECODE=1 "$BIN" version 2>/dev/null || true)"
   log "✓ 已安装 $BIN（$version）"
 }
 
@@ -263,6 +262,9 @@ restore_app_backup() {
     rm -rf "$APP_DIR"
     mv "$APP_BAK" "$APP_DIR"
     log "✓ 已恢复上一个应用目录"
+  elif [ -f "$BIN_BAK" ] && ! head -n 5 "$BIN_BAK" 2>/dev/null | grep -qF "$LAUNCHER_MARKER"; then
+    # 从 1.2.x 单文件迁移回滚：旧单文件不需要应用目录，清掉避免留下孤儿
+    rm -rf "$APP_DIR"
   fi
   if [ -f "$BIN_BAK" ]; then
     install -m 0755 "$BIN_BAK" "$BIN"

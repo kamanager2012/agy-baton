@@ -73,14 +73,14 @@ Attribution and license boundaries:
 
 - **Antigravity-Manager** (<https://github.com/lbjlaq/Antigravity-Manager>, CC BY-NC-SA 4.0): UI
   component patterns, switching behaviour, and keyring/file credential chain are referenced at the
-  design level; no source code is copied (upstream is React + Rust, this project is a single Python
-  file with vanilla JS).
+  design level; no source code is copied (upstream is React + Rust, this project is a Python
+  package with vanilla JS frontend assets).
 - **cc-switch** (upstream <https://github.com/farion1231/cc-switch> by Jason Young; the local
   reference was the v4.0.29 fork at <https://github.com/kamanager2012/cc-switch>): the agy
   session-log parsing approach for the request log (tokens/timestamps from `transcript_full.jsonl`
   plus models and millisecond first-token/streaming durations from `steps`/`gen_metadata`, and the
   speed / TTFT display and estimation rules) is referenced and rewritten in Python for this
-  zero-dependency single file. Read-only local session files; no reverse proxy.
+  zero-dependency package. Read-only local session files; no reverse proxy.
 - **TokDash** (author's own project, previously All Rights Reserved): the quota normalization model
   and conversation-store protobuf parsing were ported and relicensed by the author under
   CC BY-NC-SA 4.0 on 2026-11-24.
