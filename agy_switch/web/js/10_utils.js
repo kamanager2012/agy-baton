@@ -20,6 +20,7 @@ const EN_TEXT = {
   '5H / 周配额': '5H / Weekly quota', '停用': 'Disabled',
   '暂无模型额度数据': 'No model quota data', '无冷却 / 无熔断': 'No cooldown / no circuit breaker',
   '刷新所有': 'Refresh all', '导出': 'Export', '检测资格': 'Check eligibility',
+  '更多操作': 'More actions', '导出账号…': 'Export accounts…', '按订阅档位筛选': 'Filter by subscription tier',
   '智能选号': 'Smart pick', '账号生态健康': 'Account ecosystem health',
   '账号总数': 'Total accounts', '正常': 'Healthy', '额度紧张 (<20%)': 'Low quota (<20%)',
   '停用/未知': 'Disabled/unknown', '无权限': 'No access', '可用账号': 'Available accounts',
@@ -36,7 +37,7 @@ const EN_TEXT = {
   '开新会话': 'New session', '复制命令': 'Copy command', '查看全部对话': 'View all conversations',
   '切换账号后运行': 'After switching, run',
   '即可在新账号下继续同一段对话；历史不随账号变化。': 'to continue the same conversation under the new account. History is account-independent.',
-  '搜索邮箱': 'Search email', '列表': 'List', '卡片': 'Grid', '全部': 'All',
+  '列表': 'List', '卡片': 'Grid', '全部': 'All',
   '导出账号凭据 JSON（可用于备份/迁移）': 'Export account credentials JSON (for backup/migration)',
   '重新拉取 loadCodeAssist，判定哪些账号 agy 可用（不刷额度、不做推理）': 'Re-check loadCodeAssist to determine agy eligibility (no quota refresh or inference)',
   '按当前额度挑余量最高的可用账号并切换': 'Switch to the available account with the most quota',
@@ -46,7 +47,7 @@ const EN_TEXT = {
   '上移': 'Move up', '下移': 'Move down', '删除账号': 'Delete account',
   '显示第 ': 'Showing ', ' 到 ': ' to ', ' 条，共 ': ' records, total ', ' 条': ' records', '共 ': 'Total ',
   '可用': 'Available', '低配额': 'Low quota', '异常': 'Issues', '模型': 'Models', '池': 'Pools',
-  '全部分组': 'All groups', '全部标签': 'All tags', '导出所选': 'Export selected',
+  '导出所选': 'Export selected',
   '删除所选': 'Delete selected', '取消': 'Cancel', '刷新所选': 'Refresh selected',
   '显示第': 'Showing ', '条': ' records', '已筛选': 'filtered',
   '没有符合条件的账号': 'No accounts match the filters', '清除筛选': 'Clear filters',
@@ -686,9 +687,6 @@ function avatarOf(a) {
 const STATE = { data: null, calls: null, usage: null };
 let ROUTE = 'dashboard';
 let accountFilter = 'all';
-let accountSearch = '';
-let accountGroup = '';
-let accountTag = '';
 let accountView = 'grid';
 try { accountView = localStorage.getItem('agy_accounts_view') || 'grid'; } catch (e) {}
 function setView(v) { accountView = v; try { localStorage.setItem('agy_accounts_view', v); } catch (e) {} renderAccounts(); }

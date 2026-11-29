@@ -315,10 +315,6 @@ async function toggleDisabledRow(id, value, btn) {
 function renderAccounts() {
   const st = STATE.data;
   if (!st) return;
-  const prevSearch = $('#acctSearch');
-  const keepSearchFocus = !!prevSearch && document.activeElement === prevSearch;
-  const searchSelStart = keepSearchFocus ? prevSearch.selectionStart : accountSearch.length;
-  const searchSelEnd = keepSearchFocus ? prevSearch.selectionEnd : accountSearch.length;
   const qv = location.hash.split('?')[1] || '';
   if (qv.indexOf('view=list') >= 0) accountView = 'list';
   const am = /add=(oauth|live|ccswitch|batch|am)/.exec(qv);
@@ -337,17 +333,8 @@ function renderAccounts() {
   else if (qv.indexOf('mode=pool') >= 0) acctMode = 'pool';
   else if (qv.indexOf('view=grid') >= 0) accountView = 'grid';
   let accs = (st.accounts || []).slice();
-  if (accountSearch) {
-    const q = accountSearch.toLowerCase();
-    accs = accs.filter(a =>
-      (a.email || '').toLowerCase().indexOf(q) >= 0 ||
-      (a.label || '').toLowerCase().indexOf(q) >= 0 ||
-      (a.group || '').toLowerCase().indexOf(q) >= 0 ||
-      (a.tags || []).join(' ').toLowerCase().indexOf(q) >= 0 ||
-      (a.plan || '').toLowerCase().indexOf(q) >= 0);
-  }
   const agyBad = a => a.agy_eligible === false;
-  const searchBase = accs.slice();  // 筛选计数基于「搜索后的全集」，不受当前状态筛选影响
+  const searchBase = accs.slice();  // 筛选计数基于全集，不受当前状态筛选影响
   if (accountFilter === 'low') {
     accs = accs.filter(a => ['额度紧张', '部分额度用尽'].includes(statusOf(a).text));
   } else if (accountFilter === 'fail') {
@@ -361,8 +348,6 @@ function renderAccounts() {
     // 「可用」= 没被封/没停用/不需要重登/agy 可调度；额度紧张仍算可用（低配额是它的子集）
     accs = accs.filter(a => !a.ineligible_reason && !a.disabled && !a.requires_reauth && !agyBad(a));
   }
-  if (accountGroup) accs = accs.filter(a => a.group === accountGroup);
-  if (accountTag) accs = accs.filter(a => (a.tags || []).indexOf(accountTag) >= 0);
   const visibleIds = new Set(accs.map(a => a.id));
   for (const id of Array.from(acctSel)) {
     if (!visibleIds.has(id)) acctSel.delete(id);
@@ -423,12 +408,18 @@ function renderAccounts() {
     return searchBase.length;
   };
   const names = { all: '全部', ok: '可用', low: '低配额', bad: '异常' };
-  const segChips = ['all', 'ok', 'low', 'bad'].map(f =>
-    '<button class="' + (accountFilter === f ? 'on' : '') + '" onclick="accountFilter=\'' + f +
-    '\';renderAccounts()">' + names[f] + '<b>' + cnt(f) + '</b></button>').join('');
-  const tierChips = [['pro', 'Pro'], ['ultra', 'Ultra'], ['enterprise', 'Enterprise'], ['free', 'Free']].map(([k, label]) =>
-    '<button class="' + (accountFilter === 'tier:' + k ? 'on' : '') + '" onclick="accountFilter=\'tier:' + k +
-    '\';renderAccounts()">' + label + '<b>' + cnt('tier:' + k) + '</b></button>').join('');
+  const segChips = ['all', 'ok', 'low', 'bad']
+    .filter(f => f === 'all' || cnt(f) > 0 || accountFilter === f)
+    .map(f =>
+      '<button class="' + (accountFilter === f ? 'on' : '') + '" onclick="accountFilter=\'' + f +
+      '\';renderAccounts()">' + names[f] + '<b>' + cnt(f) + '</b></button>').join('');
+  const tierDefs = [['pro', 'Pro'], ['ultra', 'Ultra'], ['enterprise', 'Enterprise'], ['free', 'Free']];
+  const visibleTiers = tierDefs.filter(([k]) => cnt('tier:' + k) > 0 || accountFilter === 'tier:' + k);
+  const tierChips = visibleTiers.length > 1
+    ? visibleTiers.map(([k, label]) =>
+        '<button class="' + (accountFilter === 'tier:' + k ? 'on' : '') + '" onclick="accountFilter=\'tier:' + k +
+        '\';renderAccounts()">' + label + '<b>' + cnt('tier:' + k) + '</b></button>').join('')
+    : '';
   function accountRow(a) {
     const s = statusOf(a);
     const poolsCompact = poolBars(a, { compact: true });
@@ -467,10 +458,8 @@ function renderAccounts() {
         '<button class="icobtn danger" title="删除账号" data-id="' + esc(a.id) + '" data-email="' + esc(a.email) + '" onclick="removeAccount(this)">' + ICO.trash + '</button>' +
       '</div></td></tr>';
   }
-  const groups = Array.from(new Set((st.accounts || []).map(a => a.group).filter(Boolean))).sort();
-  const tags = Array.from(new Set((st.accounts || []).flatMap(a => a.tags || []))).sort();
   const emptyHTML = (st.accounts || []).length
-    ? '<div class="card empty">没有符合条件的账号 <button onclick="accountSearch=\'\';accountFilter=\'all\';accountGroup=\'\';accountTag=\'\';renderAccounts()">清除筛选</button></div>'
+    ? '<div class="card empty">没有符合条件的账号 <button onclick="accountFilter=\'all\';renderAccounts()">清除筛选</button></div>'
     : '<div class="card empty">暂无账号，先添加账号 <button class="primary" onclick="addAccount()">＋ 添加账号</button></div>';
   const listTable = accs.length ?
     '<div class="card" style="padding:4px 0 0"><div class="table-wrap"><table><thead><tr>' +
@@ -482,20 +471,12 @@ function renderAccounts() {
     : emptyHTML;
   $('#page-accounts').innerHTML =
     '<div class="toolbar">' +
-      '<input id="acctSearch" placeholder="搜索邮箱…" value="' + esc(accountSearch) +
-        '" oninput="accountSearch=this.value;renderAccounts()" ' +
-        'style="flex:1;min-width:150px;max-width:260px;background:var(--panel2);border:1px solid var(--line);' +
-        'border-radius:9px;padding:6px 11px;color:var(--text);font:inherit;font-size:13px;outline:none">' +
-      '<select onchange="accountGroup=this.value;renderAccounts()"><option value="">全部分组</option>' +
-        groups.map(g => '<option value="' + esc(g) + '"' + (accountGroup === g ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select>' +
-      '<select onchange="accountTag=this.value;renderAccounts()"><option value="">全部标签</option>' +
-        tags.map(t => '<option value="' + esc(t) + '"' + (accountTag === t ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>' +
       '<div class="vtoggle">' +
         '<button class="' + (accountView === 'list' ? 'on' : '') + '" onclick="setView(\'list\')">列表</button>' +
         '<button class="' + (accountView === 'grid' ? 'on' : '') + '" onclick="setView(\'grid\')">卡片</button>' +
       '</div>' +
       '<div class="seg">' + segChips + '</div>' +
-      '<div class="seg" title="按订阅档位筛选">' + tierChips + '</div>' +
+      (tierChips ? '<div class="seg" title="按订阅档位筛选">' + tierChips + '</div>' : '') +
       '<div style="flex:1"></div>' +
       '<div class="seg">' +
         '<button class="' + (acctMode === 'model' ? 'on' : '') + '" onclick="acctMode=\'model\';renderAccounts()">模型</button>' +
@@ -506,22 +487,19 @@ function renderAccounts() {
         '<button onclick="batchExportAccts()">导出所选</button>' +
         '<button class="danger" onclick="batchDeleteAccts(this)">删除所选</button>' +
         '<button onclick="acctSel.clear();renderAccounts()">取消</button></div>' : '') +
-      '<button onclick="exportAccounts()" title="导出账号凭据 JSON（可用于备份/迁移）">导出</button>' +
-      '<button onclick="checkEligibility(this)" title="重新拉取 loadCodeAssist，判定哪些账号 agy 可用（不刷额度、不做推理）">检测资格</button>' +
       ((STATE.data && STATE.data.recommend && STATE.data.recommend.overall)
         ? '<button onclick="useBestAccount(this)" title="按当前额度挑余量最高的可用账号并切换">智能选号</button>' : '') +
       '<button onclick="refreshQuota(this)">刷新所有</button>' +
       '<button class="primary" onclick="addAccount()">＋ 添加账号</button>' +
+      '<details class="tb-more"><summary title="更多操作">⋯</summary><div class="tb-menu">' +
+        '<button onclick="this.closest(\'details\').open=false;exportAccounts()">导出账号…</button>' +
+        '<button onclick="this.closest(\'details\').open=false;checkEligibility(this)">检测资格</button>' +
+      '</div></details>' +
     '</div>' +
     (accountView === 'list' ? listTable :
       '<div class="grid acct-grid">' + (cards || emptyHTML) + '</div>') +
     '<div class="listfoot muted">显示第 1 到 ' + accs.length + ' 条，共 ' + (st.accounts || []).length + ' 条' +
-      (accountFilter !== 'all' || accountSearch || accountGroup || accountTag ? '（已筛选）' : '') + '</div>';
-  const si = $('#acctSearch');
-  if (si && keepSearchFocus) {
-    si.focus();
-    si.setSelectionRange(searchSelStart, searchSelEnd);
-  }
+      (accountFilter !== 'all' ? '（已筛选）' : '') + '</div>';
 }
 
 async function showDetail(id) {

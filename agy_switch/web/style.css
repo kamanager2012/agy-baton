@@ -366,6 +366,17 @@
   .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
   .toolbar select,.toolbar input{background:var(--panel2);border:1px solid var(--line);color:var(--text);
         border-radius:9px;padding:6px 11px;font:inherit;font-size:13px;outline:none}
+  .toolbar .tb-more{position:relative;margin:0}
+  .toolbar .tb-more>summary{list-style:none;cursor:pointer;width:34px;height:32px;display:flex;
+        align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;
+        background:var(--panel2);color:var(--muted);font-size:17px;line-height:1;user-select:none}
+  .toolbar .tb-more>summary::-webkit-details-marker{display:none}
+  .toolbar .tb-more[open]>summary,.toolbar .tb-more>summary:hover{background:var(--hover);border-color:var(--muted3)}
+  .toolbar .tb-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:100;min-width:142px;padding:5px;
+        background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+  .toolbar .tb-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;
+        padding:7px 10px;border-radius:7px;font-size:12.5px;color:var(--text2);white-space:nowrap}
+  .toolbar .tb-menu button:hover{background:var(--hover);color:var(--text)}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
   .chip{font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);
         border-radius:20px;padding:3px 12px}

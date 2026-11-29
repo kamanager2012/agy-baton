@@ -317,17 +317,24 @@ class FrontendContractTest(unittest.TestCase):
         self.assert_contains('class="acctchk" data-id="')
         self.assertNotIn(".btns button.primary", self.src)
 
-    def test_account_organization_ui_is_wired(self):
-        self.assert_contains("let accountGroup = ''")
-        self.assert_contains("let accountTag = ''")
+    def test_account_organization_editing_is_wired(self):
+        # 账号页工具栏不再放分组/标签筛选；组织信息仍可在账号详情里编辑。
         self.assert_contains("function orgBadges")
         self.assert_contains("async function moveAccount")
         self.assert_contains("async function refreshSelectedQuotas")
         self.assert_contains("async function saveOrganization")
+        self.assert_contains('id="groupInput"')
+        self.assert_contains("/api/account/update")
 
-    def test_search_preserves_focus_and_selection(self):
-        self.assert_contains("keepSearchFocus")
-        self.assert_contains("si.setSelectionRange(searchSelStart, searchSelEnd)")
+    def test_account_toolbar_is_compact(self):
+        # 账号少时搜索/分组/标签下拉价值低，工具栏只保留高频操作和“更多”。
+        self.assertNotIn('id="acctSearch"', self.src)
+        self.assertNotIn("全部分组", self.src)
+        self.assertNotIn("全部标签", self.src)
+        self.assertNotIn("搜索邮箱", self.src)
+        self.assert_contains('class="tb-more"')
+        self.assert_contains("导出账号…")
+        self.assert_contains("检测资格")
 
     def test_switch_action_has_visible_label(self):
         self.assert_contains('class="icobtn switchbtn"')
