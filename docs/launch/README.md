@@ -16,8 +16,9 @@
 | GitHub Release v1.2.0（公告正文 = announcement-zh） | ✅ 已发布 |
 | 安装升级到 v1.2.0（`./install.sh --upgrade` + `/healthz`） | ✅ 已验证 |
 | V2EX / 即刻 / 小红书 / X / Show HN 发布 | ⏳ 需要人工在各平台发布（文案已备好） |
-| GitHub social preview 图 | ⏳ 未设置（可选：用 dashboard 截图 1280×640 裁切） |
+| GitHub social preview 图 | ✅ 已生成 `social-preview.png`（`python3 tools/social_preview.py`）；上传需在 GitHub 仓库 Settings → General → Social preview 手动完成 |
 | 演示 GIF（README 顶部） | ⏳ 未制作（可选，需要录屏） |
+| 仓库社交预览上传 | ⏳ 人工上传 `docs/launch/social-preview.png`（GitHub API 不支持设置） |
 
 ## 发布口径
 
