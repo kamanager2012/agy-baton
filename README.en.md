@@ -313,7 +313,7 @@ Isolation overrides: `AGY_SWITCH_HOME`, `AGY_GEMINI_DIR`, `AGY_SWITCH_LIVE`, `AG
   upgrades, restorable backups.
 - No telemetry, no proxy port, no binary patching; `--lang` / settings stay local.
 
-See [SECURITY.md](SECURITY.md) for the threat model and vulnerability reporting.
+See [SECURITY.en.md](SECURITY.en.md) for the threat model and vulnerability reporting.
 
 ## Compatibility & limits
 
@@ -403,15 +403,15 @@ python3 -m unittest discover -s tests -v    # 280 tests
 - CI: GitHub Actions (Python 3.9 / 3.12, syntax checks, ruff, full test suite).
 - Documentation screenshots are reproducible: `python3 tools/screenshots.py` generates Chinese and
   English sets from synthetic data (see [tools/demo_env.py](tools/demo_env.py)).
-- Contribution workflow: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Contribution workflow: [CONTRIBUTING.en.md](CONTRIBUTING.en.md).
 
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
 | [README.md](README.md) | 中文 README |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution and release workflow (CN/EN) |
-| [SECURITY.md](SECURITY.md) | Security model and reporting (CN/EN) |
+| [CONTRIBUTING.en.md](CONTRIBUTING.en.md) · [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution and release workflow (English / 中文) |
+| [SECURITY.en.md](SECURITY.en.md) · [SECURITY.md](SECURITY.md) | Security model and reporting (English / 中文) |
 | [CHANGELOG.md](CHANGELOG.md) | Version history |
 | [docs/](docs/README.md) | Design, audit, and screenshot index |
 | [docs/design/](docs/design/) | Reverse-engineering notes: credentials, quota API, competitor comparison |

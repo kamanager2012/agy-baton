@@ -12,8 +12,8 @@ The documentation is split into usage, design, and audit layers. The main user-f
 | --- | --- |
 | [README.md](../README.md) / [README.en.md](../README.en.md) | 安装、CLI、Web UI、自动切号、安全模型、排错 |
 | [CHANGELOG.md](../CHANGELOG.md) | 版本历史 |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) | 开发、测试、发布流程 |
-| [SECURITY.md](../SECURITY.md) | 信任边界、漏洞报告 |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) · [CONTRIBUTING.en.md](../CONTRIBUTING.en.md) | 开发、测试、发布流程（中文 / English） |
+| [SECURITY.md](../SECURITY.md) · [SECURITY.en.md](../SECURITY.en.md) | 信任边界、漏洞报告（中文 / English） |
 | [NOTICE.md](../NOTICE.md) | 第三方来源与许可边界 |
 
 ## 发布 / Launch

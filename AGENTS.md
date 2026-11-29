@@ -20,7 +20,8 @@
 
 - 单文件 `agy_switch.py`；功能改动必须带 `tests/` 用例。
 - 改版本号 + `CHANGELOG.md` + README 版本；提交后 `./install.sh --upgrade`，浏览器刷新一次。
-- 文档结构：README.md / README.en.md（双语主文档）、CONTRIBUTING.md、SECURITY.md、CHANGELOG.md；
+- 文档结构：README.md / README.en.md（双语主文档）、CONTRIBUTING.md / CONTRIBUTING.en.md、
+SECURITY.md / SECURITY.en.md（按语言分文档，`.en.md` 为英文版）、CHANGELOG.md；
   设计记录放 `docs/design/`，审计放 `docs/audit/`，截图放 `docs/screenshots/{zh,en}/`。
 - 截图必须用合成数据：`python3 tools/screenshots.py`（`tools/demo_env.py` 生成假账号库/额度/日志/会话）。
 - UI 文案新增中文时要同步 `EN_TEXT`；动态拼接的句子用 `UI_LANG === 'en' ? ... : ...`，不要靠逐字替换。

@@ -278,7 +278,7 @@ systemctl --user restart agy-switch-ui.service
 - 切换前备份、切换后读回核对；升级失败自动回滚；备份可恢复。
 - 无遥测、无代理端口、不修改 agy 二进制；`--lang` / 设置只影响本机。
 
-安全策略与漏洞报告见 [SECURITY.md](SECURITY.md)。
+安全策略与漏洞报告见 [SECURITY.md](SECURITY.md)（[English](SECURITY.en.md)）。
 
 ## 兼容性与限制
 
@@ -355,15 +355,15 @@ python3 -m unittest discover -s tests -v    # 单独跑测试（280 个）
 - 单文件实现：`agy_switch.py`（后端 + 内联前端），测试在 `tests/`。
 - CI：GitHub Actions（Python 3.9 / 3.12、语法检查、ruff、全部测试）。
 - 文档截图可复现：`python3 tools/screenshots.py` 用假数据生成中英两套（见 [tools/demo_env.py](tools/demo_env.py)）。
-- 贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)（[English](CONTRIBUTING.en.md)）。
 
 ## 文档
 
 | 文档 | 内容 |
 | --- | --- |
 | [README.en.md](README.en.md) | English README |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | 贡献与发布流程（中英） |
-| [SECURITY.md](SECURITY.md) | 安全模型与漏洞报告（中英） |
+| [CONTRIBUTING.md](CONTRIBUTING.md) · [CONTRIBUTING.en.md](CONTRIBUTING.en.md) | 贡献与发布流程（中文 / English） |
+| [SECURITY.md](SECURITY.md) · [SECURITY.en.md](SECURITY.en.md) | 安全模型与漏洞报告（中文 / English） |
 | [CHANGELOG.md](CHANGELOG.md) | 版本历史 |
 | [docs/](docs/README.md) | 设计、审计与截图索引 |
 | [docs/design/](docs/design/) | 逆向记录：凭据、额度接口、竞品对比 |
