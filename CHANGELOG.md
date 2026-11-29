@@ -5,6 +5,14 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.3.5（用量统计可读性优化）
+
+- 「24 小时分布」从颜色热力块改为 24 根柱状图：柱高直接表示 token 用量，保留 0/6/12/18/23 时横向刻度，并显示峰值与合计。
+- token / 成本趋势图加入极简 Y 轴和背景网格；30 天等长区间的横轴刻度自动抽稀，窄窗口下不再挤在一起或被裁切；图表宽度随容器自适应。
+- 指标卡按 cc-switch 的信息层级重排为「估算成本（含缓存节省）、生成次数、Token 总量、缓存命中率」，去掉装饰性图标，突出数值和上下文。
+- 13 周活跃点阵限制宽度，长区间不再出现超大色块；移动端范围选择器与刷新按钮不再被压扁。
+- 测试增至 309；新增用量图表契约测试。
+
 ### 1.3.4（账号页统一完整的池视图）
 
 - 移除账号页「模型 / 池」切换：模型模式只显示每个账号 2 条代表模型，信息不如池视图完整；账号少时切换没有实际决策价值。
