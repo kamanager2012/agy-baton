@@ -217,10 +217,8 @@ const ICO = {
   pause: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5v14"/><path d="M15 5v14"/></svg>',
   play: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5v15l12-7.5z"/></svg>'
 };
-function twoLine(s) {
-  const t = String(s || '');
-  const i = t.indexOf(' ');
-  return i > 0 ? esc(t.slice(0, i)) + '<br>' + esc(t.slice(i + 1)) : esc(t);
+function oneLine(s) {
+  return esc(String(s || '').replace(/\s+/g, ' ').trim());
 }
 function quotaValueLine(a) {
   const v = a && a.weekly_value;
@@ -380,7 +378,7 @@ function renderAccounts() {
       : (acctMode === 'pool'
           ? quotaValueLine(a) + pools
           : ((a.models_flat || []).length ? amModelBars(a) : quotaValueLine(a)) + pools);
-    const when = (a.calls && a.calls.last_text) ? twoLine(a.calls.last_text) : '从未使用';
+    const when = (a.calls && a.calls.last_text) ? oneLine(a.calls.last_text) : '从未使用';
     const icos =
       '<button class="icobtn" title="账号详情" data-id="' + esc(a.id) + '" onclick="showDetail(this.dataset.id)">' + ICO.info + '</button>' +
       '<button class="icobtn" title="刷新此账号额度" data-id="' + esc(a.id) + '" onclick="refreshOne(this.dataset.id, this);event.stopPropagation()">' + ICO.retry + '</button>' +
@@ -439,7 +437,7 @@ function renderAccounts() {
         esc(shortInelig(a.ineligible_reason, a.ineligible_code)) + verifyBtn(a) + '</div>' +
         (poolsCompact ? quotaValueLine(a) + poolsCompact : '')
       : quotaValueLine(a) + (poolsCompact || miniWindows(a));
-    const when = (a.calls && a.calls.last_text) ? twoLine(a.calls.last_text) : '从未使用';
+    const when = (a.calls && a.calls.last_text) ? oneLine(a.calls.last_text) : '从未使用';
     return '<tr' + (a.is_live ? ' class="live-row"' : '') + (a.disabled ? ' style="opacity:.55"' : '') + '>' +
       '<td style="width:34px;padding-left:14px"><input type="checkbox" class="acctchk" data-id="' + esc(a.id) + '"' +
         (acctSel.has(a.id) ? ' checked' : '') +
@@ -456,7 +454,7 @@ function renderAccounts() {
           (tierOf(a) ? '<span class="pbadge">' + tierOf(a) + '</span>' : '') +
         '</div>' + orgBadges(a) + acctChips(a) + '</div></div></td>' +
       '<td style="width:40%">' + bars + '</td>' +
-      '<td class="muted" style="font-size:11px;line-height:1.45">' + when + '</td>' +
+      '<td class="muted" style="font-size:11px;line-height:1.45;white-space:nowrap">' + when + '</td>' +
       '<td><div class="icos">' +
         '<button class="icobtn" title="账号详情" data-id="' + esc(a.id) + '" onclick="showDetail(this.dataset.id)">' + ICO.info + '</button>' +
         '<button class="icobtn" title="刷新此账号额度" data-id="' + esc(a.id) + '" onclick="refreshOne(this.dataset.id, this)">' + ICO.retry + '</button>' +
