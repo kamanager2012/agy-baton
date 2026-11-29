@@ -52,7 +52,7 @@ class WatchE2ETest(unittest.TestCase):
                     "AGY_LOG_DIR": str(logs), "AGY_SWITCH_LIVE": str(live),
                     "AGYCRED": "/bin/false", "NO_COLOR": "1"})
         proc = subprocess.Popen(
-            [sys.executable, "agy_switch.py", "watch", "--interval", "0.2", "--dry-run"],
+            [sys.executable, "-m", "agy_switch", "watch", "--interval", "0.2", "--dry-run"],
             cwd=str(REPO), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, bufsize=1)
         try:

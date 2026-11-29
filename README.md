@@ -7,7 +7,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/kamanager2012/agy-switch?color=blue&label=release)](https://github.com/kamanager2012/agy-switch/releases)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 280](https://img.shields.io/badge/tests-286%20passing-brightgreen.svg)](#开发与测试)
+[![Tests: 286](https://img.shields.io/badge/tests-286%20passing-brightgreen.svg)](#开发与测试)
 [![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#兼容性与限制)
 
 [为什么安全](#为什么风险低) · [快速开始](#快速开始) · [功能特性](#功能特性) · [界面预览](#界面预览) · [常见问题](#常见问题) · [全部命令](#常用命令) · [English](README.en.md) · [更新日志](CHANGELOG.md)
@@ -21,7 +21,7 @@
 - **风险低**：不反代、不转发、不截获 agy 请求，只原子替换本地凭据文件（与手动换号等价）；无账号共享、无中转站。
 - **安全**：凭据只在本机与 Google OAuth 端点之间流动；无遥测、无云端；Web UI 仅回环 + 每进程会话令牌；文件 `0600`。
 - **省事**：切号即续接对话；额度、逐请求日志、token 用量只读展示；自动切号、MCP、并行实例、桌面窗口。
-- **轻**：单个 Python 标准库文件（`agy_switch.py`，无第三方运行时依赖）。
+- **轻**：多文件 Python 包（纯标准库，无第三方运行时依赖），安装后是「一个启动器 + 一个应用目录」。
 - 非商业项目，CC BY-NC-SA 4.0，与 Google 无关联。
 
 ![仪表盘](docs/screenshots/zh/dashboard.png)
@@ -143,9 +143,11 @@ agy-switch doctor && agy-switch import
 | 只要命令行 | `./install.sh` | `~/.local/bin/agy-switch` |
 | 命令行 + Web UI 服务 | `./install.sh --systemd` | 额外 `127.0.0.1:3799`，开机自启 |
 | 命令行 + 服务 + 桌面启动器 | `./install.sh --desktop` / `--all` | 桌面 / 开始菜单图标 |
-| 升级 | `./install.sh --upgrade` | 备份旧二进制 → 重启 → 健康检查，失败自动回滚 |
-| 回滚 | `./install.sh --rollback` | 回到上一版二进制 |
-| 卸载 | `./install.sh --uninstall` | 移除工具，保留数据（`--purge --yes` 连数据一起删） |
+| 升级 | `./install.sh --upgrade` | 备份旧应用目录/启动器 → 原子替换 → 重启 → 健康检查，失败自动回滚 |
+| 回滚 | `./install.sh --rollback` | 回到上一版应用目录与启动器（也兼容从 1.2.x 单文件安装迁移后的回滚） |
+| 卸载 | `./install.sh --uninstall` | 移除工具与应用目录，保留数据（`--purge --yes` 连数据一起删） |
+
+安装脚本支持 `--sha256 <digest>`：先用 `python3 tools/release_digest.py` 得到发行树摘要，再校验安装。
 
 首次使用：
 
@@ -348,11 +350,12 @@ token / 延迟来自 agy 本地会话日志，成本按公开 API 单价估算�
 ## 开发与测试
 
 ```bash
-./check.sh        # 本地门禁：py_compile + bash -n + inline JS node --check + ruff + unittest
+./check.sh        # 本地门禁：compileall + bash -n + Web JS node --check + ruff + unittest
 python3 -m unittest discover -s tests -v    # 单独跑测试（286 个）
 ```
 
-- 单文件实现：`agy_switch.py`（后端 + 内联前端），测试在 `tests/`。
+- 包结构：`agy_switch/`（按职责拆分的 Python 模块 + `web/` 静态资源），启动器 `bin/agy-switch`，测试在 `tests/`。
+- 安装布局：应用包在 `~/.local/share/agy-switch/app`，启动器在 `~/.local/bin/agy-switch`；升级原子替换应用目录并保留 `app.bak` 供 `--rollback`。
 - CI：GitHub Actions（Python 3.9 / 3.12、语法检查、ruff、全部测试）。
 - 文档截图可复现：`python3 tools/screenshots.py` 用假数据生成中英两套（见 [tools/demo_env.py](tools/demo_env.py)）。
 - 贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)（[English](CONTRIBUTING.en.md)）。

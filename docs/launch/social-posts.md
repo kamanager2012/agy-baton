@@ -63,7 +63,7 @@ agy-switch 的做法很「保守」：不反代、不转发、不改请求，只
 还能只读看：5 小时 / 周额度、模型额度、逐请求日志、token 用量和成本估算（≈ 估算值）。
 自动切号、状态栏、MCP、并行实例、本地 Web UI 和桌面窗口都有。
 
-Linux / WSL，单文件 Python，无第三方依赖，开源免费：
+Linux / WSL，多文件 Python 包（无第三方依赖），开源免费：
 github.com/kamanager2012/agy-switch
 
 （多账号仍受 Google 条款与风控约束，本工具不承诺不被风控。）

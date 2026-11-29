@@ -18,14 +18,16 @@
 
 ## 工程约定
 
-- 单文件 `agy_switch.py`；功能改动必须带 `tests/` 用例。
-- 改版本号 + `CHANGELOG.md` + README 版本；提交后 `./install.sh --upgrade`，浏览器刷新一次。
+- 包结构 `agy_switch/`（按职责拆分模块，共享状态在 `state.py`，前端静态资源在 `web/`）；
+  兼容层 `__init__.py` 把扁平属性转发到子模块，新代码请直接 `from . import accounts` 用子模块。
+  功能改动必须带 `tests/` 用例。
+- 改版本号（`agy_switch/state.py` 的 `VERSION`）+ `CHANGELOG.md` + README 版本；提交后 `./install.sh --upgrade`，浏览器刷新一次。
 - 文档结构：README.md / README.en.md（双语主文档）、CONTRIBUTING.md / CONTRIBUTING.en.md、
 SECURITY.md / SECURITY.en.md（按语言分文档，`.en.md` 为英文版）、CHANGELOG.md；
   设计记录放 `docs/design/`，审计放 `docs/audit/`，截图放 `docs/screenshots/{zh,en}/`。
 - 截图必须用合成数据：`python3 tools/screenshots.py`（`tools/demo_env.py` 生成假账号库/额度/日志/会话）。
-- UI 文案新增中文时要同步 `EN_TEXT`；动态拼接的句子用 `UI_LANG === 'en' ? ... : ...`，不要靠逐字替换。
-- 前端改动先提取 `<script>` 到临时文件跑 `node --check`。
+- UI 文案新增中文时要同步 `EN_TEXT`（`agy_switch/web/js/`）；动态拼接的句子用 `UI_LANG === 'en' ? ... : ...`，不要靠逐字替换。
+- 前端改动后跑 `./check.sh` 里的 `node --check`（分别检查内联 boot 脚本与 `web/js/*.js` 拼接结果）。
 - 不引入新依赖：Python 标准库 + 机器上已有的外部命令。
-- 一次只让一个 writer 改 `agy_switch.py`，避免并发覆盖。
+- 一次只让一个 writer 改同一批包文件；跨模块改动先对齐写范围，避免并发覆盖。
 - 提交前跑 `./check.sh`；pre-push hook 会再跑一次。

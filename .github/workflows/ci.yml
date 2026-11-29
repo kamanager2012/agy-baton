@@ -18,22 +18,35 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Syntax check (Python)
-        run: python -m py_compile agy_switch.py
+      - name: Syntax check (Python package + launcher)
+        run: |
+          python -m compileall -q agy_switch tests
+          python - <<'PY'
+          import pathlib
+          src = pathlib.Path("bin/agy-switch").read_text(encoding="utf-8")
+          compile(src, "bin/agy-switch", "exec")
+          PY
       - name: Syntax check (install.sh)
         run: bash -n install.sh
-      - name: Syntax check (inline JS)
+      - name: Syntax check (web JS)
         run: |
           python - <<'PY'
           import pathlib, re
-          src = pathlib.Path("agy_switch.py").read_text(encoding="utf-8")
-          js = "\n".join(re.findall(r"<script>(.*?)</script>", src, re.S))
+          web = pathlib.Path("agy_switch/web")
+          js = "\n".join(p.read_text(encoding="utf-8")
+                         for p in sorted((web / "js").glob("*.js")))
           pathlib.Path("/tmp/page.js").write_text(js, encoding="utf-8")
+          html = (web / "index.html").read_text(encoding="utf-8")
+          inline = "\n".join(re.findall(r"<script[^>]*>(.*?)</script>", html, re.S))
+          pathlib.Path("/tmp/inline.js").write_text(inline, encoding="utf-8")
           PY
+          node --check /tmp/inline.js
           node --check /tmp/page.js
       - name: Lint (narrow, high-signal)
         run: |
           python -m pip install --quiet ruff
-          ruff check --select F821,F811,F401,E9,F841 agy_switch.py tests/
+          ruff check --select F821,F811,F401,E9,F841 agy_switch tests bin/agy-switch
+      - name: Import smoke test
+        run: python -c "import agy_switch; print(agy_switch.VERSION)"
       - name: Unit tests
         run: python -m unittest discover -s tests -v

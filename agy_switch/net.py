@@ -1,0 +1,59 @@
+"""HTTP 小工具。"""
+from __future__ import annotations
+
+import json
+import urllib.request
+
+from . import state as mod_state
+
+
+
+# ---------------------------------------------------------------- HTTP
+
+class BodyTooLarge(Exception):
+    """请求体超过上限；由 HTTP 层转成 413，而不是静默丢掉。"""
+
+
+
+def http_json(url: str, payload: dict | None = None, token: str | None = None,
+              ua: str | None = None, timeout: int = mod_state.HTTP_TIMEOUT,
+              form: dict | None = None) -> tuple[int, dict]:
+    headers = {"Accept": "application/json"}
+    data = None
+    if form is not None:
+        data = urllib.parse.urlencode(form).encode()
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    else:
+        data = json.dumps(payload if payload is not None else {}).encode()
+        headers["Content-Type"] = "application/json"
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    if ua:
+        headers["User-Agent"] = ua
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read()
+            try:
+                return resp.status, json.loads(raw or b"{}")
+            except json.JSONDecodeError:
+                return resp.status, {"_raw": raw[:2000].decode("utf-8", "replace")}
+    except urllib.error.HTTPError as exc:
+        raw = exc.read()
+        try:
+            body = json.loads(raw or b"{}")
+        except json.JSONDecodeError:
+            body = {"_raw": raw[:2000].decode("utf-8", "replace")}
+        return exc.code, body
+    except Exception as exc:  # 网络层
+        return 0, {"_error": str(exc)}
+
+
+
+def error_message(body: dict) -> str:
+    err = body.get("error")
+    if isinstance(err, dict):
+        return err.get("message") or err.get("status") or json.dumps(err, ensure_ascii=False)[:300]
+    if isinstance(err, str):
+        return body.get("error_description") or err
+    return body.get("_error") or json.dumps(body, ensure_ascii=False)[:300]

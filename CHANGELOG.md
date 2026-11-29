@@ -5,6 +5,22 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.3.0（多文件包结构：`agy_switch/` + 启动器）
+
+- 从单文件 `agy_switch.py` 重构为真正的多文件包：`agy_switch/`（`core` / `util` / `state` /
+  `accounts` / `credentials` / `quota` / `switch` / `server` / `cli` / `watch` 等 29 个模块），
+  Web UI 拆到 `agy_switch/web/`（`index.html` + `style.css` + 按功能拆分的 `js/*.js`，加载时按文件名拼接）。
+- 安装布局升级：应用包装在 `~/.local/share/agy-switch/app`，`~/.local/bin/agy-switch` 变成轻量启动器；
+  `install.sh` 支持应用目录原子替换、`app.bak` / 启动器备份、`--upgrade` 失败自动回滚、`--rollback`，
+  并能从 1.2.x 的单文件安装平滑迁移（保留账户数据与可回滚的旧版本）。
+- `--sha256` 改为校验 `agy_switch/` 发行树摘要：`python3 tools/release_digest.py` 得出摘要后传入。
+- 兼容层：`import agy_switch as agy` 仍可按扁平命名空间读写属性，并转发到拥有该属性的子模块；
+  现有测试与调用方无需改写。新代码请直接使用子模块。
+- 前端拆分为 10 个 JS 文件；`./check.sh` 与 CI 改为逐文件 `node --check` + 拼接后整体检查，
+  并检查包导入冒烟；测试仍为 286 个。
+- 文档与发布物料同步：README / CONTRIBUTING / AGENTS 更新包结构与安装布局，截图与社交预览图重新生成。
+- 运行行为、账号库格式、CLI 参数、Web UI 功能与 1.2.1 一致；不引入任何第三方运行时依赖。
+
 ### 1.2.1（指标口径与设置页依赖修正）
 
 - 设置页：`额度阈值触发` 标明依赖——总开关「额度耗尽自动切号」关闭时显示「未生效」提示，

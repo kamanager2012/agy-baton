@@ -66,7 +66,7 @@ class WatchRealSwitchE2ETest(unittest.TestCase):
                     "AGYCRED": "/bin/false", "NO_COLOR": "1", "PYTHONUNBUFFERED": "1"})
         proc = subprocess.Popen(
             ["unshare", "-r", "-fp", "--mount-proc",
-             sys.executable, "agy_switch.py", "watch", "--interval", "0.2"],
+             sys.executable, "-m", "agy_switch", "watch", "--interval", "0.2"],
             cwd=str(REPO), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, bufsize=1, start_new_session=True)
         out = ""

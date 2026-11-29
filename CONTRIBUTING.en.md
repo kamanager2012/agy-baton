@@ -2,19 +2,23 @@
 
 # Contributing
 
-Thanks for improving agy-switch. The project is a **single Python file with an inline frontend**;
+Thanks for improving agy-switch. The project is a **multi-file Python package with static Web UI assets**;
 every change must pass the local gate `./check.sh`.
 
 ## Development environment
 
 - Linux or WSL, Python 3.9+ (CI runs 3.9 and 3.12).
-- Optional: Node.js (inline-JS syntax check), `ruff` (`pip install ruff`), Playwright + Chromium
+- Optional: Node.js (web-JS syntax check), `ruff` (`pip install ruff`), Playwright + Chromium
   (documentation screenshots).
 - Development does not require GitHub: `./check.sh` is the only hard gate.
 
 ## Code boundaries
 
-- Backend and frontend (HTML/CSS/JS) live in `agy_switch.py`; tests in `tests/`; docs in `docs/`.
+- Backend lives in `agy_switch/*.py` (shared state in `state.py`, HTTP layer in `server.py`, CLI in
+  `cli*.py`); frontend in `agy_switch/web/` (`index.html` + `style.css` + `js/*.js`, concatenated in
+  filename order); tests in `tests/`; docs in `docs/`.
+  Compatibility: `import agy_switch as agy` still reads/writes flat attributes (forwarded to the owning
+  submodule); new code should use submodules directly.
 - Standard library only; avoid new runtime dependencies and anything that needs compilation.
 - **No reverse proxy, no interception/forwarding of agy request paths, no binary patching** — this is
   the project's safety red line.
@@ -24,7 +28,7 @@ every change must pass the local gate `./check.sh`.
 ## Tests and gate
 
 ```bash
-./check.sh          # py_compile + bash -n install.sh + inline JS node --check + ruff + unittest
+./check.sh          # compileall + bash -n install.sh + web JS node --check + ruff + unittest
 ```
 
 - New behaviour needs regression tests (`tests/test_*.py`, stdlib `unittest`).
@@ -36,11 +40,11 @@ every change must pass the local gate `./check.sh`.
 ## Commit and release workflow
 
 1. Develop on a branch; commit messages state what changed and why.
-2. Bump `VERSION` (in `agy_switch.py`) and the version notes in `README.md` / `README.en.md`; add a
+2. Bump `VERSION` (in `agy_switch/state.py`) and the version notes in `README.md` / `README.en.md`; add a
    `CHANGELOG.md` entry.
 3. `./check.sh` is green.
 4. Commit and push; the pre-push hook runs `check.sh` again.
-5. Release: `./install.sh --upgrade` (backs up the old binary, restarts the service, health-checks,
+5. Release: `./install.sh --upgrade` (backs up the old app dir/launcher, swaps atomically, restarts the service, health-checks,
    rolls back on failure), then verify `/healthz` and the UI.
 6. Tag: `git tag -a vX.Y.Z -m "agy-switch X.Y.Z" && git push --tags`.
 

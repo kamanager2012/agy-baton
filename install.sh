@@ -5,20 +5,24 @@
 #   ./install.sh                     # 只装命令行工具
 #   ./install.sh --systemd           # 额外安装并启动 Web UI 服务（127.0.0.1:3799，开机自启）
 #   ./install.sh --all               # 命令 + 服务 + 桌面启动器
-#   ./install.sh --upgrade           # 升级：备份旧二进制 → 装新二进制 → 重启服务 → 健康检查；失败自动回滚
-#   ./install.sh --rollback          # 回滚到上一个二进制并重启服务
+#   ./install.sh --upgrade           # 升级：备份旧版本 → 原子替换应用目录 → 重启服务 → 健康检查；失败自动回滚
+#   ./install.sh --rollback          # 回滚到上一个应用版本并重启服务
 #   ./install.sh --uninstall         # 卸载（保留账号库 ~/.config/agy-switch）
 #   ./install.sh --uninstall --purge --yes   # 连数据一起删（不可恢复）
 #
 # 可选：
-#   --sha256 <hex>    校验 agy_switch.py 的 sha256 后再安装
+#   --sha256 <hex>    校验 agy_switch/ 发行树摘要（python3 tools/release_digest.py）后再安装
 #   --port <n>        服务端口（默认 3799）
 #
 # 环境变量：AGY_SWITCH_PORT / AGY_SWITCH_HOME
 set -euo pipefail
 
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SRC="$SRC_DIR/agy_switch.py"
+PKG_SRC="$SRC_DIR/agy_switch"
+APP_ROOT="${XDG_DATA_HOME:-${HOME}/.local/share}/agy-switch"
+APP_DIR="$APP_ROOT/app"
+APP_BAK="$APP_ROOT/app.bak"
+APP_STAGE="$APP_ROOT/app.installing.$$"
 BIN_DIR="${HOME}/.local/bin"
 BIN="${BIN_DIR}/agy-switch"
 BIN_BAK="${BIN}.bak"
@@ -35,12 +39,13 @@ DO_PURGE=0
 DO_UPGRADE=0
 DO_ROLLBACK=0
 ASSUME_YES=0
+LAUNCHER_MARKER="# generated-by: agy-switch install.sh"
 
 log()  { printf '%s\n' "$*"; }
 warn() { printf '警告: %s\n' "$*" >&2; }
 die()  { printf '错误: %s\n' "$*" >&2; exit 1; }
 
-usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -122,34 +127,99 @@ raise SystemExit(1)
 PY
 }
 
+tree_digest() {
+  python3 - "$PKG_SRC" <<'PY'
+import hashlib
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+digest = hashlib.sha256()
+files = 0
+for path in sorted(p for p in root.rglob("*") if p.is_file()
+                   and "__pycache__" not in p.parts and not p.name.endswith(".pyc")):
+    rel = path.relative_to(root).as_posix().encode()
+    data = path.read_bytes()
+    digest.update(len(rel).to_bytes(4, "big") + rel)
+    digest.update(len(data).to_bytes(8, "big") + data)
+    files += 1
+print("%s  files=%d" % (digest.hexdigest(), files))
+PY
+}
+
 verify_source() {
-  [ -f "$SRC" ] || die "找不到 $SRC"
+  [ -d "$PKG_SRC" ] || die "找不到包目录 $PKG_SRC（请在仓库根目录运行，或先 git pull）"
+  [ -f "$PKG_SRC/__init__.py" ] || die "$PKG_SRC 不是 agy-switch 包目录"
+  [ -f "$PKG_SRC/web/index.html" ] || die "缺少 Web UI 资源: $PKG_SRC/web/index.html"
+  [ -f "$SRC_DIR/bin/agy-switch" ] || die "缺少启动器源码: bin/agy-switch"
   command -v python3 >/dev/null || die "需要 python3（3.9+）"
   python3 -c 'import sys; assert sys.version_info >= (3, 9)' \
     || die "Python 版本过低，需要 3.9+"
-  python3 -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1], "exec")' "$SRC" \
-    || die "agy_switch.py 无法编译"
+  python3 -m compileall -q "$PKG_SRC" \
+    || die "agy_switch/ 包无法编译"
   if [ -n "$EXPECT_SHA" ]; then
     command -v sha256sum >/dev/null || die "环境里没有 sha256sum，无法校验 --sha256"
-    actual="$(sha256sum "$SRC" | awk '{print $1}')"
-    [ "$actual" = "$EXPECT_SHA" ] || die "sha256 不匹配: 期望 $EXPECT_SHA，实际 $actual"
-    log "✓ sha256 校验通过: $actual"
+    actual_line="$(tree_digest)"
+    actual="${actual_line%% *}"
+    [ "$actual" = "$EXPECT_SHA" ] || die "sha256 不匹配: 期望 $EXPECT_SHA，实际 $actual_line"
+    log "✓ 发行树 sha256 校验通过: $actual_line"
   fi
 }
 
-install_binary() {
+is_legacy_install() {
+  # 1.3.0 之前的安装是单个 Python 文件，没有 LAUNCHER_MARKER
+  [ -f "$BIN" ] && ! head -n 5 "$BIN" 2>/dev/null | grep -qF "$LAUNCHER_MARKER"
+}
+
+write_launcher() {
   mkdir -p "$BIN_DIR"
   if [ -f "$BIN" ]; then
     cp -p "$BIN" "$BIN_BAK"
-    log "✓ 旧二进制已备份: $BIN_BAK"
+    log "✓ 旧启动器已备份: $BIN_BAK"
   fi
-  install -m 0755 "$SRC" "$BIN"
-  log "✓ 已安装 $BIN（$("$BIN" version)）"
+  cat > "$BIN" <<EOF
+#!/usr/bin/env python3
+$LAUNCHER_MARKER
+"""agy-switch 启动器：把 $APP_DIR 加入 sys.path 后调用 CLI。"""
+import sys
+
+APP_DIR = r"$APP_DIR"
+if APP_DIR not in sys.path:
+    sys.path.insert(0, APP_DIR)
+
+from agy_switch.cli_main import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+EOF
+  chmod 0755 "$BIN"
+}
+
+install_app() {
+  mkdir -p "$APP_ROOT"
+  rm -rf "$APP_STAGE"
+  mkdir -p "$APP_STAGE"
+  cp -a "$PKG_SRC" "$APP_STAGE/agy_switch"
+  find "$APP_STAGE" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+  # 在隔离目录里做一次导入冒烟，避免把坏包换上线
+  (cd "$APP_STAGE" && PYTHONDONTWRITEBYTECODE=1 python3 -c "import agy_switch; assert agy_switch.VERSION") \
+    || { rm -rf "$APP_STAGE"; die "暂存目录导入失败，已取消安装"; }
+  find "$APP_STAGE" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+  if [ -d "$APP_DIR" ]; then
+    rm -rf "$APP_BAK"
+    mv "$APP_DIR" "$APP_BAK"
+    log "✓ 旧应用目录已备份: $APP_BAK"
+  fi
+  mv "$APP_STAGE" "$APP_DIR"
+  log "✓ 已安装应用包: $APP_DIR"
+  write_launcher
+  version="$("$BIN" version 2>/dev/null || true)"
+  log "✓ 已安装 $BIN（$version）"
 }
 
 write_unit() {
   mkdir -p "$UNIT_DIR"
-  if [ -f "$UNIT" ] && ! cmp -s "$UNIT" "$UNIT_BAK" 2>/dev/null; then
+  if [ -f "$UNIT" ]; then
     cp -p "$UNIT" "$UNIT_BAK"
   fi
   cat > "$UNIT" <<EOF
@@ -183,24 +253,34 @@ data_backup() {
     if "$BIN" backup >/dev/null 2>&1; then
       log "✓ 升级前数据已自动备份到 ~/.config/agy-switch/backups/"
     else
-      warn "旧版本不支持自动数据备份（或账号库为空），继续升级；本次已保留旧二进制以便回滚"
+      warn "旧版本不支持自动数据备份（或账号库为空），继续升级；本次已保留旧版本以便回滚"
     fi
   fi
 }
 
-auto_rollback() {
-  warn "新版本启动/健康检查失败，自动回滚到上一个二进制"
+restore_app_backup() {
+  if [ -d "$APP_BAK" ]; then
+    rm -rf "$APP_DIR"
+    mv "$APP_BAK" "$APP_DIR"
+    log "✓ 已恢复上一个应用目录"
+  fi
   if [ -f "$BIN_BAK" ]; then
     install -m 0755 "$BIN_BAK" "$BIN"
-    restart_service || true
-    sleep 1
-    "$BIN" version || true
-    port_alive || warn "回滚后的旧版本端口未就绪，请人工检查"
+    log "✓ 已恢复上一个启动器"
   fi
   if [ -f "$UNIT_BAK" ]; then
     cp -p "$UNIT_BAK" "$UNIT"
-    restart_service || true
+    log "✓ 已恢复上一个 systemd 配置"
   fi
+}
+
+auto_rollback() {
+  warn "新版本启动/健康检查失败，自动回滚到上一个版本"
+  restore_app_backup || true
+  restart_service || true
+  sleep 1
+  "$BIN" version || true
+  port_alive || warn "回滚后的旧版本端口未就绪，请人工检查"
   die "已回滚；请检查 journalctl --user -u $SERVICE 后重试"
 }
 
@@ -210,6 +290,7 @@ if [ "$DO_UNINSTALL" = 1 ]; then
     systemctl --user disable --now "$SERVICE" 2>/dev/null || true
   fi
   rm -f "$UNIT" "$BIN" "$BIN_BAK"
+  rm -rf "$APP_ROOT"
   have_systemd && systemctl --user daemon-reload 2>/dev/null || true
   if [ "$DO_PURGE" = 1 ]; then
     [ "$ASSUME_YES" = 1 ] || die "删除账号库不可恢复；确认请加 --yes"
@@ -223,38 +304,38 @@ fi
 
 # ---------------------------------------------------------------- 回滚
 if [ "$DO_ROLLBACK" = 1 ]; then
-  [ -f "$BIN_BAK" ] || die "没有可回滚的备份: $BIN_BAK"
-  install -m 0755 "$BIN_BAK" "$BIN"
-  log "✓ 已恢复上一个二进制: $("$BIN" version)"
-  if [ -f "$UNIT_BAK" ]; then
-    cp -p "$UNIT_BAK" "$UNIT"
-    log "✓ 已恢复上一个 systemd 配置"
+  if [ -d "$APP_BAK" ] || [ -f "$BIN_BAK" ]; then
+    restore_app_backup
+    "$BIN" version || die "回滚后的启动器不可用，请人工检查"
+    if have_systemd; then
+      restart_service
+      sleep 1
+      port_alive || die "回滚后端口无响应，请人工检查"
+      log "✓ 回滚完成（旧版本不一定有 /healthz，已用端口存活确认）"
+    fi
+    exit 0
   fi
-  if have_systemd; then
-    restart_service
-    sleep 1
-    port_alive || die "回滚后端口无响应，请人工检查"
-    log "✓ 回滚完成（旧版本不一定有 /healthz，已用端口存活确认）"
-  fi
-  exit 0
+  die "没有可回滚的备份（$APP_BAK / $BIN_BAK 不存在）"
 fi
 
 # ---------------------------------------------------------------- 升级 / 安装
 verify_source
 
+LEGACY=0
 if [ "$DO_UPGRADE" = 1 ]; then
   [ -f "$BIN" ] || die "尚未安装过，--upgrade 不适用；直接 ./install.sh --systemd 安装"
+  is_legacy_install && LEGACY=1
+  [ "$LEGACY" = 1 ] && log "检测到 1.2.x 单文件安装，将迁移到多文件包结构（保留账户数据与回滚备份）"
   data_backup
 fi
 
-install_binary
+install_app
 
 if [ "$DO_SYSTEMD" = 1 ]; then
   if ! have_systemd; then
     warn "当前环境没有可用的 systemd 用户会话，跳过服务安装（WSL 可参考 README 手动启动 serve）"
   else
-    if [ "$DO_UPGRADE" = 1 ]; then
-      # 升级：写新 unit，重启进程，确保运行的是新代码
+    if [ "$DO_UPGRADE" = 1 ] || service_active; then
       write_unit
       restart_service
       health_check || auto_rollback
@@ -284,6 +365,7 @@ cat <<EOF
   agy-switch restore <备份.tar.gz> --force  # 恢复
 
 生产运维：
+  安装位置  $APP_DIR
   健康检查  curl -fsS http://127.0.0.1:$PORT/healthz
   服务日志  journalctl --user -u $SERVICE -f
   升级      ./install.sh --upgrade

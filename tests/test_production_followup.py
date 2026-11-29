@@ -301,7 +301,13 @@ class UsageEmptyTest(unittest.TestCase):
 class FrontendContractTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.src = (Path(__file__).resolve().parent.parent / "agy_switch.py").read_text("utf-8")
+        root = Path(__file__).resolve().parent.parent
+        pkg = root / "agy_switch"
+        py = "\n".join(p.read_text("utf-8") for p in sorted(pkg.rglob("*.py")))
+        web = "\n".join(
+            p.read_text("utf-8")
+            for p in sorted((pkg / "web").rglob("*")) if p.is_file())
+        cls.src = py + "\n" + web
 
     def assert_contains(self, needle):
         self.assertTrue(needle in self.src, needle)

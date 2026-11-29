@@ -74,7 +74,7 @@ def main() -> int:
     d.text((x, 222), "不反代的安全 agy 换号器", font=font(33), fill=(245, 248, 255))
     d.text((x, 270), "只换本机登录态 · 切号 + 续接对话一个动作", font=font(21, False), fill=(203, 213, 225))
 
-    chips = ["不反代 · 不共享", "额度 / 用量只读", "单文件 · 无依赖 · 无遥测"]
+    chips = ["不反代 · 不共享", "额度 / 用量只读", "多文件包 · 无依赖 · 无遥测"]
     cy = 330
     for text in chips:
         tw = d.textlength(text, font=font(16))

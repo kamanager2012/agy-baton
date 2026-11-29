@@ -68,7 +68,7 @@ def shoot(lang: str, port: int, root: Path, out: Path) -> list:
     if not port_free(port):
         raise RuntimeError(f"端口 {port} 已被占用，先停掉旧服务或用 --port 换一个")
     set_language(root / "config" / "accounts.json", lang)
-    proc = subprocess.Popen([sys.executable, str(REPO / "agy_switch.py"), "serve", "--port", str(port)],
+    proc = subprocess.Popen([sys.executable, "-m", "agy_switch", "serve", "--port", str(port)],
                             cwd=str(REPO), env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     errors: list = []

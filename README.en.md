@@ -7,7 +7,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/kamanager2012/agy-switch?color=blue&label=release)](https://github.com/kamanager2012/agy-switch/releases)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 280](https://img.shields.io/badge/tests-286%20passing-brightgreen.svg)](#development--tests)
+[![Tests: 286](https://img.shields.io/badge/tests-286%20passing-brightgreen.svg)](#development--tests)
 [![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#compatibility--limits)
 
 [Why it is safe](#why-risk-is-low) · [Quick start](#quick-start) · [Features](#features) · [Screenshots](#screenshots) · [FAQ](#faq) · [Common commands](#common-commands) · [中文](README.md) · [Changelog](CHANGELOG.md)
@@ -27,7 +27,8 @@ read-only.
   no cloud; the Web UI is loopback-only with a per-process session token; credential files are `0600`.
 - **Convenient** — switching resumes the conversation; quota, per-request logs and token usage are
   shown read-only; auto-switch, MCP, parallel profiles, desktop window.
-- **Lightweight** — one Python standard-library file (`agy_switch.py`), no third-party runtime deps.
+- **Lightweight** — a multi-file Python package (standard library only, no third-party runtime deps);
+  after install it is one launcher plus one app directory.
 - Non-commercial project, CC BY-NC-SA 4.0. Not affiliated with Google.
 
 ![Dashboard](docs/screenshots/en/dashboard.png)
@@ -172,9 +173,11 @@ agy-switch doctor && agy-switch import
 | CLI only | `./install.sh` | `~/.local/bin/agy-switch` |
 | CLI + Web UI service | `./install.sh --systemd` | `127.0.0.1:3799`, starts on boot |
 | CLI + service + launcher | `./install.sh --desktop` / `--all` | Desktop / Start-Menu icons |
-| Upgrade | `./install.sh --upgrade` | Backup old binary → restart → health check; auto-rollback on failure |
-| Rollback | `./install.sh --rollback` | Restore the previous binary |
-| Uninstall | `./install.sh --uninstall` | Remove the tool, keep data (`--purge --yes` deletes data) |
+| Upgrade | `./install.sh --upgrade` | Backup old app dir/launcher → atomic swap → restart → health check; auto-rollback on failure |
+| Rollback | `./install.sh --rollback` | Restore the previous app dir and launcher (also supports rolling back a migrated 1.2.x single-file install) |
+| Uninstall | `./install.sh --uninstall` | Remove the tool and app dir, keep data (`--purge --yes` deletes data) |
+
+The installer supports `--sha256 <digest>`: get the release tree digest from `python3 tools/release_digest.py`, then verify on install.
 
 First run:
 
@@ -395,11 +398,13 @@ page, and updates may be needed.
 ## Development & tests
 
 ```bash
-./check.sh        # local gate: py_compile + bash -n + inline JS node --check + ruff + unittest
+./check.sh        # local gate: compileall + bash -n + web JS node --check + ruff + unittest
 python3 -m unittest discover -s tests -v    # 286 tests
 ```
 
-- Single-file app: `agy_switch.py` (backend + inline frontend); tests in `tests/`.
+- Package layout: `agy_switch/` (modules split by responsibility + `web/` assets), launcher `bin/agy-switch`, tests in `tests/`.
+- Install layout: app package in `~/.local/share/agy-switch/app`, launcher in `~/.local/bin/agy-switch`; upgrades swap the app
+  directory atomically and keep `app.bak` for `--rollback`.
 - CI: GitHub Actions (Python 3.9 / 3.12, syntax checks, ruff, full test suite).
 - Documentation screenshots are reproducible: `python3 tools/screenshots.py` generates Chinese and
   English sets from synthetic data (see [tools/demo_env.py](tools/demo_env.py)).

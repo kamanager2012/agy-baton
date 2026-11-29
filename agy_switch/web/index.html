@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Antigravity 账号切换</title>
+<link rel="icon" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%232563eb%22/%3E%3Cpath d=%22M32 13 L47 46 H40.5 L32 26.5 L23.5 46 H17 Z%22 fill=%22%23fff%22/%3E%3Ccircle cx=%2246%22 cy=%2220%22 r=%225%22 fill=%22%2334d399%22/%3E%3C/svg%3E'>
+<script>
+window.__AGY_TOKEN__ = "__AGY_TOKEN_VALUE__";
+try {
+  var qs = new URLSearchParams(location.search).get('theme');
+  var _days = new URLSearchParams(location.search).get('days');
+  if (_days) window.__usageDays = (_days === 'all' ? 0 : +_days);
+  window.__settingsTab = new URLSearchParams(location.search).get('settab');
+  if (qs === 'light' || qs === 'dark') { localStorage.setItem('agy_theme', qs); }
+  var saved = localStorage.getItem('agy_theme');
+  if (!saved) saved = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = saved;
+} catch (e) {}
+</script>
+<style>
+/*__STYLE__*/
+</style></head>
+<body>
+<header><div class="head-in">
+  <div class="brand"><span class="dot"></span>Antigravity 账号切换
+    <span class="badge" id="ver">agy <span id="agyver">__AGY_VERSION__</span> · v__APP_BUILD__</span></div>
+  <nav class="tabs" id="tabs">
+    <a href="#/dashboard" data-page="dashboard">仪表盘</a>
+    <a href="#/accounts" data-page="accounts">账号</a>
+    <a href="#/requests" data-page="requests">请求日志</a>
+    <a href="#/usage" data-page="usage">用量统计</a>
+    <a href="#/settings" data-page="settings">设置</a>
+  </nav>
+  <div class="head-actions">
+    <button class="ghost" id="themeBtn" onclick="toggleTheme()" title="切换明暗主题">浅色</button>
+    <button class="ghost hidden" id="restartBtn" onclick="openRestartPicker(this)">重启 agy 会话</button>
+  </div>
+</div></header>
+<div class="wrap"><main>
+  <section class="page active" id="page-dashboard"></section>
+  <section class="page" id="page-accounts"></section>
+  <section class="page" id="page-requests"></section>
+  <section class="page" id="page-usage"></section>
+  <section class="page" id="page-settings"></section>
+</main></div>
+<div class="toast" id="toast"></div>
+<div class="conn-banner hide" id="connBanner">
+  <span class="mono" id="connBannerText"></span>
+  <button onclick="retryConn()">重试 / Retry</button>
+</div>
+<div id="modal-root"></div>
+<script>
+/*__JS__*/
+</script></body></html>

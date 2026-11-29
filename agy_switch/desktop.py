@@ -1,0 +1,368 @@
+"""桌面应用壳。"""
+from __future__ import annotations
+
+import json
+import os
+import platform
+import shlex
+import shutil
+import subprocess
+import tempfile
+import time
+import webbrowser
+
+from . import cli as mod_cli
+from . import core as mod_core
+from . import profiles as mod_profiles
+from . import serve as mod_serve
+from . import state as mod_state
+from . import util as mod_util
+
+
+
+def on_wsl() -> bool:
+    try:
+        return "microsoft" in platform.release().lower()
+    except Exception:
+        return False
+
+
+
+def win_env(var: str) -> str:
+    """取 Windows 环境变量。中文 Windows 的 cmd.exe 输出 GBK，不能按 UTF-8 解码。"""
+    try:
+        out = subprocess.run(["cmd.exe", "/c", "echo %" + var + "%"],
+                             capture_output=True, timeout=10)
+    except Exception:
+        return ""
+    raw = out.stdout or b""
+    text = ""
+    for enc in ("utf-8", "gbk", "latin-1"):
+        try:
+            text = raw.decode(enc)
+            break
+        except (UnicodeDecodeError, LookupError):
+            continue
+    for line in reversed(text.splitlines()):
+        line = line.strip().replace("\r", "")
+        # 只认形如 C:\Users\... 的绝对路径，避开警告/乱码行
+        if len(line) > 3 and line[1] == ":" and line[2] in ("\\", "/"):
+            return line.replace("/", "\\")
+    return ""
+
+
+
+def win_to_wsl_path(path: str) -> str:
+    try:
+        out = subprocess.run(["wslpath", "-u", path], capture_output=True,
+                             text=True, timeout=10)
+        return out.stdout.strip()
+    except Exception:
+        return ""
+
+
+
+def ensure_ui(port: int = 3799, host: str = "127.0.0.1", wait: float = 15.0) -> bool:
+    """确保 UI 后端在跑：先 systemd 用户服务，起不来再自己拉一个。"""
+    if mod_cli.ui_alive(host, port):
+        return True
+    started = False
+    if shutil.which("systemctl"):
+        started = subprocess.call(
+            ["systemctl", "--user", "start", "agy-switch-ui.service"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
+    deadline = time.time() + wait
+    while time.time() < deadline:
+        if mod_cli.ui_alive(host, port):
+            return True
+        time.sleep(0.25)
+    if started:
+        return False
+    logf = open(os.path.join(tempfile.gettempdir(), "agy-switch-ui.log"), "ab")
+    subprocess.Popen(mod_util.self_command() + ["serve",
+                      "--port", str(port), "--host", host],
+                     stdout=logf, stderr=logf, start_new_session=True,
+                     env=mod_util.self_env())
+    deadline = time.time() + wait
+    while time.time() < deadline:
+        if mod_cli.ui_alive(host, port):
+            return True
+        time.sleep(0.25)
+    return False
+
+
+
+def app_profile_dir_win() -> str:
+    base = (win_env("LOCALAPPDATA") or r"C:\Users\Public\AppData\Local").rstrip("\\")
+    return base + "\\agy-switch\\app-profile"
+
+
+
+def pick_win_browser(desired: str = "auto"):
+    for win_path, name in mod_state.APP_WIN_BROWSERS:
+        if desired not in ("auto", name.lower()):
+            continue
+        linux_path = win_to_wsl_path(win_path)
+        if linux_path and os.path.exists(linux_path):
+            return name, linux_path
+    return None, None
+
+
+
+def pick_linux_browser(desired: str = "auto"):
+    names = ("google-chrome", "chromium", "chromium-browser", "microsoft-edge")
+    for name in names:
+        if desired not in ("auto", name.split("-")[0], "chrome", "edge"):
+            continue
+        path = shutil.which(name)
+        if path:
+            return name, path
+    cache = os.path.expanduser("~/.cache/ms-playwright")
+    if os.path.isdir(cache):
+        for entry in sorted(os.listdir(cache), reverse=True):
+            if not entry.startswith("chromium-"):
+                continue
+            cand = os.path.join(cache, entry, "chrome-linux64", "chrome")
+            if os.path.exists(cand):
+                return "chromium", cand
+    return None, None
+
+
+
+def launch_app_window(url: str, browser: str = "auto", size: str = "1280,900") -> tuple:
+    """以 --app 模式打开独立窗口，返回 (浏览器名, Popen 或 None)。"""
+    common = ["--app=" + url, "--window-size=" + size, "--no-first-run",
+              "--no-default-browser-check", "--disable-session-crashed-bubble"]
+    if on_wsl() and browser in ("auto", "chrome", "edge"):
+        name, exe = pick_win_browser(browser)
+        if name and exe:
+            args = [exe] + common + ["--user-data-dir=" + app_profile_dir_win()]
+            try:
+                proc = subprocess.Popen(args, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL, start_new_session=True)
+                return name, proc
+            except Exception:
+                pass
+    name, exe = pick_linux_browser(browser)
+    if not exe:
+        return None, None
+    profile = str(mod_state.CONFIG_DIR / "app-profile")
+    os.makedirs(profile, exist_ok=True)
+    args = [exe] + common + ["--user-data-dir=" + profile,
+                             "--class=agy-switch", "--name=agy-switch"]
+    proc = subprocess.Popen(args, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, start_new_session=True)
+    return name, proc
+
+
+
+def write_icon_assets(quiet: bool = False) -> dict:
+    """生成 PNG / ICO 图标（有 PIL 时）。"""
+    out = {}
+    try:
+        from PIL import Image, ImageDraw
+    except Exception:
+        return out
+    assets = os.path.join(
+        os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
+        "agy-switch", "assets")
+    try:
+        os.makedirs(assets, exist_ok=True)
+        S = 1024
+        img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        grad = Image.new("RGB", (S, S))
+        gd = ImageDraw.Draw(grad)
+        for y in range(S):
+            t = y / (S - 1)
+            gd.line([(0, y), (S, y)], fill=(int(0x25 + (0x4f - 0x25) * t),
+                                           int(0x63 + (0x46 - 0x63) * t),
+                                           int(0xeb + (0xe5 - 0xeb) * t)))
+        mask = Image.new("L", (S, S), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, S - 1, S - 1],
+                                               radius=int(S * 0.22), fill=255)
+        img.paste(grad, (0, 0), mask)
+        d = ImageDraw.Draw(img)
+        w = S
+        d.polygon([(w * 0.50, w * 0.20), (w * 0.735, w * 0.72), (w * 0.633, w * 0.72),
+                   (w * 0.50, w * 0.415), (w * 0.367, w * 0.72), (w * 0.265, w * 0.72)],
+                  fill=(255, 255, 255, 255))
+        r2 = int(w * 0.078)
+        cx, cy = int(w * 0.72), int(w * 0.31)
+        d.ellipse([cx - r2, cy - r2, cx + r2, cy + r2], fill=(0x34, 0xd3, 0x99, 255))
+        png = os.path.join(assets, "agy-switch.png")
+        img.resize((512, 512), Image.LANCZOS).save(png)
+        ico = os.path.join(assets, "agy-switch.ico")
+        img.save(ico, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+        out = {"png": png, "ico": ico}
+        if not quiet:
+            print(mod_core.green("✓ 图标: ") + mod_core.dim(assets))
+    except Exception as exc:
+        if not quiet:
+            print(mod_core.yellow("! 图标生成失败: " + str(exc)))
+    return out
+
+
+
+def _write_win_launcher(icons: dict) -> bool:
+    """创建 Windows 侧隐藏控制台启动脚本 + 桌面/开始菜单快捷方式。"""
+    local = win_env("LOCALAPPDATA")
+    userprof = win_env("USERPROFILE")
+    if not local or not userprof:
+        print(mod_core.yellow("! 取不到 Windows 路径，跳过快捷方式"))
+        return False
+    app_dir_win = local + "\\agy-switch"
+    app_dir = win_to_wsl_path(app_dir_win)
+    if not app_dir:
+        return False
+    os.makedirs(app_dir, exist_ok=True)
+    ico_win = ""
+    if icons.get("ico"):
+        ico_win = app_dir_win + "\\agy-switch.ico"
+        shutil.copy2(icons["ico"], os.path.join(app_dir, "agy-switch.ico"))
+    # VBS：隐藏控制台调起 wsl 里的 agy-switch app
+    distro = os.environ.get("WSL_DISTRO_NAME") or "Ubuntu"
+    vbs_win = app_dir_win + "\\agy-switch-app.vbs"
+    vbs = ('Set sh = CreateObject("WScript.Shell")\r\n'
+           'sh.Run "wsl.exe -d ' + distro + ' -e bash -lc ""agy-switch app""", 0, False\r\n')
+    with open(os.path.join(app_dir, "agy-switch-app.vbs"), "w", encoding="utf-8-sig") as fh:
+        fh.write(vbs)
+    # PowerShell 建快捷方式（桌面 + 开始菜单）
+    ps_lines = [
+        '$ErrorActionPreference = "SilentlyContinue"',
+        '$sh = New-Object -ComObject WScript.Shell',
+        '$targets = @(',
+        '  (Join-Path "' + userprof + '" "Desktop\\' + mod_state.APP_NAME + '.lnk"),',
+        '  (Join-Path "' + userprof + '" "AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\'
+        + mod_state.APP_NAME + '.lnk")',
+        ')',
+        'foreach ($t in $targets) {',
+        '  $dir = Split-Path $t -Parent',
+        '  if (!(Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }',
+        '  $s = $sh.CreateShortcut($t)',
+        '  $s.TargetPath = "C:\\Windows\\System32\\wscript.exe"',
+        '  $s.Arguments = \'"' + vbs_win + '"\'',
+        '  $s.WorkingDirectory = "C:\\Windows\\System32"',
+    ]
+    if ico_win:
+        ps_lines.append('  $s.IconLocation = "' + ico_win + '"')
+    ps_lines += [
+        '  $s.Description = "' + mod_state.APP_NAME + '"',
+        '  $s.Save()',
+        '  Write-Output ("created: " + $t)',
+        '}',
+    ]
+    ps_win = app_dir_win + "\\install-shortcuts.ps1"
+    with open(os.path.join(app_dir, "install-shortcuts.ps1"), "w",
+              encoding="utf-8-sig") as fh:
+        fh.write("\r\n".join(ps_lines) + "\r\n")
+    rc = subprocess.call(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                          "-File", ps_win],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if rc == 0:
+        print(mod_core.green("✓ Windows 桌面 + 开始菜单快捷方式"))
+        return True
+    print(mod_core.yellow("! 快捷方式创建失败 (exit " + str(rc) + ")"))
+    return False
+
+
+
+def install_launchers(port: int = 3799) -> int:
+    """装 WSL .desktop 启动器 + Windows 快捷方式。"""
+    cli = shutil.which("agy-switch") or shlex.join(mod_util.self_command())
+    icons = write_icon_assets()
+    ok = 0
+    apps_dir = os.path.expanduser("~/.local/share/applications")
+    icon_dir = os.path.expanduser("~/.local/share/icons/hicolor/256x256/apps")
+    os.makedirs(apps_dir, exist_ok=True)
+    os.makedirs(icon_dir, exist_ok=True)
+    icon_dst = os.path.join(icon_dir, "agy-switch.png")
+    if icons.get("png"):
+        shutil.copy2(icons["png"], icon_dst)
+    desktop = os.path.join(apps_dir, "agy-switch.desktop")
+    with open(desktop, "w", encoding="utf-8") as fh:
+        fh.write("[Desktop Entry]\nType=Application\nName=" + mod_state.APP_NAME + "\n"
+                 "Comment=一键切换 Antigravity CLI 订阅账号\n"
+                 "Exec=" + cli + " app\nIcon=" + icon_dst + "\n"
+                 "Terminal=false\nCategories=Development;Utility;\nStartupNotify=false\n")
+    os.chmod(desktop, 0o755)
+    print(mod_core.green("✓ WSL 应用菜单启动器: ") + mod_core.dim(desktop))
+    ok += 1
+    if on_wsl():
+        if _write_win_launcher(icons):
+            ok += 1
+    else:
+        print(mod_core.dim("  （非 WSL，跳过 Windows 快捷方式）"))
+    return ok
+
+
+
+def cmd_app(args) -> int:
+    port = getattr(args, "port", 3799) or 3799
+    host = "127.0.0.1"
+    if getattr(args, "install", False):
+        install_launchers(port)
+        if not getattr(args, "run_after_install", False):
+            print()
+            print(mod_core.dim("  以后双击桌面/开始菜单的「" + mod_state.APP_NAME + "」即可打开，"
+                      "或运行 agy-switch app"))
+            return 0
+    url = "http://" + host + ":" + str(port) + "/"
+    if not mod_cli.ui_alive(host, port):
+        print(mod_core.dim("  正在启动后台服务…"))
+        if not ensure_ui(port, host):
+            print(mod_core.yellow("! 后端没起来，试试: agy-switch serve"))
+            return 1
+    name, proc = launch_app_window(url, browser=getattr(args, "browser", "auto"),
+                                   size=getattr(args, "size", "1280,900"))
+    if not proc:
+        print(mod_core.yellow("! 没找到可用浏览器（Chrome / Edge / Chromium）"))
+        print(mod_core.dim("  改用默认浏览器打开: " + url))
+        webbrowser.open(url)
+        return 0
+    print(mod_core.green("✓ 已打开应用窗口 (" + str(name) + ")") + mod_core.dim("  " + url))
+    if getattr(args, "wait", False) and proc.poll() is None:
+        try:
+            proc.wait()
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
+
+def cmd_serve(args) -> int:
+    mod_serve.serve(args.port, open_browser=args.open, host=args.host)
+    return 0
+
+
+
+def cmd_run(args) -> int:
+    agy_args = args.agy_args
+    if agy_args and agy_args[0] == "--":
+        agy_args = agy_args[1:]
+    return mod_cli.run_isolated(args.account, agy_args)
+
+
+
+def cmd_profile(args) -> int:
+    action = args.profile_action
+    if action == "list":
+        rows = mod_profiles.profile_list()
+        if args.json:
+            print(json.dumps({"ok": True, "profiles": rows}, ensure_ascii=False, indent=2))
+        else:
+            if not rows:
+                print(mod_core.dim("  还没有并行实例"))
+            for row in rows:
+                print("%s  %-10s  %s" % (row["status"], row["label"], row["path"]))
+        return 0
+    if action == "start":
+        agy_args = args.agy_args
+        if agy_args and agy_args[0] == "--":
+            agy_args = agy_args[1:]
+        result = mod_profiles.profile_start(args.account, agy_args)
+    elif action == "stop":
+        result = mod_profiles.profile_stop(args.account)
+    else:
+        result = mod_cli.profile_clone_config(args.account, force=args.force)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
