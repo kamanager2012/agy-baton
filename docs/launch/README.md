@@ -2,8 +2,11 @@
 
 公开正式版：**v1.2.0**（GitHub Release 即公告页）。
 
-- 公告（GitHub Release 正文）：[announcement-zh.md](announcement-zh.md) / [announcement-en.md](announcement-en.md)
-- 社区帖草稿：[social-posts.md](social-posts.md)
+- 公告（按语言分文档）：[announcement.md](announcement.md) · [announcement.en.md](announcement.en.md)
+- 社区帖草稿（按语言分文档）：[social-posts.md](social-posts.md) · [social-posts.en.md](social-posts.en.md)
+- 语言约定：中文文档是主文档（README.md / announcement.md），英文是独立文档（README.en.md /
+  announcement.en.md）；GitHub Release 只有一条正文，所以 Release 正文用中文，开头放
+  「中文 | English」链接指向独立的英文公告，不把两种语言塞进同一篇文档。
 
 ## 发布清单位置
 
@@ -13,7 +16,7 @@
 | GitHub 仓库简介（About） | ✅ 已改为「不反代的安全 agy 换号器…」 |
 | 文档截图（v1.2.0 版本号） | ✅ 由 `tools/screenshots.py` 用合成数据重生成 |
 | 本地门禁 `./check.sh` | ✅ 280 tests + py_compile / bash -n / node --check / ruff |
-| GitHub Release v1.2.0（公告正文 = announcement-zh） | ✅ 已发布 |
+| GitHub Release v1.2.0（正文用中文 announcement.md，顶部链接到独立的英文文档） | ✅ 已发布 |
 | 安装升级到 v1.2.0（`./install.sh --upgrade` + `/healthz`） | ✅ 已验证 |
 | V2EX / 即刻 / 小红书 / X / Show HN 发布 | ⏳ 需要人工在各平台发布（文案已备好） |
 | GitHub social preview 图 | ✅ 已生成 `social-preview.png`（`python3 tools/social_preview.py`）；上传需在 GitHub 仓库 Settings → General → Social preview 手动完成 |

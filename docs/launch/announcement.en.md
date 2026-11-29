@@ -1,3 +1,5 @@
+[中文](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.md) | [English](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.en.md)
+
 # agy-switch v1.2.0 — a safe, no-proxy account switcher for Antigravity CLI
 
 > **A no-proxy Antigravity CLI account switcher**: it only swaps the local login state (equivalent

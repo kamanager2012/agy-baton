@@ -1,3 +1,5 @@
+[中文](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.md) | [English](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.en.md)
+
 # agy-switch v1.2.0 — 不反代的安全 agy 换号器，公开正式发布
 
 > **不反代、不改请求的安全 agy 换号器**：只换本机登录态（与手动换号等价），
