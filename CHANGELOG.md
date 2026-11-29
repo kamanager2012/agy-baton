@@ -5,6 +5,19 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.3.2（生产失败链加固 + 账号页 5H/周进度条）
+
+- 生产失败链加固（审计 S1–S8）：
+  - 资格检测/额度刷新不再在全局账号库锁内做网络请求，资格标记回写到最新账号库。
+  - 刷新凭据时按账号单飞，并识别其他进程已刷新/轮换的凭据，避免覆盖新 token、误判需重新登录或写入旧快照。
+  - 额度缓存改为临时文件 + fsync + 原子替换，并发保存不会写坏 `quota_cache.json`。
+  - 额度整体失败的退避计数恢复可达；403 与缓存命中不再误触发退避。
+  - `/api/state`、`/api/usage` 仅在 live 凭据变化时落盘，4 秒轮询不再反复重写账号库。
+  - 切号入口的网络预热移到锁外；agy 进程识别改为 basename/exe 精确匹配，避免误杀 `vim agy` 等进程。
+  - 畸形 JSON 请求体返回 400，不再当作 `{}` 静默成功。
+- 账号页：卡片和列表都显示 Gemini/Claude 的 5H + 周额度进度条；模型视图在模型条下保留这 4 条；不可用账号只要有额度数据也显示。英文界面同步。
+- 测试增至 303；新增失败链、原子缓存、资格锁、状态轮询、畸形 JSON 等回归用例。
+
 ### 1.3.1（安装脚本与文档小修）
 
 - `install.sh --help` 不再把脚本头部的 shell 代码行一起打印出来。

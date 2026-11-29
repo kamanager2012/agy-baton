@@ -17,6 +17,7 @@ const EN_TEXT = {
   '你好，': 'Hello, ', '用户': 'User', '添加账号': 'Add account', '刷新配额': 'Refresh quotas',
   '个账号': ' accounts', '未知': 'Unknown', '综合加权': 'Weighted', '5H 滚动': '5H rolling',
   '7 天周配额': '7-day weekly quota', '周配额': 'Weekly quota',
+  '5H / 周配额': '5H / Weekly quota', '停用': 'Disabled',
   '暂无模型额度数据': 'No model quota data', '无冷却 / 无熔断': 'No cooldown / no circuit breaker',
   '刷新所有': 'Refresh all', '导出': 'Export', '检测资格': 'Check eligibility',
   '智能选号': 'Smart pick', '账号生态健康': 'Account ecosystem health',
