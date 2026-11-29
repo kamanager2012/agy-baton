@@ -58,8 +58,9 @@ when you juggle accounts or run out of quota.
   conversation store (`gen_metadata`), costs estimated at public API prices.
 - **Request log** — a per-request ledger shaped like cc-switch's usage page: tabs for
   Request Logs / Providers / Models, columns for time / app / provider / model / cost / new input /
-  output / cache hit / cache write / hit rate / speed / TTFT / duration, filterable by model and
-  window, paginated, with each row linking back to its conversation.
+  output / cache hit / cache write / hit rate / speed / TTFT / duration / status code, filterable by
+  model, window and status, paginated; click a row for request details (with a link back to the
+  conversation), and pick visible columns from the Columns menu (status is hidden by default).
   Tokens and timestamps come from the agy session log `transcript_full.jsonl`; models and
   millisecond first-token / streaming durations come from the conversation store (`steps` +
   `gen_metadata`) — the same source cc-switch uses for agy (see NOTICE). agy does not record cache
@@ -183,7 +184,7 @@ agy-switch serve --open        # or just open a browser tab
 | --- | --- |
 | Dashboard | Account health ring, quota family cards, best-account picks, 7-day calls, token ledger summary, conversation resume |
 | Accounts | Groups / tags / filters, card or list view, switching, details (masked token, reveal/copy) |
-| Request Logs | Per-request ledger (Request Logs / Providers / Models tabs): time / app / provider / model / cost / new input / output / cache hit / cache write / hit rate / speed / TTFT / duration; filter by model and window, paginated, click a row to open the conversation |
+| Request Logs | Per-request ledger (Request Logs / Providers / Models tabs): time / app / provider / model / cost / new input / output / cache hit / cache write / hit rate / speed / TTFT / duration / status code; filter by model, window and status, paginated, click a row for request details and a link back to the conversation, toggle columns |
 | Usage | Trends, 24-hour distribution, model share, per-model throughput, cost, project ranking, quota snapshots |
 | Settings | General / Account / Advanced / About: language, auto-switch strategy, parallel instances, backup and self-check |
 

@@ -54,7 +54,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 STARTED_AT = time.time()
 TOKEN_HEADER = "X-Agy-Switch-Token"
 
@@ -3027,25 +3027,30 @@ try {
 <style>
   /* 设计语言移植自 Antigravity-Manager v5.0.4 (CC BY-NC-SA 4.0)：
      StatsCard / AccountDonutGauge / QuotaItem / GroupQuotaCard / BestAccounts */
-  :root{--bg:#0a0d14;--panel:#151d2e;--panel2:#1c2740;--line:rgba(148,163,184,.14);--text:#e6ebf5;--muted:#8b98ad;
-        --green:#10b981;--amber:#f59e0b;--red:#f43f5e;--blue:#3b82f6;--blueb:#2563eb;--cyan:#06b6d4;
-        /* 主题语义层：浅色主题只覆盖这些，组件规则统一引用 */
-        --surface:#151d2e;--surface2:#1c2740;--surface3:rgba(255,255,255,.06);
-        --text2:var(--text2);--text3:var(--text3);--muted2:var(--muted2);--muted3:var(--muted3);
-        --track:var(--track);--hover:var(--hover);
-        --card-border:rgba(148,163,184,.16);--header-bg:rgba(10,11,14,.85);
-        --body-glow:#141b30;--shadow:0 1px 2px rgba(0,0,0,.3)}
+  :root{--bg:#0b0f17;--panel:#111827;--panel2:#172033;--line:rgba(148,163,184,.14);--text:#e8edf6;--muted:#93a1b5;
+        --green:#34d399;--amber:#fbbf24;--red:#fb7185;--blue:#60a5fa;--blueb:#3b82f6;--cyan:#22d3ee;
+        /* 主题语义层：两套主题都覆盖，组件规则统一引用 */
+        --surface:#111827;--surface2:#172033;--surface3:rgba(148,163,184,.10);
+        --text2:#cbd5e1;--text3:#aeb9cb;--muted2:#93a1b5;--muted3:#7f8da3;
+        --track:rgba(148,163,184,.16);--hover:rgba(148,163,184,.07);
+        --card-border:rgba(148,163,184,.15);--header-bg:rgba(11,15,23,.78);
+        --body-glow:#152036;--shadow:0 1px 2px rgba(0,0,0,.35),0 10px 28px -18px rgba(0,0,0,.6);
+        --ring:rgba(96,165,250,.45);--radius:14px;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
   html[data-theme="light"]{
-        --bg:#f2f5fa;--panel:#ffffff;--panel2:#f6f8fc;--line:rgba(15,23,42,.10);--text:#1d2735;--muted:#67748b;
-        --surface:#ffffff;--surface2:#f6f8fc;--surface3:rgba(15,23,42,.05);
-        --text2:#334155;--text3:#475569;--muted2:#5f6c80;--muted3:#78859a;
-        --track:rgba(15,23,42,.10);--hover:rgba(15,23,42,.035);
-        --card-border:rgba(15,23,42,.09);--header-bg:rgba(255,255,255,.86);
-        --body-glow:#e8eefb;--shadow:0 1px 2px rgba(15,23,42,.06),0 2px 8px rgba(15,23,42,.05);
-        --green:#059669;--amber:#d97706;--red:#e11d48;--blue:#2563eb;--blueb:#1d4ed8;--cyan:#0891b2}
+        --bg:#f4f6fb;--panel:#ffffff;--panel2:#f7f9fd;--line:rgba(15,23,42,.09);--text:#111c2e;--muted:#64748b;
+        --surface:#ffffff;--surface2:#f7f9fd;--surface3:rgba(15,23,42,.045);
+        --text2:#2f3f55;--text3:#41526a;--muted2:#5b6b80;--muted3:#6f7e93;
+        --track:rgba(15,23,42,.08);--hover:rgba(15,23,42,.035);
+        --card-border:rgba(15,23,42,.08);--header-bg:rgba(255,255,255,.82);
+        --body-glow:#e6edfb;--shadow:0 1px 2px rgba(15,23,42,.05),0 10px 28px -18px rgba(15,23,42,.16);
+        --green:#059669;--amber:#b45309;--red:#e11d48;--blue:#2563eb;--blueb:#1d4ed8;--cyan:#0e7490;
+        --ring:rgba(37,99,235,.35)}
   *{box-sizing:border-box}
   body{margin:0;background:radial-gradient(1100px 520px at 18% -8%,var(--body-glow) 0%,var(--bg) 55%) fixed;
-       color:var(--text);font:14px/1.55 -apple-system,"Segoe UI",Roboto,"Noto Sans SC",sans-serif}
+       color:var(--text);font:14px/1.55 -apple-system,"Segoe UI",Roboto,"Noto Sans SC",sans-serif;
+       -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+  ::selection{background:rgba(59,130,246,.28)}
+  button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
   .wrap{max-width:1240px;margin:0 auto;padding:0 20px 60px}
   header{position:sticky;top:0;z-index:20;backdrop-filter:blur(12px);background:var(--header-bg);
          border-bottom:1px solid var(--line);margin:0 -20px;padding:10px 20px}
@@ -3060,7 +3065,7 @@ try {
   .head-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
   button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--panel2);
          color:var(--text);padding:6px 13px;transition:.15s}
-  button:hover{border-color:rgba(255,255,255,.18);background:#23242e}
+  button:hover{border-color:var(--line);background:var(--hover)}
   button.primary{background:var(--blueb);border-color:var(--blueb);color:#fff;box-shadow:0 4px 14px rgba(37,99,235,.25)}
   button.primary:hover{background:var(--blue)}
   button.warn{color:#fbbf24;border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.08)}
@@ -3077,8 +3082,8 @@ try {
   .grid{display:grid;gap:14px}
   .grid>*{min-width:0}
   .stat-row{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px 16px;
-        box-shadow:0 1px 3px rgba(0,0,0,.35);min-width:0}
+  .card{background:var(--panel);border:1px solid var(--card-border);border-radius:var(--radius);padding:15px 16px;
+        box-shadow:var(--shadow);min-width:0}
   .chart-scroll{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:4px}
   .chart-scroll.monthly-chart{overflow:visible}
   .chart-scroll.monthly-chart .tokbars,.chart-scroll.monthly-chart .bars{width:100%;min-width:0}
@@ -3345,23 +3350,136 @@ try {
   .table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
   .table-wrap table{min-width:640px}
   th{color:var(--muted);font-weight:500;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-  td{padding:7px 10px;border-bottom:1px solid var(--hover);white-space:nowrap;color:#c9cfd8}
-  tr:hover td{background:rgba(255,255,255,.03)}
+  td{padding:7px 10px;border-bottom:1px solid var(--hover);white-space:nowrap;color:var(--text2)}
+  tr:hover td{background:var(--hover)}
   td.wraptd{white-space:normal;word-break:break-all}
   .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
   .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .req-table td{padding-top:6px;padding-bottom:6px}
-  .req-count{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:var(--panel2);border:1px solid var(--line);font-size:11px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
-  .seg-btn.on .req-count{background:rgba(255,255,255,.18);border-color:transparent;color:#fff}
-  .req-app{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-  .req-dot{width:9px;height:9px;border-radius:3px;background:linear-gradient(135deg,var(--blue),#7cc4ff);display:inline-block;flex:none}
-  .req-help{display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;border-radius:50%;border:1px solid var(--line);color:var(--muted);font-size:9px;font-weight:700;cursor:help;vertical-align:1px}
-  .req-pager{display:flex;align-items:center;gap:8px;min-height:46px;border-top:1px solid var(--line);background:var(--panel2);padding:6px 14px;font-size:12px;color:var(--muted)}
-  .req-pager select{height:28px;padding:0 8px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:12px}
+  .is-nil{color:var(--muted3)}
+  /* ---- 请求日志（对齐 cc-switch 用量页） ---- */
+  .req-tabs{display:inline-flex;gap:3px;padding:4px;margin:0 0 14px;background:var(--surface3);
+            border:1px solid var(--line);border-radius:12px;flex-wrap:wrap}
+  .req-tab{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:9px;border:1px solid transparent;
+           background:transparent;color:var(--muted);font-size:13px;font-weight:600;transition:.15s}
+  .req-tab:hover{color:var(--text);background:var(--hover)}
+  .req-tab.on{color:#fff;background:linear-gradient(135deg,var(--blueb),var(--blue));border-color:transparent;
+              box-shadow:0 8px 18px -12px rgba(37,99,235,.9)}
+  .req-count{display:inline-block;padding:0 6px;border-radius:20px;background:var(--surface3);border:1px solid var(--line);
+             font-size:11px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;line-height:17px}
+  .req-tab.on .req-count{background:rgba(255,255,255,.2);border-color:transparent;color:#fff}
+  .req-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 10px;margin:0 0 12px;
+           background:var(--panel);border:1px solid var(--card-border);border-radius:12px;box-shadow:var(--shadow)}
+  .req-bar-filters{display:flex;gap:8px;flex-wrap:wrap}
+  .req-sel{height:32px;padding:0 9px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);
+           color:var(--text2);font:inherit;font-size:12.5px;transition:.15s}
+  .req-sel:hover{border-color:var(--muted3);color:var(--text)}
+  .req-bar-right{display:flex;align-items:center;gap:10px;margin-left:auto;flex-wrap:wrap}
+  .req-sum{font-size:12px;color:var(--muted);white-space:nowrap}
+  .req-sum b{color:var(--text2);font-weight:600;font-variant-numeric:tabular-nums}
+  .req-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;
+           border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--text2);
+           font-size:12.5px;font-weight:600;transition:.15s}
+  .req-btn:hover{background:var(--hover);color:var(--text)}
+  .req-btn-primary{border-color:transparent;color:#fff;background:linear-gradient(135deg,var(--blueb),var(--blue));
+                   box-shadow:0 8px 18px -12px rgba(37,99,235,.9)}
+  .req-btn-primary:hover{color:#fff;filter:brightness(1.06);background:linear-gradient(135deg,var(--blueb),var(--blue))}
+  .req-colicons{font-size:13px;line-height:1;opacity:.75}
+  .req-colpick{position:relative}
+  .req-colmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;display:none;flex-direction:column;gap:1px;
+               min-width:148px;padding:7px;background:var(--panel);border:1px solid var(--card-border);
+               border-radius:11px;box-shadow:0 18px 40px -20px rgba(0,0,0,.55)}
+  .req-colmenu.open{display:flex}
+  .req-colitem{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:7px;font-size:12.5px;
+               color:var(--text2);cursor:pointer;white-space:nowrap}
+  .req-colitem:hover{background:var(--hover)}
+  .req-colitem input{margin:0;accent-color:var(--blueb)}
+  .req-colitem.locked{opacity:.7;cursor:default}
+  .req-card{padding:0;overflow:hidden}
+  .req-card .table-wrap{overflow-x:auto}
+  .req-table{min-width:100%;border-collapse:separate;border-spacing:0}
+  .req-table thead th{padding:10px 9px;border-bottom:1px solid var(--line);background:var(--panel2);
+                      color:var(--muted);font-size:11.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+  .req-table td{padding:8px 9px;border-bottom:1px solid var(--line);color:var(--text2);
+                font-size:12px;line-height:1.45;white-space:nowrap}
+  .req-table tbody tr:last-child td{border-bottom:none}
+  .req-row{cursor:pointer}
+  .req-row td{transition:background .12s}
+  .req-row:hover td{background:var(--hover)}
+  .req-table th.req-grp,.req-table td.req-grp{position:relative;padding-left:17px}
+  .req-table th.req-grp::before,.req-table td.req-grp::before{content:'';position:absolute;left:8px;top:9px;bottom:9px;
+                width:1px;background:var(--track)}
+  .req-app{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+  .req-dot{width:9px;height:9px;border-radius:3px;flex:none;
+           background:linear-gradient(135deg,#7cc4ff,var(--blueb));box-shadow:0 0 0 3px rgba(59,130,246,.13)}
+  .req-prov{color:var(--muted);font-size:12px;cursor:help}
+  .req-model{font-size:12px;color:var(--text2)}
+  .req-cost{color:var(--text);font-weight:600}
+  .req-code{display:inline-block;padding:0 7px;border-radius:20px;border:1px solid rgba(52,211,153,.28);
+            background:rgba(16,185,129,.10);color:var(--green);font-size:11px;font-weight:600;
+            font-variant-numeric:tabular-nums;line-height:17px}
+  .req-help{display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;border-radius:50%;
+            border:1px solid var(--line);color:var(--muted);font-size:9px;font-weight:700;cursor:help;vertical-align:1px}
+  .req-empty{padding:30px 0 !important;text-align:center;color:var(--muted) !important;font-size:12.5px}
+  .req-pager{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:9px 14px;border-top:1px solid var(--line);
+             background:var(--panel2);font-size:12px;color:var(--muted)}
+  .req-pager select{height:29px;padding:0 7px;border-radius:8px;border:1px solid var(--line);
+                    background:var(--panel);color:var(--text2);font-size:12px}
   .req-pager-gap{flex:1}
-  .req-nav{width:28px;height:28px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer;font-size:15px;line-height:1}
+  .req-nav{width:29px;height:29px;border-radius:8px;border:1px solid var(--line);background:var(--panel);
+           color:var(--text2);font-size:15px;line-height:1;transition:.15s}
+  .req-nav:hover:not(:disabled){background:var(--hover);color:var(--text)}
   .req-nav:disabled{opacity:.4;cursor:default}
-  .req-pagein{width:46px;height:27px;text-align:center;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:12px}
+  .req-pagein{width:46px;height:29px;text-align:center;border-radius:8px;border:1px solid var(--line);
+              background:var(--panel);color:var(--text2);font-size:12px;font-variant-numeric:tabular-nums}
+  .req-pages{font-variant-numeric:tabular-nums}
+  .req-note{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;
+            background:var(--panel2);color:var(--muted);font-size:11.5px;line-height:1.7}
+  .req-skel{padding:14px}
+  .req-skel-head,.req-skel-row{border-radius:8px;
+      background:linear-gradient(90deg,var(--surface3) 0%,var(--hover) 45%,var(--surface3) 90%);
+      background-size:220% 100%;animation:reqshimmer 1.15s linear infinite}
+  .req-skel-head{height:32px;margin-bottom:10px}
+  .req-skel-row{height:29px;margin-bottom:6px}
+  .req-skel-row:last-child{margin-bottom:0}
+  .req-skel-row:nth-child(2n){opacity:.7}
+  @keyframes reqshimmer{from{background-position:130% 0}to{background-position:-30% 0}}
+  /* 请求详情抽屉 */
+  .req-drawer-bg{position:fixed;inset:0;z-index:60;background:rgba(8,12,20,.42);backdrop-filter:blur(2px);
+                 animation:reqfade .16s ease-out}
+  .req-drawer{position:fixed;top:0;right:0;bottom:0;z-index:61;width:400px;max-width:94vw;display:flex;
+              flex-direction:column;background:var(--panel);border-left:1px solid var(--card-border);
+              box-shadow:-30px 0 60px -30px rgba(0,0,0,.6);animation:reqslide .18s ease-out;outline:none}
+  .req-drawer-head{display:flex;align-items:flex-start;gap:10px;padding:16px 18px 12px;
+                   border-bottom:1px solid var(--line)}
+  .req-drawer-t{font-size:14px;font-weight:700}
+  .req-drawer-sub{margin-top:3px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+                  color:var(--muted);font-size:11.5px}
+  .req-x{margin-left:auto;width:26px;height:26px;flex:none;border-radius:8px;border:1px solid var(--line);
+         background:var(--panel2);color:var(--muted);font-size:12px;line-height:1;transition:.15s}
+  .req-x:hover{background:var(--hover);color:var(--text)}
+  .req-drawer-body{flex:1;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:14px 18px 18px}
+  .req-dsec h3{margin:0 0 7px;color:var(--muted);font-size:11.5px;font-weight:600;letter-spacing:.03em}
+  .req-dlist{margin:0;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:var(--panel)}
+  .req-drow{display:flex;align-items:center;gap:12px;padding:6px 11px;border-bottom:1px solid var(--line);font-size:12.5px}
+  .req-drow:last-child{border-bottom:none}
+  .req-drow dt{flex:none;width:82px;color:var(--muted)}
+  .req-drow dd{flex:1;margin:0;text-align:right;color:var(--text2);font-variant-numeric:tabular-nums;
+               overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .req-drow dd.strong{color:var(--text);font-weight:700}
+  .req-drow dd.nil{color:var(--muted3)}
+  .req-drow dd.req-id{font-size:11px}
+  .req-drawer-foot{display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--line);background:var(--panel2)}
+  .req-drawer-foot .req-btn{flex:1}
+  @keyframes reqfade{from{opacity:0}to{opacity:1}}
+  @keyframes reqslide{from{transform:translateX(18px);opacity:.5}to{transform:none;opacity:1}}
+  html[data-theme="light"] .req-code{background:rgba(5,150,105,.08);border-color:rgba(5,150,105,.24);color:#047857}
+  html[data-theme="light"] .req-drawer-bg{background:rgba(15,23,42,.28)}
+  @media(max-width:820px){
+    .req-sum{display:none}
+    .req-bar-right{margin-left:0}
+    .req-drawer{width:100%}
+    .req-tab{padding:5px 10px;font-size:12.5px}
+  }
   .muted{color:var(--muted)}
   .kv{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;font-size:12.5px}
   .kv span:nth-child(odd){color:var(--muted)}
@@ -5315,7 +5433,7 @@ async function removeAccount(btn) {
 
 /* ============================== 请求日志 ============================== */
 const L = (zh, en) => UI_LANG === 'en' ? en : zh;
-const REQ = { tab: 'logs', days: 7, model: '', size: 20, page: 1, data: null };
+const REQ = { tab: 'logs', days: 7, model: '', status: '', size: 20, page: 1, data: null, cols: null, detail: null };
 let REQ_PROVIDER = '';
 let REQ_PROVIDER_TITLE = '';
 let REQ_HIT_HELP = '';
@@ -5405,21 +5523,68 @@ function reqSecs(ms) {
   if (ms === null || ms === undefined) return '—';
   return (Number(ms) / 1000).toFixed(1) + 's';
 }
-function reqTab(id, label, count) {
-  return '<button class="seg-btn' + (REQ.tab === id ? ' on' : '') + '" onclick="setReqTab(\'' + id + '\')">' +
-    label + (count === null || count === undefined ? '' :
-      ' <span class="req-count">' + Number(count).toLocaleString('en-US') + '</span>') + '</button>';
+/* ---- 请求日志的列：与 cc-switch 的 requestLogColumns 对齐，时间锁死，其余可开关，状态码默认关 ---- */
+const REQ_COLS = [
+  ['time', 0], ['app', 0], ['provider', 0], ['model', 0],
+  ['cost', 1], ['input', 1], ['output', 1], ['cached', 1], ['cacheWrite', 1], ['hitRate', 1],
+  ['speed', 2], ['first', 2], ['total', 2], ['status', 3],
+];
+const REQ_COLS_KEY = 'agy_switch_req_cols_v1';
+function reqColsLoad() {
+  const out = {};
+  REQ_COLS.forEach(function (c) { out[c[0]] = c[0] !== 'status'; });
+  try {
+    const saved = JSON.parse(localStorage.getItem(REQ_COLS_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      Object.keys(out).forEach(function (k) { if (k in saved) out[k] = !!saved[k]; });
+    }
+  } catch (e) { /* 存储坏了就用默认 */ }
+  out.time = true;
+  return out;
 }
-function setReqTab(tab) {
-  REQ.tab = tab;
-  if (REQ.data) renderRequests(); else loadRequests();
+function reqColsSave() { try { localStorage.setItem(REQ_COLS_KEY, JSON.stringify(REQ.cols)); } catch (e) {} }
+function reqColVisible(id) { return id === 'time' || !!((REQ.cols || {})[id]); }
+function setReqCol(id, on) {
+  if (id === 'time') return;
+  REQ.cols[id] = !!on; reqColsSave(); renderRequests();
+}
+function reqColLabels() {
+  return {
+    time: [L('时间', 'Time'), ''],
+    app: [L('应用', 'App'), ''],
+    provider: [L('供应商', 'Provider'), ''],
+    model: [L('模型', 'Model'), ''],
+    cost: [L('成本', 'Cost'), ''],
+    input: [L('新增输入', 'New input'), ''],
+    output: [L('输出', 'Output'), ''],
+    cached: [L('缓存命中', 'Cache hit'), ''],
+    cacheWrite: [L('缓存写入', 'Cache write'), L('agy 不记录缓存写入', 'agy does not record cache writes')],
+    hitRate: [L('命中率', 'Hit rate'), REQ_HIT_HELP + '\n' + REQ_HIT_BODY],
+    speed: [L('速度', 'Speed'), REQ_SPEED_HELP],
+    first: [L('首字', 'TTFT'), REQ_TTFT_HELP],
+    total: [L('总耗时', 'Duration'), REQ_DUR_HELP],
+    status: [L('状态码', 'Status'), L('会话日志导入的行统一记为 200', 'Session-log rows are recorded as 200')],
+  };
+}
+function reqTab(id, label, count) {
+  return '<button class="req-tab' + (REQ.tab === id ? ' on' : '') + '" onclick="setReqTab(\'' + id + '\')">' +
+    '<span>' + label + '</span>' +
+    (count === null || count === undefined ? '' : '<span class="req-count">' + Number(count).toLocaleString('en-US') + '</span>') +
+    '</button>';
+}
+function setReqTab(tab) { REQ.tab = tab; if (REQ.data) renderRequests(); else loadRequests(); }
+function reqSkeleton() {
+  let rows = '';
+  for (let i = 0; i < 8; i++) rows += '<div class="req-skel-row"></div>';
+  return '<div class="card req-skel"><div class="req-skel-head"></div>' + rows + '</div>';
 }
 async function loadRequests(page) {
   if (page) REQ.page = page;
   const host = $('#page-requests');
-  if (host && !REQ.data) host.innerHTML = '<div class="card empty">' + L('正在加载请求日志…', 'Loading request log…') + '</div>';
+  if (host && !REQ.data) host.innerHTML = reqSkeleton();
   const q = '/api/requests?days=' + REQ.days + '&page=' + REQ.page + '&size=' + REQ.size +
-    (REQ.model ? '&model=' + encodeURIComponent(REQ.model) : '');
+    (REQ.model ? '&model=' + encodeURIComponent(REQ.model) : '') +
+    (REQ.status ? '&status=' + encodeURIComponent(REQ.status) : '');
   try {
     REQ.data = await api(q);
   } catch (e) {
@@ -5429,70 +5594,106 @@ async function loadRequests(page) {
   }
   renderRequests();
 }
-function reqLogRows(d) {
+function reqVisibleCols() {
+  let lastGroup = 0;
+  const out = [];
+  REQ_COLS.forEach(function (c) {
+    if (!reqColVisible(c[0])) return;
+    out.push({ id: c[0], group: c[1], grp: c[1] > 0 && c[1] !== lastGroup });
+    lastGroup = c[1];
+  });
+  return out;
+}
+function reqThead(cols) {
+  const labels = reqColLabels();
+  return cols.map(function (c) {
+    const lab = labels[c.id], help = lab[1];
+    const cls = (c.group > 0 ? 'num' : '') + (c.grp ? ' req-grp' : '');
+    let inner = lab[0];
+    if (help) inner += reqHelpMark(lab[0], help);
+    return '<th class="' + cls + '"' + (help ? ' title="' + esc(help) + '"' : '') + '>' + inner + '</th>';
+  }).join('');
+}
+function reqCell(id, r, full) {
+  const cacheable = (r.input || 0) + (r.cached || 0);
+  const hitTitle = cacheable
+    ? L('缓存命中 ', 'Cache hit ') + Number(r.cached || 0).toLocaleString('en-US') +
+      L(' / 可缓存输入 ', ' / cacheable input ') + Number(cacheable).toLocaleString('en-US')
+    : '';
+  const est = function (v) { return v === null || v === undefined ? '—' : '≈' + reqSecs(v); };
+  switch (id) {
+    case 'time': return '<td class="mono" title="' + full + '">' + reqTime(r.ts) + '</td>';
+    case 'app': return '<td><span class="req-app"><i class="req-dot"></i>Antigravity</span></td>';
+    case 'provider': return '<td><span class="req-prov" title="' + esc(REQ_PROVIDER_TITLE) + '">' + REQ_PROVIDER + '</span></td>';
+    case 'model': return '<td class="mono req-model" title="' + esc(r.model_label || r.model) + '">' + esc(r.model || '—') + '</td>';
+    case 'cost': return '<td class="num req-cost">' + reqMoney(r.cost) + '</td>';
+    case 'input': return '<td class="num" title="' + Number(r.input || 0).toLocaleString('en-US') + '">' + reqTok(r.input) + '</td>';
+    case 'output': return '<td class="num" title="' + Number(r.output || 0).toLocaleString('en-US') + '">' + reqTok(r.output) + '</td>';
+    case 'cached': return '<td class="num' + ((r.cached || 0) > 0 ? '' : ' is-nil') + '" title="' + hitTitle + '">' +
+      ((r.cached || 0) > 0 ? reqTok(r.cached) : '—') + '</td>';
+    case 'cacheWrite': return '<td class="num is-nil" title="' + esc(L('agy 不记录缓存写入', 'agy does not record cache writes')) + '">—</td>';
+    case 'hitRate': return '<td class="num' + (r.hit_rate === null ? ' is-nil' : '') + '" title="' + hitTitle + '">' + reqHit(r.hit_rate) + '</td>';
+    case 'speed': return '<td class="num">' + (r.speed === null || r.speed === undefined ? '<span class="is-nil">—</span>' : '≈' + reqSpeed(r.speed)) + '</td>';
+    case 'first': return '<td class="num">' + (r.first === null || r.first === undefined ? '<span class="is-nil">—</span>' : est(r.first)) + '</td>';
+    case 'total': return '<td class="num">' + (r.total === null || r.total === undefined ? '<span class="is-nil">—</span>' : est(r.total)) + '</td>';
+    case 'status': return '<td class="num"><span class="req-code">' + (r.status || 200) + '</span></td>';
+  }
+  return '<td></td>';
+}
+function reqLogRows(d, cols) {
   const rows = d.rows || [];
   if (!rows.length) {
-    return '<tr><td colspan="13" class="empty">' + L('这个窗口没有请求记录', 'No request records in this window') + '</td></tr>';
+    return '<tr><td colspan="' + cols.length + '" class="req-empty">' + L('这个窗口没有请求记录', 'No request records in this window') + '</td></tr>';
   }
-  return rows.map(r => {
-    const cacheable = (r.input || 0) + (r.cached || 0);
-    const hitTitle = cacheable ? (L('缓存命中 ', 'Cache hit ') + Number(r.cached || 0).toLocaleString('en-US') +
-      L(' / 可缓存输入 ', ' / cacheable input ') + Number(cacheable).toLocaleString('en-US')) : '';
-    const time = reqTime(r.ts), full = reqFullTime(r.ts);
-    return '<tr style="cursor:pointer" onclick="openConversation(\'' + esc(r.conv || '') + '\')">' +
-      '<td class="num mono" title="' + full + '">' + time + '</td>' +
-      '<td><span class="req-app"><i class="req-dot"></i>Antigravity</span></td>' +
-      '<td><span title="' + esc(REQ_PROVIDER_TITLE) + '">' + REQ_PROVIDER + '</span></td>' +
-      '<td class="mono"><span title="' + esc(r.model_label || r.model) + '">' + esc(r.model || '—') + '</span></td>' +
-      '<td class="num">' + reqMoney(r.cost) + '</td>' +
-      '<td class="num" title="' + Number(r.input || 0).toLocaleString('en-US') + '">' + reqTok(r.input) + '</td>' +
-      '<td class="num" title="' + Number(r.output || 0).toLocaleString('en-US') + '">' + reqTok(r.output) + '</td>' +
-      '<td class="num' + ((r.cached || 0) > 0 ? '' : ' muted') + '" title="' + hitTitle + '">' +
-        ((r.cached || 0) > 0 ? reqTok(r.cached) : '—') + '</td>' +
-      '<td class="num muted" title="' + L('agy 不记录缓存写入', 'agy does not record cache writes') + '">—</td>' +
-      '<td class="num' + (r.hit_rate === null ? ' muted' : '') + '" title="' + hitTitle + '">' + reqHit(r.hit_rate) + '</td>' +
-      '<td class="num">' + (r.speed === null || r.speed === undefined ? '—' : '≈' + reqSpeed(r.speed)) + '</td>' +
-      '<td class="num">' + (r.first === null || r.first === undefined ? '—' : '≈' + reqSecs(r.first)) + '</td>' +
-      '<td class="num">' + (r.total === null || r.total === undefined ? '—' : '≈' + reqSecs(r.total)) + '</td>' +
-    '</tr>';
+  return rows.map(function (r, i) {
+    const full = reqFullTime(r.ts);
+    const cells = cols.map(function (c) {
+      const html = reqCell(c.id, r, full);
+      return c.grp ? html.replace('class="', 'class="req-grp ') : html;
+    }).join('');
+    return '<tr class="req-row" onclick="reqOpenDetail(' + i + ')" title="' +
+      esc(L('点击查看请求详情', 'Click for request details')) + '">' + cells + '</tr>';
   }).join('');
 }
 function reqPager(d) {
   const pages = Math.max(1, d.pages || 1), total = d.total || 0;
-  const opts = [20, 50, 100].map(n =>
-    '<option value="' + n + '"' + (REQ.size === n ? ' selected' : '') + '>' +
-      L('每页 ' + n + ' 条', n + ' / page') + '</option>').join('');
+  const opts = [20, 50, 100].map(function (n) {
+    return '<option value="' + n + '"' + (REQ.size === n ? ' selected' : '') + '>' +
+      L('每页 ' + n + ' 条', n + ' / page') + '</option>';
+  }).join('');
   return '<div class="req-pager">' +
-    '<span class="muted">' + L('共 ' + total.toLocaleString('en-US') + ' 条', total.toLocaleString('en-US') + ' records') + '</span>' +
+    '<span>' + L('共 ' + total.toLocaleString('en-US') + ' 条', total.toLocaleString('en-US') + ' records') + '</span>' +
     '<select onchange="REQ.size=+this.value;REQ.page=1;loadRequests()">' + opts + '</select>' +
     '<div class="req-pager-gap"></div>' +
-    '<button class="req-nav" ' + (REQ.page <= 1 ? 'disabled' : '') + ' onclick="loadRequests(' + (REQ.page - 1) + ')" aria-label="' + L('上一页', 'Previous page') + '">‹</button>' +
+    '<button class="req-nav" ' + (REQ.page <= 1 ? 'disabled' : '') +
+      ' onclick="loadRequests(' + (REQ.page - 1) + ')" aria-label="' + L('上一页', 'Previous page') + '">‹</button>' +
     '<input class="req-pagein" type="number" min="1" max="' + pages + '" value="' + REQ.page + '"' +
       ' onchange="var n=parseInt(this.value,10);if(n>=1&&n<=' + pages + ')loadRequests(n)">' +
-    '<span class="muted">/ ' + pages + '</span>' +
-    '<button class="req-nav" ' + (REQ.page >= pages ? 'disabled' : '') + ' onclick="loadRequests(' + (REQ.page + 1) + ')" aria-label="' + L('下一页', 'Next page') + '">›</button>' +
+    '<span class="req-pages">/ ' + pages + '</span>' +
+    '<button class="req-nav" ' + (REQ.page >= pages ? 'disabled' : '') +
+      ' onclick="loadRequests(' + (REQ.page + 1) + ')" aria-label="' + L('下一页', 'Next page') + '">›</button>' +
     '</div>';
 }
 function reqStatsTable(kind, list) {
-  const head = kind === 'provider'
-    ? '<th>' + L('供应商', 'Provider') + '</th>'
-    : '<th>' + L('模型', 'Model') + '</th>';
-  const body = (list || []).map(m => {
+  const nameTh = kind === 'provider'
+    ? L('供应商', 'Provider')
+    : L('模型', 'Model');
+  const body = (list || []).map(function (m) {
     const name = kind === 'provider'
-      ? '<span title="' + esc(REQ_PROVIDER_TITLE) + '">' + esc(m.provider) + '</span>'
-      : '<span class="mono" title="' + esc(m.model) + '">' + esc(m.model) + '</span>';
+      ? '<span class="req-prov" title="' + esc(REQ_PROVIDER_TITLE) + '">' + esc(m.provider) + '</span>'
+      : '<span class="mono req-model" title="' + esc(m.model) + '">' + esc(m.model) + '</span>';
     return '<tr>' +
       '<td>' + name + '</td>' +
       '<td class="num">' + Number(m.requests || 0).toLocaleString('en-US') + '</td>' +
-      '<td class="num">' + reqMoney(m.cost) + '</td>' +
+      '<td class="num req-cost">' + reqMoney(m.cost) + '</td>' +
       '<td class="num" title="' + Number(m.tokens || 0).toLocaleString('en-US') + '">' + reqTok(m.tokens) + '</td>' +
       '<td class="num">' + reqHit(m.success_rate === undefined ? 100 : m.success_rate) + '</td>' +
-      '<td class="num">' + (m.speed === null || m.speed === undefined ? '—' : '≈' + reqSpeed(m.speed)) + '</td>' +
-      '<td class="num">' + (m.first_median_ms === null || m.first_median_ms === undefined ? '—' : '≈' + reqSecs(m.first_median_ms)) + '</td>' +
+      '<td class="num">' + (m.speed === null || m.speed === undefined ? '<span class="is-nil">—</span>' : '≈' + reqSpeed(m.speed)) + '</td>' +
+      '<td class="num">' + (m.first_median_ms === null || m.first_median_ms === undefined ? '<span class="is-nil">—</span>' : '≈' + reqSecs(m.first_median_ms)) + '</td>' +
       '</tr>';
-  }).join('') || '<tr><td colspan="7" class="empty">' + L('没有数据', 'No data') + '</td></tr>';
-  return '<div class="card" style="padding:4px 0 0"><div class="table-wrap"><table class="req-table"><thead><tr>' +
-    head +
+  }).join('') || '<tr><td colspan="7" class="req-empty">' + L('没有数据', 'No data') + '</td></tr>';
+  return '<div class="card req-card"><div class="table-wrap"><table class="req-table"><thead><tr>' +
+    '<th>' + nameTh + '</th>' +
     '<th class="num">' + L('请求数', 'Requests') + ' ↓</th>' +
     '<th class="num">' + L('成本', 'Cost') + '</th>' +
     '<th class="num">' + L('Tokens', 'Tokens') + '</th>' +
@@ -5501,16 +5702,122 @@ function reqStatsTable(kind, list) {
     '<th class="num">' + L('首字', 'TTFT') + '</th>' +
     '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
 }
+function reqOpenDetail(i) {
+  const r = ((REQ.data || {}).rows || [])[i];
+  if (!r) return;
+  REQ.detail = r; document.body.style.overflow = 'hidden'; renderRequests();
+  const drawer = document.querySelector('.req-drawer');
+  if (drawer) drawer.focus();
+}
+function reqCloseDetail() {
+  REQ.detail = null; document.body.style.overflow = ''; renderRequests();
+}
+function reqOpenConvFromDetail() {
+  const conv = REQ.detail && REQ.detail.conv;
+  reqCloseDetail();
+  if (conv) openConversation(conv);
+}
+function reqDetailRow(label, value, cls) {
+  return '<div class="req-drow"><dt>' + label + '</dt><dd' + (cls ? ' class="' + cls + '"' : '') + '>' + value + '</dd></div>';
+}
+function reqDetailHtml(r) {
+  const money = function (v) { return v === null || v === undefined ? '—' : '$' + Number(v).toFixed(4); };
+  const num = function (v) { return Number(v || 0).toLocaleString('en-US'); };
+  const basic = [
+    reqDetailRow(L('时间', 'Time'), esc(reqFullTime(r.ts))),
+    reqDetailRow(L('应用', 'App'), 'Antigravity'),
+    reqDetailRow(L('供应商', 'Provider'), REQ_PROVIDER),
+    reqDetailRow(L('模型', 'Model'), esc(r.model || '—'), 'mono'),
+  ];
+  if (r.request_model && r.request_model !== r.model) {
+    basic.push(reqDetailRow(L('请求模型', 'Requested model'), esc(r.request_model), 'mono'));
+  }
+  basic.push(reqDetailRow(L('请求 ID', 'Request ID'), esc(r.request_id || '—'), 'mono req-id'));
+  const tokens = [
+    reqDetailRow(L('新增输入', 'New input'), num(r.input)),
+    reqDetailRow(L('输出', 'Output'), num(r.output)),
+    reqDetailRow(L('缓存命中', 'Cache hit'), num(r.cached)),
+    reqDetailRow(L('缓存写入', 'Cache write'), num(r.cache_write)),
+  ];
+  const costs = [
+    reqDetailRow(L('新增输入', 'New input'), money(r.input_cost)),
+    reqDetailRow(L('输出', 'Output'), money(r.output_cost)),
+    reqDetailRow(L('缓存命中', 'Cache hit'), money(r.read_cost)),
+    reqDetailRow(L('缓存写入', 'Cache write'), money(r.write_cost)),
+    reqDetailRow(L('合计', 'Total'), esc(reqMoney(r.cost)), 'strong'),
+  ];
+  let speedText = '—';
+  if (r.speed !== null && r.speed !== undefined) speedText = '≈' + reqSpeed(r.speed);
+  else if ((r.output || 0) < 200) speedText = L('输出不足 200 token，不估速', 'Under 200 output tokens, not estimated');
+  const perf = [
+    reqDetailRow(L('速度', 'Speed'), speedText),
+    reqDetailRow(L('首字', 'TTFT'), r.first === null || r.first === undefined ? '—' : '≈' + reqSecs(r.first),
+      r.first === null || r.first === undefined ? 'mono nil' : 'mono'),
+    reqDetailRow(L('总耗时', 'Duration'), r.total === null || r.total === undefined ? '—' : '≈' + reqSecs(r.total),
+      r.total === null || r.total === undefined ? 'mono nil' : 'mono'),
+  ];
+  const sec = function (title, rows) {
+    return '<section class="req-dsec"><h3>' + title + '</h3><dl class="req-dlist">' + rows.join('') + '</dl></section>';
+  };
+  return '<div class="req-drawer-bg" onclick="reqCloseDetail()"></div>' +
+    '<aside class="req-drawer" tabindex="-1" role="dialog" aria-modal="true">' +
+      '<div class="req-drawer-head"><div><div class="req-drawer-t">' + L('请求详情', 'Request details') + '</div>' +
+        '<div class="req-drawer-sub">' + esc(r.model || '') + ' · ' + esc(reqFullTime(r.ts)) + '</div></div>' +
+        '<button class="req-x" onclick="reqCloseDetail()" aria-label="' + L('关闭', 'Close') + '">✕</button></div>' +
+      '<div class="req-drawer-body">' +
+        sec(L('基本信息', 'Basics'), basic) + sec(L('Tokens', 'Tokens'), tokens) +
+        sec(L('成本', 'Cost'), costs) + sec(L('性能', 'Performance'), perf) +
+      '</div>' +
+      '<div class="req-drawer-foot">' +
+        '<button class="req-btn" onclick="reqCloseDetail()">' + L('关闭', 'Close') + '</button>' +
+        '<button class="req-btn req-btn-primary" onclick="reqOpenConvFromDetail()">' + L('打开会话', 'Open conversation') + '</button>' +
+      '</div>' +
+    '</aside>';
+}
+function toggleReqCols(ev) {
+  if (ev) ev.stopPropagation();
+  const menu = $('#reqColMenu');
+  if (menu) menu.classList.toggle('open');
+}
+function closeReqCols() {
+  const menu = $('#reqColMenu');
+  if (menu) menu.classList.remove('open');
+}
+document.addEventListener('click', function () { closeReqCols(); });
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape') {
+    if (REQ.detail) reqCloseDetail();
+    closeReqCols();
+  }
+});
+function reqColMenuHtml() {
+  const labels = reqColLabels();
+  return REQ_COLS.map(function (c) {
+    const id = c[0], locked = id === 'time';
+    return '<label class="req-colitem' + (locked ? ' locked' : '') + '">' +
+      '<input type="checkbox" ' + (reqColVisible(id) ? 'checked' : '') + (locked ? ' disabled' : '') +
+      ' onchange="setReqCol(\'' + id + '\',this.checked)"> <span>' + labels[id][0] + '</span></label>';
+  }).join('');
+}
 function renderRequests() {
   reqSyncText();
+  if (!REQ.cols) REQ.cols = reqColsLoad();
   const d = REQ.data || { rows: [], stats: {}, model_stats: [], provider_stats: [], pages: 1, total: 0, model_options: [] };
   const total = d.total || 0;
-  const modelOpts = (d.model_options || []).map(m =>
-    '<option value="' + esc(m.id) + '"' + (REQ.model === m.id ? ' selected' : '') + '>' + esc(m.label) + '</option>').join('');
+  const cols = reqVisibleCols();
+  const modelOpts = (d.model_options || []).map(function (m) {
+    return '<option value="' + esc(m.id) + '"' + (REQ.model === m.id ? ' selected' : '') + '>' + esc(m.label) + '</option>';
+  }).join('');
   const rangeOpts = [[1, L('今天', 'Today')], [7, L('近 7 天', 'Last 7 days')], [30, L('近 30 天', 'Last 30 days')], [0, L('全部', 'All time')]]
-    .map(x => '<option value="' + x[0] + '"' + (REQ.days === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('');
+    .map(function (x) {
+      return '<option value="' + x[0] + '"' + (REQ.days === x[0] ? ' selected' : '') + '>' + x[1] + '</option>';
+    }).join('');
+  const statusOpts = '<option value="">' + L('全部状态码', 'All status codes') + '</option>' +
+    '<option value="200"' + (String(REQ.status) === '200' ? ' selected' : '') + '>200</option>';
   const rangeLabel = REQ.days === 0 ? L('全部时间', 'all time') : L('近 ' + REQ.days + ' 天', 'last ' + REQ.days + ' days');
-  const tabs = '<div class="seg" style="margin-bottom:12px">' +
+  const stats = d.stats || {};
+  const speedTxt = stats.avg_speed ? '≈' + Math.round(stats.avg_speed) + 'tok/s' : '—';
+  const tabs = '<div class="req-tabs">' +
     reqTab('logs', L('请求日志', 'Request Logs'), total) +
     reqTab('providers', L('供应商', 'Providers'), (d.provider_stats || []).length) +
     reqTab('models', L('模型', 'Models'), (d.model_stats || []).length) +
@@ -5521,42 +5828,41 @@ function renderRequests() {
   } else if (REQ.tab === 'models') {
     body = reqStatsTable('model', d.model_stats);
   } else {
-    body = '<div class="toolbar" style="margin:0 0 10px">' +
-        '<select onchange="REQ.model=this.value;REQ.page=1;loadRequests()">' +
-          '<option value="">' + L('全部模型', 'All models') + '</option>' + modelOpts + '</select>' +
-        '<select onchange="REQ.days=+this.value;REQ.page=1;loadRequests()">' + rangeOpts + '</select>' +
-        '<button onclick="loadRequests(REQ.page)">' + L('刷新', 'Refresh') + '</button>' +
-        '<span class="muted" style="margin-left:auto;font-size:12px">' +
-          L('窗口 ' + rangeLabel + ' · 已估速度 ' + (d.stats && d.stats.avg_speed ? '≈' + Math.round(d.stats.avg_speed) + ' tok/s' : '—') +
-            ' · 命中率 ' + reqHit(d.stats ? d.stats.avg_hit : null),
-            'window ' + rangeLabel + ' · estimated speed ' + (d.stats && d.stats.avg_speed ? '≈' + Math.round(d.stats.avg_speed) + ' tok/s' : '—') +
-            ' · hit rate ' + reqHit(d.stats ? d.stats.avg_hit : null)) +
-        '</span>' +
+    body = '<div class="req-bar">' +
+        '<div class="req-bar-filters">' +
+          '<select class="req-sel" onchange="REQ.model=this.value;REQ.page=1;loadRequests()">' +
+            '<option value="">' + L('全部模型', 'All models') + '</option>' + modelOpts + '</select>' +
+          '<select class="req-sel" onchange="REQ.days=+this.value;REQ.page=1;loadRequests()">' + rangeOpts + '</select>' +
+          '<select class="req-sel" onchange="REQ.status=this.value;REQ.page=1;loadRequests()">' + statusOpts + '</select>' +
+        '</div>' +
+        '<div class="req-bar-right">' +
+          '<span class="req-sum">' + esc(L('窗口 ' + rangeLabel, 'window ' + rangeLabel)) + '</span>' +
+          '<span class="req-sum"><b>' + speedTxt + '</b> ' + L('已估速度', 'est. speed') + '</span>' +
+          '<span class="req-sum"><b>' + reqHit(stats.avg_hit) + '</b> ' + L('命中率', 'hit rate') + '</span>' +
+          '<div class="req-colpick">' +
+            '<button class="req-btn" onclick="toggleReqCols(event)" aria-haspopup="true">' +
+              '<span class="req-colicons">☰</span>' + L('显示的列', 'Columns') + '</button>' +
+            '<div class="req-colmenu" id="reqColMenu">' + reqColMenuHtml() + '</div>' +
+          '</div>' +
+          '<button class="req-btn req-btn-primary" onclick="loadRequests(REQ.page)">' + L('刷新', 'Refresh') + '</button>' +
+        '</div>' +
       '</div>' +
-      '<div class="card" style="padding:4px 0 0"><div class="table-wrap"><table class="req-table"><thead><tr>' +
-        '<th>' + L('时间', 'Time') + '</th>' +
-        '<th>' + L('应用', 'App') + '</th>' +
-        '<th>' + L('供应商', 'Provider') + '</th>' +
-        '<th>' + L('模型', 'Model') + '</th>' +
-        '<th class="num">' + L('成本', 'Cost') + '</th>' +
-        '<th class="num">' + L('新增输入', 'New input') + '</th>' +
-        '<th class="num">' + L('输出', 'Output') + '</th>' +
-        '<th class="num">' + L('缓存命中', 'Cache hit') + '</th>' +
-        '<th class="num" title="' + esc(L('agy 不记录缓存写入', 'agy does not record cache writes')) + '">' + L('缓存写入', 'Cache write') + '</th>' +
-        '<th class="num" title="' + esc(REQ_HIT_HELP + '\n' + REQ_HIT_BODY) + '">' + L('命中率', 'Hit rate') + reqHelpMark(REQ_HIT_HELP, REQ_HIT_BODY) + '</th>' +
-        '<th class="num" title="' + esc(REQ_SPEED_HELP) + '">' + L('速度', 'Speed') + reqHelpMark(L('速度怎么算', 'How speed is calculated'), REQ_SPEED_HELP) + '</th>' +
-        '<th class="num" title="' + esc(REQ_TTFT_HELP) + '">' + L('首字', 'TTFT') + reqHelpMark(L('首字时间', 'Time to first token'), REQ_TTFT_HELP) + '</th>' +
-        '<th class="num" title="' + esc(REQ_DUR_HELP) + '">' + L('总耗时', 'Duration') + '</th>' +
-        '</tr></thead><tbody>' + reqLogRows(d) + '</tbody></table></div>' + reqPager(d) + '</div>';
+      '<div class="card req-card"><div class="table-wrap ' + (REQ.detail ? 'has-drawer' : '') + '">' +
+        '<table class="req-table"><thead><tr>' + reqThead(cols) + '</tr></thead>' +
+        '<tbody>' + reqLogRows(d, cols) + '</tbody></table>' +
+        reqPager(d) + '</div>' +
+      '</div>';
   }
+  const y = window.scrollY;
   $('#page-requests').innerHTML =
     '<div class="am-dash-head">' +
       '<div><h1 class="am-page-title">' + L('请求日志', 'Request Logs') + '</h1>' +
         '<div class="am-page-sub">' + L('逐请求账本 · 来自 agy 会话日志 · 一条模型请求一行',
           'Per-request ledger · from the agy session log · one row per model request') + '</div></div>' +
-      '<div class="am-head-actions"><button class="am-btn-primary" onclick="loadRequests(REQ.page)">' + L('刷新', 'Refresh') + '</button></div>' +
     '</div>' + tabs + body +
-    (REQ.tab === 'logs' ? '<div class="notice">' + esc(REQ_NOTE) + '</div>' : '');
+    (REQ.tab === 'logs' ? '<div class="req-note">' + esc(REQ_NOTE) + '</div>' : '') +
+    (REQ.detail ? reqDetailHtml(REQ.detail) : '');
+  window.scrollTo(0, y);
 }
 
 /* ============================== 用量统计 ============================== */
@@ -8090,26 +8396,39 @@ def _load_agy_conv_requests(path: str):
     for step, ts, inp, out, cached_tokens in events:
         model, first, latency = generations.get(step, ("", None, None))
         pin, pout, pcache = _model_price(model or "")
-        cost = (inp * pin + out * pout + cached_tokens * pcache) / 1_000_000.0
+        input_cost = inp * pin / 1_000_000.0
+        output_cost = out * pout / 1_000_000.0
+        read_cost = cached_tokens * pcache / 1_000_000.0
+        write_cost = 0.0
+        cost = input_cost + output_cost + read_cost + write_cost
         cacheable = inp + cached_tokens
         hit = round(cached_tokens / cacheable * 100.0, 1) if cacheable > 0 else None
         speed = None
         if latency is not None and latency >= 1000 and out >= 200:
             speed = round(out / (latency / 1000.0), 1)
+        label = model_label(model) if model else "未知模型"
         rows.append({
             "ts": int(ts),
+            "request_id": "agy:%s:%s" % (conv, step),
+            "status": 200,
             "model": model,
-            "model_label": model_label(model) if model else "未知模型",
+            "model_label": label,
+            "request_model": label if label != model else "",
             "input": inp,
             "output": out,
             "cached": cached_tokens,
-            "cache_write": None,
+            "cache_write": 0,
             "cost": round(cost, 6),
+            "input_cost": round(input_cost, 6),
+            "output_cost": round(output_cost, 6),
+            "read_cost": round(read_cost, 6),
+            "write_cost": 0.0,
             "hit_rate": hit,
             "speed": speed,
             "first": first,
             "total": latency,
             "conv": conv,
+            "step": step,
             "project": "",
         })
     rows.sort(key=lambda r: r["ts"], reverse=True)
@@ -8148,7 +8467,8 @@ def _req_aggregate(rows) -> dict:
     }
 
 
-def agy_request_log(days: int = 7, page: int = 1, size: int = 50, model: str = "") -> dict:
+def agy_request_log(days: int = 7, page: int = 1, size: int = 50, model: str = "",
+                    status: int = 0) -> dict:
     """逐请求日志（时间倒序）：token/成本来自会话日志，首字与总耗时来自原生库精确字段。"""
     days = max(0, min(3650, int(days)))
     size = max(1, min(500, int(size)))
@@ -8176,6 +8496,8 @@ def agy_request_log(days: int = 7, page: int = 1, size: int = 50, model: str = "
     models = sorted({r["model"] for r in rows if r["model"]})
     if model:
         rows = [r for r in rows if r["model"] == model]
+    if status:
+        rows = [r for r in rows if r.get("status") == status]
     rows.sort(key=lambda r: r["ts"], reverse=True)
     total = len(rows)
     pages = max(1, (total + size - 1) // size)
@@ -8206,7 +8528,8 @@ def agy_request_log(days: int = 7, page: int = 1, size: int = 50, model: str = "
                            hint=_REQ_PROVIDER_HINT)]
     return {
         "ok": True, "days": days, "page": page, "size": size, "pages": pages,
-        "total": total,
+        "total": total, "status": status,
+        "status_options": [200],
         "models": models,
         "model_options": [{"id": m["model"], "label": m["model_label"]}
                           for m in model_stats if m["model"]],
@@ -9537,8 +9860,12 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                     size = max(1, min(500, int(qs.get("size", "50"))))
                 except ValueError:
                     days, page, size = 7, 1, 50
+                try:
+                    status = int(qs.get("status") or 0)
+                except ValueError:
+                    status = 0
                 self._json(agy_request_log(days=days, page=page, size=size,
-                                           model=(qs.get("model") or "").strip()))
+                                           model=(qs.get("model") or "").strip(), status=status))
             elif path.path == "/api/usage":
                 qs = dict(urllib.parse.parse_qsl(path.query or ""))
                 hours = 0

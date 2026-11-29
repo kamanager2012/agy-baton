@@ -116,7 +116,13 @@ class RequestLogTest(unittest.TestCase):
         self.assertEqual(newest["total"], 7000)
         self.assertAlmostEqual(newest["speed"], round(400 / 7.0, 1), delta=1)
         self.assertEqual(newest["conv"], "aaaaaaaa-1111-4111-8111-111111111111")
-        self.assertIsNone(newest["cache_write"])
+        self.assertEqual(newest["request_id"],
+                         "agy:aaaaaaaa-1111-4111-8111-111111111111:1")
+        self.assertEqual(newest["status"], 200)
+        self.assertEqual(newest["cache_write"], 0)
+        self.assertEqual(newest["request_model"], agy.model_label(newest["model"]))
+        parts = newest["input_cost"] + newest["output_cost"] + newest["read_cost"] + newest["write_cost"]
+        self.assertAlmostEqual(parts, newest["cost"], places=5)
         self.assertEqual((older["first"], older["total"]), (2500, 4300))
         self.assertIsNone(older["speed"])            # 输出不足 200 token 不估速度
         self.assertEqual(out["provider_stats"][0]["provider"], "Antigravity · 会话日志")
@@ -158,6 +164,18 @@ class RequestLogTest(unittest.TestCase):
         everything = agy.agy_request_log(days=0, page=1, size=10)
         self.assertEqual(everything["total"], 4)
         self.assertEqual(len(everything["model_stats"]), 3)
+
+    def test_status_is_recorded_as_200(self):
+        # 会话日志导入的行和 cc-switch 一样记成 200，状态码列/筛选才有值。
+        build_case(self.root, "eeeeeeee-5555-4555-8555-555555555555", [
+            (0, NOW - 120, 100, 300, 400, "gemini-4-neon", 1000, 2000),
+        ])
+        out = agy.agy_request_log(days=1, page=1, size=10, status=200)
+        self.assertEqual(out["total"], 1)
+        self.assertEqual(out["status"], 200)
+        self.assertEqual(out["status_options"], [200])
+        self.assertEqual(out["rows"][0]["status"], 200)
+        self.assertEqual(agy.agy_request_log(days=1, page=1, size=10, status=500)["total"], 0)
 
     def test_missing_transcript_and_db_fallback(self):
         out = agy.agy_request_log(days=0, page=1, size=10)

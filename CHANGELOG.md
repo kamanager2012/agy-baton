@@ -5,6 +5,16 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.0.4（请求日志补齐详情与状态码，前端整体视觉整理）
+
+- 请求日志补上 cc-switch 有的最后几样：点一行弹出「请求详情」（基本信息 / Tokens / 成本拆分 /
+  性能，含请求 ID `agy:<会话>:<步>` 和「打开会话」按钮）、状态码列（会话日志行按 200 记录，
+  默认隐藏）、状态码筛选、以及「显示的列」开关（勾选结果记在本地，时间列锁死）。
+- 性能那一块直接用原生库的毫秒首字 / 流式耗时，不再只是表格里一个数。
+- 前端整体过了一轮视觉：重做主题变量（修掉深浅两套里失效的语义色自引用、提高暗色对比度）、
+  卡片 / 按钮 / 表格悬停与焦点态统一，请求日志页换成页签 + 工具栏 + 分组列分隔 + 骨架屏 +
+  抽屉式详情；中英双语截图同步更新（总计 257 个测试）。
+
 ### 1.0.3（请求日志：按 cc-switch 用量页重做逐请求账本）
 
 - 「请求日志」页按 cc-switch 用量页的形态重做：顶部「请求日志 / 供应商 / 模型」三个页签（带计数），
