@@ -5,6 +5,17 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.3.3（账号页两种额度模式分离 + herdr 重启竞态修复）
+
+- 账号页：
+  - 「模型」模式只显示 2 条模型额度条，「池」模式只显示 4 条 5H/周池条，不再互相混入；不可用账号同样处理；模型数据暂未取到时显示「模型额度刷新中…」占位，不再拿池子数据冒充模型条。
+  - 工具栏精简为一行：移除搜索框、分组/标签筛选和常驻档位 chip；「导出」「检测资格」收进右侧「⋯」；档位筛选只在非零档位超过 1 个时出现，零值状态 chip 自动隐藏。
+  - 卡片和列表的最近使用时间改为单行显示。
+- 重启 agy 会话：
+  - 修复 herdr 原地重启竞态：等待 pane 回到 shell 且 herdr 释放旧 agent 状态后再调用 `agent start`，失败自动重试 3 次。
+  - 「全部重启」不再把 herdr/tmux 中重启失败的 PID 当裸终端另开新窗口；失败会通过 API 和 UI 明确提示，裸终端仍按原逻辑新开窗口续接。
+- 测试增至 308；新增 herdr 重启竞态/失败回退、模型/池模式隔离和工具栏契约用例。
+
 ### 1.3.2（生产失败链加固 + 账号页 5H/周进度条）
 
 - 生产失败链加固（审计 S1–S8）：
