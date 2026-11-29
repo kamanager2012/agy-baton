@@ -55,7 +55,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = "1.1.3"
+VERSION = "1.2.0"
 STARTED_AT = time.time()
 TOKEN_HEADER = "X-Agy-Switch-Token"
 

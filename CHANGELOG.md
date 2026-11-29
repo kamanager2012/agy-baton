@@ -5,6 +5,16 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.2.0（公开正式发布：「不反代的安全 agy 换号器」）
+
+- 公开正式发布：运行代码与 1.1.3 一致，变化集中在定位与文档。
+- README 中英双语重写并重排：新增「为什么风险低」（官方换号器式做法、与反代 / 中转方案的对比、
+  边界说明）、能力概览表、界面预览、最短安装路径与安装方式表、8 条常见问题；顶部改为居中
+  Hero（release 徽章 + 锚点导航），GitHub 仓库简介同步更新。
+- 新增 `docs/launch/` 发布物料：GitHub Release 公告（中英）、V2EX / 即刻 / X / Show HN 社区帖草稿、
+  发布清单与统一宣传口径。
+- 切号续接、额度、请求日志、自动切号等运行行为不变。
+
 ### 1.1.3（删除确认改成贴着按钮的弹层）
 
 - 删除账号原来用浏览器原生 `confirm()`：弹窗位置由浏览器决定，跟被点的卡片/按钮完全脱节。

@@ -16,6 +16,12 @@ The documentation is split into usage, design, and audit layers. The main user-f
 | [SECURITY.md](../SECURITY.md) | 信任边界、漏洞报告 |
 | [NOTICE.md](../NOTICE.md) | 第三方来源与许可边界 |
 
+## 发布 / Launch
+
+| 文档 | 内容 |
+| --- | --- |
+| [docs/launch/](launch/README.md) | v1.2.0 发布清单、公告（中英）、社区帖草稿与统一口径 |
+
 ## 截图 / Screenshots
 
 `docs/screenshots/{zh,en}/` 下的仪表盘、账号、请求日志、用量、设置五页截图均由
