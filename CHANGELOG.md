@@ -5,6 +5,14 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.3.1（安装脚本与文档小修）
+
+- `install.sh --help` 不再把脚本头部的 shell 代码行一起打印出来。
+- 全新安装后的版本探测设置 `PYTHONDONTWRITEBYTECODE=1`，安装目录不再多出 `__pycache__`。
+- 从 1.2.x 单文件安装迁移后执行 `--rollback` 时清理不再使用的应用目录，避免留下孤儿文件。
+- `--sha256` 不再要求系统有 `sha256sum`（摘要由 Python 计算）。
+- NOTICE 的英文摘要同步多文件包描述。
+
 ### 1.3.0（多文件包结构：`agy_switch/` + 启动器）
 
 - 从单文件 `agy_switch.py` 重构为真正的多文件包：`agy_switch/`（`core` / `util` / `state` /
