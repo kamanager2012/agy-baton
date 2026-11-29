@@ -1,11 +1,18 @@
-# agy-switch — one-command account switching for Antigravity CLI
+<div align="center">
 
+# agy-switch
+
+**One-command switching for Antigravity CLI (`agy`) accounts — switching and resuming the previous conversation are a single action.**
+
+[![GitHub release](https://img.shields.io/github/v/release/kamanager2012/agy-switch?color=blue&label=release)](https://github.com/kamanager2012/agy-switch/releases)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
 [![Tests: 280](https://img.shields.io/badge/tests-280%20passing-brightgreen.svg)](#development--tests)
 [![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#compatibility--limits)
 
-> 中文文档：[README.md](README.md)
+[Quick start](#quick-start) · [Features](#features) · [Screenshots](#screenshots) · [FAQ](#faq) · [Common commands](#common-commands) · [中文](README.md) · [Changelog](CHANGELOG.md)
+
+</div>
 
 A local manager for multiple [Antigravity CLI](https://antigravity.google) (`agy`) accounts:
 **switching accounts and resuming the previous conversation is one continuous action**, plus quota
@@ -41,6 +48,15 @@ when you juggle accounts or run out of quota.
 4. Writes touch only credential files and the account library: no process injection, no proxying.
 
 ## Features
+
+| Capability | What you get |
+| --- | --- |
+| **Switch + resume** | `use` swaps the credential and then `exec`s `agy --continue` — one action; `--restart` takes over old windows |
+| **Account library** | Adopt / OAuth-add / import from cc-switch and Antigravity-Manager / groups & tags / export & restore |
+| **Quota & eligibility** | 5-hour + weekly pools, per-model quota, reset countdowns, account eligibility pre-check |
+| **Ledger & monitoring** | Per-request log, token usage, cost estimates, usage analytics, single-line status |
+| **Automation** | Auto-switch policies, MCP tools, parallel instances, desktop client window |
+| **Ops & security** | Loopback-only listener + session token, backup / rollback, release check, CN/EN UI |
 
 - **One-command switching** — CLI (`agy-switch use`), local Web UI, and desktop client window
   (card / list views).
@@ -94,22 +110,41 @@ when you juggle accounts or run out of quota.
 - No binary patching, no request-path hooks, no TTFT / payload capture.
 - No data upload; no account sharing, no relay service.
 
+## Screenshots
+
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/screenshots/en/accounts.png" alt="Accounts: card / list views, groups and tags, switching and details" width="430"><br>Accounts: card / list views</td>
+<td align="center" width="50%"><img src="docs/screenshots/en/requests.png" alt="Request log: per-request ledger with filters and estimated account attribution" width="430"><br>Request logs: per-request ledger</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/en/usage.png" alt="Usage: trends, model share, project ranking" width="430"><br>Usage analytics</td>
+<td align="center"><img src="docs/screenshots/en/settings.png" alt="Settings: language, auto-switch, parallel profiles, backup and self-check" width="430"><br>Settings & ops</td>
+</tr>
+</table>
+
+Screenshots are generated from synthetic data by `python3 tools/screenshots.py` and can be reproduced; Chinese UI is under [docs/screenshots/zh](docs/screenshots/zh).
+
 ## Quick start
 
 **Requirements:** Linux or WSL, Python 3.9+, `agy` installed and logged in at least once.
 
-```bash
-git clone https://github.com/kamanager2012/agy-switch.git
-cd agy-switch
+Shortest path (install, adopt the current login, switch once):
 
-./install.sh                 # CLI only  → ~/.local/bin/agy-switch
-./install.sh --systemd       # + Web UI service on 127.0.0.1:3799 (starts on boot)
-./install.sh --desktop       # CLI + service + desktop / Start-Menu launcher
-./install.sh --all           # CLI + service + desktop launcher
-./install.sh --upgrade       # backup old binary → restart → health check; auto-rollback on failure
-./install.sh --rollback      # restore the previous binary
-./install.sh --uninstall     # remove the tool (keeps data); add --purge --yes to delete data
+```bash
+git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
+./install.sh --all
+agy-switch doctor && agy-switch import
 ```
+
+| Install option | Command | What you get |
+| --- | --- | --- |
+| CLI only | `./install.sh` | `~/.local/bin/agy-switch` |
+| CLI + Web UI service | `./install.sh --systemd` | `127.0.0.1:3799`, starts on boot |
+| CLI + service + launcher | `./install.sh --desktop` / `--all` | Desktop / Start-Menu icons |
+| Upgrade | `./install.sh --upgrade` | Backup old binary → restart → health check; auto-rollback on failure |
+| Rollback | `./install.sh --rollback` | Restore the previous binary |
+| Uninstall | `./install.sh --uninstall` | Remove the tool, keep data (`--purge --yes` deletes data) |
 
 First run:
 
@@ -274,6 +309,56 @@ See [SECURITY.md](SECURITY.md) for the threat model and vulnerability reporting.
 | Upgrade failed | `./install.sh --rollback`; check `/healthz` and the journal |
 
 More investigation notes: [docs/audit](docs/audit).
+
+## FAQ
+
+**Do I risk a ban because of reverse-proxying?**
+
+No reverse proxy is involved: the tool never forwards or intercepts `agy` model requests. It only
+atomically replaces the local credential file so the next `agy` process starts with the new account —
+and it does no account sharing or relay. Multi-account switching is still subject to Google's terms
+and account risk checks; use at your own risk. That is exactly why this project refuses to proxy.
+
+**How does this relate to cc-switch / Antigravity-Manager?**
+
+It is an independent project with no code dependency. You can adopt their account libraries via
+`import-ccswitch` / `import-am`. They focus on multi-tool configuration switching or protocol
+proxying; this tool only does agy account switching + conversation resume, and explicitly avoids
+reverse proxying (third-party attribution in [NOTICE.md](NOTICE.md)).
+
+**Does switching lose the current conversation?**
+
+No. Conversation history is not bound to an account; in an interactive terminal `agy-switch use`
+directly `exec`s `agy --continue`, resuming the most recent conversation by default, and
+`--conversation <ID>` picks a specific one. Already-running windows keep their old account until restarted.
+
+**Windows / macOS?**
+
+Linux and WSL. On Windows use WSL; desktop / Start-Menu shortcuts can be installed. macOS is
+untested and out of scope.
+
+**Any data collection or upload?**
+
+None. No telemetry, no cloud; credentials only move between this machine and Google's OAuth
+endpoints; the Web UI listens on loopback only.
+
+**Are the cost and account columns in the request log accurate?**
+
+Tokens and latency come from agy's local conversation logs; costs are estimated at public API
+prices; the account column is estimated from this tool's switch history (session logs do not record
+accounts, and external switches cannot be attributed). These are observations, not proxy
+measurements — marked with ≈ in the UI.
+
+**Can I run several accounts at the same time?**
+
+Yes. `agy-switch run <account> -- <agy args>` together with `agy-switch profile` runs parallel
+instances in isolated `--gemini_dir`s; switching the default account does not affect them.
+
+**What if quota / logs stop working after an agy upgrade?**
+
+Quota APIs, log formats and the credential shape are reverse-engineered. Run `agy-switch doctor`
+after upgrading agy; unparseable conversation files are skipped and counted instead of breaking the
+page, and updates may be needed.
 
 ## Development & tests
 

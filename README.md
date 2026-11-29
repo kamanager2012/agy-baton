@@ -1,11 +1,18 @@
-# agy-switch — Antigravity CLI 订阅账号一键切换
+<div align="center">
 
+# agy-switch
+
+**Antigravity CLI（`agy`）多账号一键切换 —— 切号 + 续接上一段对话，是一个动作。**
+
+[![GitHub release](https://img.shields.io/github/v/release/kamanager2012/agy-switch?color=blue&label=release)](https://github.com/kamanager2012/agy-switch/releases)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
 [![Tests: 280](https://img.shields.io/badge/tests-280%20passing-brightgreen.svg)](#开发与测试)
-[![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#兼容性)
+[![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#兼容性与限制)
 
-> English documentation: [README.en.md](README.en.md)
+[快速开始](#快速开始) · [功能特性](#功能特性) · [界面预览](#界面预览) · [常见问题](#常见问题) · [常用命令](#常用命令) · [English](README.en.md) · [更新日志](CHANGELOG.md)
+
+</div>
 
 多账号管理 [Antigravity CLI](https://antigravity.google)（`agy`）的本地工具：**切号 + 续接上一段对话是一个连续动作**，
 附带额度监控、token 用量账本、自动切号、单行状态、MCP 和可选的本地 Web UI。
@@ -33,6 +40,15 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
 4. 所有写操作只碰凭据文件与账号库，不注入进程、不代理请求。
 
 ## 功能特性
+
+| 能力 | 说明 |
+| --- | --- |
+| **切号 + 续接** | `use` 切号后直接 `exec agy --continue`，一个动作完成；`--restart` 可抢占旧窗口 |
+| **账号库** | 收录 / OAuth 添加 / 从 cc-switch、Antigravity-Manager 导入 / 分组标签 / 导出恢复 |
+| **额度与资格** | 5 小时 + 周额度池、模型级额度、重置倒计时、账号资格预检 |
+| **账本与监控** | 逐请求日志、token 用量、成本估算、用量统计、单行状态 |
+| **自动化** | 自动切号策略、MCP 工具、并行实例、桌面客户端窗口 |
+| **运维与安全** | 回环监听 + 会话令牌、备份 / 回滚、新版本检查、中英双语 |
 
 - **一键切换**：CLI（`agy-switch use`）、本地 Web UI 与桌面客户端窗口（卡片 / 列表双视图）。
 - **桌面客户端**：`agy-switch app` 用浏览器 `--app` 模式开独立窗口（无地址栏、任务栏图标、Alt-Tab），
@@ -72,22 +88,41 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
 - 不修改 agy 二进制、不注入请求路径、不做 TTFT / payload 抓取。
 - 不上传任何数据；没有账号共享、没有中转站。
 
+## 界面预览
+
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/screenshots/zh/accounts.png" alt="账号页：卡片 / 列表双视图、分组标签、切换与详情" width="430"><br>账号：卡片 / 列表双视图</td>
+<td align="center" width="50%"><img src="docs/screenshots/zh/requests.png" alt="请求日志：逐请求账本、筛选与账号归属估算" width="430"><br>请求日志：逐请求账本</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/zh/usage.png" alt="用量统计：趋势、模型占比、项目排行" width="430"><br>用量统计</td>
+<td align="center"><img src="docs/screenshots/zh/settings.png" alt="设置：语言、自动切号、并行实例、备份与自检" width="430"><br>设置与运维</td>
+</tr>
+</table>
+
+截图由 `python3 tools/screenshots.py` 用合成数据生成，可复现；英文界面见 [docs/screenshots/en](docs/screenshots/en)。
+
 ## 快速开始
 
 **要求**：Linux 或 WSL，Python 3.9+，已安装并登录过 `agy`。
 
-```bash
-git clone https://github.com/kamanager2012/agy-switch.git
-cd agy-switch
+最短路径（装好、收录账号、切一次）：
 
-./install.sh                 # 只装命令行 → ~/.local/bin/agy-switch
-./install.sh --systemd       # 额外安装 Web UI 服务（127.0.0.1:3799，开机自启）
-./install.sh --desktop       # 命令行 + 服务 + 桌面/开始菜单启动器
-./install.sh --all           # 命令行 + 服务 + 桌面启动器
-./install.sh --upgrade       # 升级：备份旧二进制 → 重启服务 → 健康检查，失败自动回滚
-./install.sh --rollback      # 回滚到上一版二进制
-./install.sh --uninstall     # 卸载（保留数据）；加 --purge --yes 连数据一起删
+```bash
+git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
+./install.sh --all
+agy-switch doctor && agy-switch import
 ```
+
+| 安装方式 | 命令 | 得到什么 |
+| --- | --- | --- |
+| 只要命令行 | `./install.sh` | `~/.local/bin/agy-switch` |
+| 命令行 + Web UI 服务 | `./install.sh --systemd` | 额外 `127.0.0.1:3799`，开机自启 |
+| 命令行 + 服务 + 桌面启动器 | `./install.sh --desktop` / `--all` | 桌面 / 开始菜单图标 |
+| 升级 | `./install.sh --upgrade` | 备份旧二进制 → 重启 → 健康检查，失败自动回滚 |
+| 回滚 | `./install.sh --rollback` | 回到上一版二进制 |
+| 卸载 | `./install.sh --uninstall` | 移除工具，保留数据（`--purge --yes` 连数据一起删） |
 
 首次使用：
 
@@ -244,6 +279,47 @@ systemctl --user restart agy-switch-ui.service
 | 升级失败 | `./install.sh --rollback`；检查 `/healthz` 与 journal |
 
 更多排查记录见 [docs/audit](docs/audit)。
+
+## 常见问题
+
+**会不会因为反向代理被 Google 风控 / 封号？**
+
+不会走反代：本工具不转发、不截获 agy 的模型请求，只原子替换本地凭据文件，让下一个 agy 进程用新账号启动；
+也不做账号共享、中转站。多账号切换本身仍受 Google 服务条款和账号风控约束，风险由使用者承担 —— 这是本工具
+明确不做反向代理的原因。
+
+**和 cc-switch / Antigravity-Manager 是什么关系？**
+
+独立项目，没有代码依赖。添加账号时可用 `import-ccswitch` / `import-am` 导入它们的账号库；它们更偏向
+多工具配置切换或协议代理，本工具只做 agy 的切号 + 续接，并明确不做反向代理（第三方归属见 [NOTICE.md](NOTICE.md)）。
+
+**切号后当前对话会丢吗？**
+
+不会。对话历史不绑定账号；`agy-switch use` 在交互终端里直接 `exec agy --continue`，默认续接最近一段对话，
+`--conversation <ID>` 可指定。已经在运行的窗口不会热更新，会继续用旧账号。
+
+**支持 Windows / macOS 吗？**
+
+Linux 与 WSL。Windows 通过 WSL 使用，可安装 Windows 桌面 / 开始菜单快捷方式；macOS 未验证，不在支持范围。
+
+**会收集或上传数据吗？**
+
+不会。无遥测、无云端；凭据只在本机与 Google OAuth 端点之间流动；Web UI 只监听回环地址。
+
+**请求日志里的成本和账号归属准吗？**
+
+token / 延迟来自 agy 本地会话日志，成本按公开 API 单价估算；账号列按本工具切号历史的时间区间估算
+（会话日志不记录账号，外部切换无法归属）。它们是观察值、不是代理实测，UI 里带 ≈ 标记。
+
+**能同时跑多个账号吗？**
+
+可以。`agy-switch run <账号> -- <agy 参数>` 配合 `agy-switch profile` 用独立 `--gemini_dir` 起并行实例，
+切默认账号不会影响它们。
+
+**agy 升级后额度 / 日志读不出来怎么办？**
+
+额度接口、日志和凭据格式都是逆向适配的：升级 agy 后先跑 `agy-switch doctor`；单份会话文件解析失败会跳过并计数，
+不会拖垮整页，必要时等适配更新。
 
 ## 开发与测试
 
