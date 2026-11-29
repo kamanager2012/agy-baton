@@ -88,7 +88,9 @@ def switch_to(needle: str, store: dict, *, sync: bool = True, do_refresh: bool =
             notes.append(f"原窗口重启 {len(rr['respawned'])} 个会话（{how} 续接）")
         if rr["killed"]:
             notes.append(f"结束裸终端 agy 会话 {rr['killed']} 个")
-        if not rr["respawned"] and not rr["killed"]:
+        if rr.get("failed"):
+            notes.append(f"原地重启失败 {len(rr['failed'])} 个（未另开窗口，可重试）")
+        if not rr["respawned"] and not rr["killed"] and not rr.get("failed"):
             notes.append("没有运行中的 agy 会话")
 
     target["_switch_verified"] = verified

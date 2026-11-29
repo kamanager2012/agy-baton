@@ -269,12 +269,14 @@ async function rpDoRestart(btn, targets) {
     if ((r.respawned || []).length) parts.push(L('原地重启 ' + r.respawned.length + ' 个会话（herdr / tmux 原窗口）',
                                                   r.respawned.length + ' session(s) restarted in place'));
     if (r.count) parts.push(L('结束 ' + r.count + ' 个旧会话', r.count + ' old session(s) stopped'));
+    if ((r.failed || []).length) parts.push(L('原地重启失败 ' + r.failed.length + ' 个（未开新窗口，可重试）',
+                                                r.failed.length + ' in-place restart(s) failed (no new window was opened)'));
     if (term.ok) parts.push(L('已在新窗口打开 agy ' + (term.command || 'agy -c') + ' 续接',
                               'opened a new window: ' + (term.command || 'agy -c')));
     else if (term.fallback) { copyCmd(term.fallback); parts.push(L('新窗口打开失败，已复制命令：' + term.fallback,
                                                                   'could not open a window; command copied: ' + term.fallback)); }
-    else if (!targets && !r.count && !(r.respawned || []).length) parts.push(L('没有运行中的会话', 'no running sessions'));
-    toast(parts.join(L('，', ', ')) || L('完成', 'done'));
+    else if (!targets && !r.count && !(r.respawned || []).length && !(r.failed || []).length) parts.push(L('没有运行中的会话', 'no running sessions'));
+    toast(parts.join(L('，', ', ')) || L('完成', 'done'), (r.failed || []).length > 0);
     closeModal();
     await refreshState();
   } catch (e) { toast(L('重启失败：', 'Restart failed: ') + e.message, true); }

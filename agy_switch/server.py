@@ -551,9 +551,11 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                                           targets=targets)
                 mod_conversations.audit_log("restart_agy", conversation=conv or "", killed=rr["killed"],
                           respawned=len(rr.get("respawned") or []),
+                          failed=len(rr.get("failed") or []),
                           targets=len(targets or []))
                 self._json({"ok": True, "count": rr["killed"], "respawned": rr["respawned"],
                             "terminal": rr.get("terminal") or {}, "total": rr["total"],
+                            "failed": rr.get("failed") or [],
                             "resolved": rr.get("resolved") or {},
                             "targeted": bool(rr.get("targeted"))})
             elif path == "/api/remove":

@@ -390,6 +390,13 @@ def conversation_for_cwd(cwd: str, limit: int = 120) -> str:
 
 
 
+def _herdr_pane_has_agent(pane: str) -> bool:
+    """herdr 是否仍把这个 pane 记成 agent（刚杀完 agy 的一小段时间里会残留）。"""
+    data = herdr_call("agent", "list", timeout=10)
+    agents = ((data or {}).get("result") or {}).get("agents") or []
+    return any((a.get("pane_id") or "") == pane for a in agents)
+
+
 def herdr_restart_pane(pane: str, pid: int, conversation: str = "") -> dict | None:
     """在同一个 herdr pane 里原地重启 agy（续接对话），不新开窗口。"""
     try:
@@ -410,20 +417,32 @@ def herdr_restart_pane(pane: str, pid: int, conversation: str = "") -> dict | No
             os.kill(pid, signal.SIGKILL)
         except OSError:
             pass
-    # 等 pane 回到 shell 提示符，且 herdr 释放旧 agent 身份
+    # 等 pane 回到 shell 提示符，并且 herdr 侧旧 agent 身份已释放。
+    # herdr agent start 要求 pane 已经回到交互提示符；只等 agy 进程退出不够，
+    # 曾经因为旧 agent 状态还没清掉，agent start 直接报错，随后被误判成
+    # 裸终端而另开窗口。这里两个条件都满足后再留一点 settle 时间。
     deadline = time.time() + 12.0
     while time.time() < deadline:
         info = ((herdr_call("pane", "process-info", "--pane", pane, timeout=10) or {})
                 .get("result") or {}).get("process_info") or {}
         procs = info.get("foreground_processes") or []
         fg_name = (procs[0].get("name") or "") if procs else ""
-        if procs and fg_name != "agy":
+        if procs and fg_name != "agy" and not _herdr_pane_has_agent(pane):
             break
-        time.sleep(0.25)
-    time.sleep(0.3)
-    started = herdr_call("agent", "start", "agy", "--kind", "agy", "--pane", pane,
-                         "--", *args, timeout=90)
-    return {"ok": started is not None, "pane": pane, "args": args, "data": started}
+        time.sleep(0.2)
+    time.sleep(0.4)
+    # agent start 偶发在 herdr 尚未就绪时立即失败；重试几次，避免直接退化成新窗口。
+    started = None
+    attempts = 0
+    for attempt in range(3):
+        attempts = attempt + 1
+        started = herdr_call("agent", "start", "agy", "--kind", "agy", "--pane", pane,
+                             "--", *args, timeout=90)
+        if started is not None:
+            break
+        time.sleep(0.8)
+    return {"ok": started is not None, "pane": pane, "args": args, "data": started,
+            "attempts": attempts}
 
 
 
@@ -458,6 +477,7 @@ def restart_agy_sessions(grace: float = 3.0, conversation: str = "",
 
     targeted_bare = bool(selected is not None and any(k == "bare" for k, _p, _pid in selected))
     respawned: list = []
+    failed: list = []
     resolved: dict[int, str] = {}
 
     def conv_for(pid: int, kind: str = "", pane: str = "") -> str:
@@ -475,15 +495,21 @@ def restart_agy_sessions(grace: float = 3.0, conversation: str = "",
 
     herdr_map = _herdr_agy_details()
     tmux_map = agy_tmux_panes()
+    pane_pids = set(herdr_map) | set(tmux_map)
 
     # 1) herdr：在同一个 pane 里原地重启（用户就是这么用 agy 的）
     for pid, info in list(herdr_map.items()):
         pane = info.get("pane") or ""
         if pid not in pids or not picked("herdr", pane, pid):
             continue
-        if (herdr_restart_pane(pane, pid, conv_for(pid, "herdr", pane)) or {}).get("ok"):
+        res = herdr_restart_pane(pane, pid, conv_for(pid, "herdr", pane)) or {}
+        if res.get("ok"):
             respawned.append(pane)
             pids.remove(pid)
+        else:
+            failed.append({"kind": "herdr", "pane": pane, "pid": pid,
+                           "attempts": res.get("attempts"),
+                           "error": "herdr agent start failed"})
     # 2) tmux：原窗口 respawn
     for pid, pane in list(tmux_map.items()):
         if pid not in pids or not picked("tmux", pane, pid):
@@ -491,11 +517,16 @@ def restart_agy_sessions(grace: float = 3.0, conversation: str = "",
         if respawn_tmux_pane(pane, conv_for(pid, "tmux", pane)):
             respawned.append(pane)
             pids.remove(pid)
+        else:
+            failed.append({"kind": "tmux", "pane": pane, "pid": pid,
+                           "error": "tmux respawn failed"})
     if not kill_bare or (selected is not None and not targeted_bare):
         # 自动切号只动 tmux/herdr 里的会话；裸终端里正在跑的 agy 不替用户杀
-        return {"killed": 0, "respawned": respawned, "terminal": {},
+        return {"killed": 0, "respawned": respawned, "terminal": {}, "failed": failed,
                 "total": len(agy_pids()) + len(respawned), "targeted": selected is not None}
-    bare = [pid for pid in pids if picked("bare", "", pid)]
+    # 关键：已经在 herdr/tmux 里处理过的 pid 不再当作裸终端。
+    # 原地重启失败时只报告失败，绝不退化成“杀掉 + 另开新窗口”。
+    bare = [pid for pid in pids if pid not in pane_pids and picked("bare", "", pid)]
     bare_conv = conv_for(bare[0]) if bare else ""
     bare_cwd = _proc_cwd_with_fallbacks(bare[0], herdr_map, tmux_map) if bare else ""
     for pid in bare:
@@ -515,11 +546,13 @@ def restart_agy_sessions(grace: float = 3.0, conversation: str = "",
     terminal: dict = {}
     if respawn_bare:
         if selected is None:
-            if not respawned:      # 没有可原地重启的会话（或本来就没有会话）→ 开新窗口
+            # 裸终端无法原地重启：有裸会话就开一个窗口续接；一个会话都没有时才兜底开窗口。
+            # 只有 herdr/tmux 原地重启失败时（bare 为空、pane_pids 非空）不开新窗口。
+            if bare or (not respawned and not pane_pids):
                 terminal = mod_conversations.open_terminal(conversation=bare_conv or conversation, cwd=bare_cwd)
         elif targeted_bare:
             terminal = mod_conversations.open_terminal(conversation=bare_conv or conversation, cwd=bare_cwd)
-    return {"killed": len(bare), "respawned": respawned, "terminal": terminal,
+    return {"killed": len(bare), "respawned": respawned, "terminal": terminal, "failed": failed,
             "resolved": {str(pid): conv for pid, conv in resolved.items() if conv},
             "total": len(agy_pids()) + len(respawned), "targeted": selected is not None}
 

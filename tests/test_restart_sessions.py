@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """重启 agy 会话的逻辑测试（全 mock，不真的杀进程/开窗口）。"""
+import os
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -21,6 +23,7 @@ class RestartSessionsTest(unittest.TestCase):
             "herdr_agy_panes": agy.herdr_agy_panes,
             "_herdr_agy_details": agy._herdr_agy_details,
             "herdr_restart_pane": agy.herdr_restart_pane,
+            "_proc_cwd_with_fallbacks": agy._proc_cwd_with_fallbacks,
         }
         agy.herdr_agy_panes = lambda: {}
         agy._herdr_agy_details = lambda: {}
@@ -44,6 +47,7 @@ class RestartSessionsTest(unittest.TestCase):
         agy.herdr_agy_panes = self._saved["herdr_agy_panes"]
         agy._herdr_agy_details = self._saved["_herdr_agy_details"]
         agy.herdr_restart_pane = self._saved["herdr_restart_pane"]
+        agy._proc_cwd_with_fallbacks = self._saved["_proc_cwd_with_fallbacks"]
 
     def test_bare_terminal_is_respawned_in_new_window(self):
         agy.agy_pids = lambda: [1234]
@@ -97,15 +101,40 @@ class RestartSessionsTest(unittest.TestCase):
         self.assertEqual(self.calls["kill"], [])      # 不再按裸终端处理
         self.assertEqual(self.calls["terminal"], [])  # 也不开新窗口
 
-    def test_herdr_failure_falls_back_to_new_window(self):
+    def test_herdr_failure_all_restart_does_not_open_new_window(self):
         agy.agy_pids = lambda: [1234]
         agy.agy_tmux_panes = lambda: {}
         agy._herdr_agy_details = lambda: {1234: {"pane": "wS:pD", "cwd": "", "title": "", "status": ""}}
-        agy.herdr_restart_pane = lambda *a, **k: {"ok": False}
+        agy.herdr_restart_pane = lambda *a, **k: {"ok": False, "attempts": 3}
         rr = agy.restart_agy_sessions()
-        self.assertEqual(self.calls["kill"], [1234])
+        self.assertEqual(self.calls["kill"], [])
+        self.assertEqual(self.calls["terminal"], [])
+        self.assertEqual(rr["respawned"], [])
+        self.assertEqual(rr["failed"], [{"kind": "herdr", "pane": "wS:pD", "pid": 1234,
+                                         "attempts": 3, "error": "herdr agent start failed"}])
+
+    def test_herdr_failure_selected_restart_does_not_open_new_window(self):
+        agy.agy_pids = lambda: [1234]
+        agy.agy_tmux_panes = lambda: {}
+        agy._herdr_agy_details = lambda: {1234: {"pane": "wS:pD", "cwd": "", "title": "", "status": ""}}
+        agy.herdr_restart_pane = lambda *a, **k: {"ok": False, "attempts": 1}
+        rr = agy.restart_agy_sessions(targets=[{"kind": "herdr", "pane": "wS:pD", "pid": 1234}])
+        self.assertEqual(self.calls["kill"], [])
+        self.assertEqual(self.calls["terminal"], [])
+        self.assertEqual(rr["respawned"], [])
+        self.assertEqual(len(rr["failed"]), 1)
+
+    def test_herdr_failure_still_restarts_bare_sessions(self):
+        agy.agy_pids = lambda: [1234, 5678]
+        agy.agy_tmux_panes = lambda: {}
+        agy._herdr_agy_details = lambda: {1234: {"pane": "wS:pD", "cwd": "", "title": "", "status": ""}}
+        agy.herdr_restart_pane = lambda *a, **k: {"ok": False, "attempts": 3}
+        agy._proc_cwd_with_fallbacks = lambda pid, herdr=None, tmux=None: "/tmp/project"
+        rr = agy.restart_agy_sessions()
+        self.assertEqual(self.calls["kill"], [5678])
         self.assertEqual(self.calls["terminal"], [""])
         self.assertEqual(rr["respawned"], [])
+        self.assertEqual([f["kind"] for f in rr["failed"]], ["herdr"])
 
     def test_resume_args_preserve_flags(self):
         args = agy._resume_args(
@@ -126,6 +155,59 @@ class RestartSessionsTest(unittest.TestCase):
         agy.restart_agy_sessions(respawn_bare=False)
         self.assertEqual(self.calls["kill"], [1234])
         self.assertEqual(self.calls["terminal"], [])
+
+
+class HerdrPaneRestartTest(unittest.TestCase):
+    def test_waits_for_agent_release_and_retries_start(self):
+        state = {"agents_before_clear": 2, "start_failures": 1, "start_calls": 0}
+        killed = []
+
+        def fake_herdr_call(*args, **kwargs):
+            if args[:2] == ("pane", "process-info"):
+                return {"result": {"process_info": {
+                    "foreground_processes": [{"name": "bash", "pid": 99}]}}}
+            if args[:3] == ("agent", "list"):
+                if state["agents_before_clear"] > 0:
+                    state["agents_before_clear"] -= 1
+                    return {"result": {"agents": [{"pane_id": "wS:pD"}]}}
+                return {"result": {"agents": []}}
+            if args[:2] == ("agent", "start"):
+                state["start_calls"] += 1
+                if state["start_failures"] > 0:
+                    state["start_failures"] -= 1
+                    return None
+                return {"result": {"agent": "agy"}}
+            return None
+
+        with mock.patch.object(agy, "herdr_call", side_effect=fake_herdr_call), \
+             mock.patch.object(agy, "_pid_alive", lambda pid: False), \
+             mock.patch.object(agy.time, "sleep", lambda *_: None), \
+             mock.patch.object(agy.os, "kill", lambda pid, sig: killed.append(pid)):
+            res = agy.herdr_restart_pane("wS:pD", os.getpid(), "")
+
+        self.assertEqual(killed, [os.getpid()])
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["attempts"], 2)
+        self.assertEqual(state["start_calls"], 2)
+
+    def test_gives_up_after_three_start_failures(self):
+        def fake_herdr_call(*args, **kwargs):
+            if args[:2] == ("pane", "process-info"):
+                return {"result": {"process_info": {
+                    "foreground_processes": [{"name": "bash", "pid": 99}]}}}
+            if args[:3] == ("agent", "list"):
+                return {"result": {"agents": []}}
+            if args[:2] == ("agent", "start"):
+                return None
+            return None
+
+        with mock.patch.object(agy, "herdr_call", side_effect=fake_herdr_call), \
+             mock.patch.object(agy, "_pid_alive", lambda pid: False), \
+             mock.patch.object(agy.time, "sleep", lambda *_: None), \
+             mock.patch.object(agy.os, "kill", lambda pid, sig: None):
+            res = agy.herdr_restart_pane("wS:pD", os.getpid(), "")
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["attempts"], 3)
 
 
 if __name__ == "__main__":
