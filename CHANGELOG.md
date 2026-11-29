@@ -5,6 +5,15 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.1.3（删除确认改成贴着按钮的弹层）
+
+- 删除账号原来用浏览器原生 `confirm()`：弹窗位置由浏览器决定，跟被点的卡片/按钮完全脱节。
+  现在改为应用内确认弹层，**贴着触发按钮弹出**（右上角垃圾桶 / 列表行 / 「删除所选」按钮），
+  带指向按钮的小箭头；空间不够时自动翻到按钮上方，并始终夹在视口内。
+- 默认焦点在「取消」，Esc、点空白区域都可取消；确认按钮红色强调；中英文、深浅色、
+  卡片/列表/批量删除、430–1500px 宽度均验证。
+- 列表模式、批量删除同样走新弹层；账号删除接口和二次确认语义不变。
+
 ### 1.1.2（账号卡片：删除按钮移到右上角）
 
 - 卡片模式每张卡底部原来塞了 8 个图标按钮（详情/刷新/停用/切换/复制/上移/下移/删除），

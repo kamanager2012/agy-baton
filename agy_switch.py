@@ -55,7 +55,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = "1.1.2"
+VERSION = "1.1.3"
 STARTED_AT = time.time()
 TOKEN_HEADER = "X-Agy-Switch-Token"
 
@@ -3350,6 +3350,29 @@ try {
   .acct:hover .acct-del,.acct-del:focus-visible{opacity:1}
   @media (hover:none){.acct-del{opacity:.8}}
   html[data-theme="light"] .acct-del:hover{background:rgba(225,29,72,.10);color:#be123c}
+  /* 行内二次确认（删除账号）：贴着触发按钮弹出，不再用浏览器原生 confirm */
+  .confirm-pop{position:fixed;z-index:120;width:272px;max-width:calc(100vw - 16px);
+               background:var(--panel);border:1px solid var(--line);border-radius:14px;
+               box-shadow:0 18px 48px rgba(0,0,0,.45);padding:14px 15px 12px;
+               animation:cpIn .14s ease-out}
+  @keyframes cpIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .confirm-pop::before{content:"";position:absolute;top:-5px;right:18px;width:9px;height:9px;
+                       background:var(--panel);border-left:1px solid var(--line);
+                       border-top:1px solid var(--line);transform:rotate(45deg)}
+  .confirm-pop.above::before{top:auto;bottom:-5px;border:0;border-right:1px solid var(--line);
+                             border-bottom:1px solid var(--line);transform:rotate(45deg)}
+  .confirm-pop .cp-h{font-size:13px;font-weight:700;color:var(--text);margin-bottom:6px}
+  .confirm-pop .cp-b{font-size:12px;line-height:1.65;color:var(--muted);word-break:break-word}
+  .confirm-pop .cp-email{color:var(--text2);font-weight:600;word-break:break-all}
+  .confirm-pop .cp-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:13px}
+  .confirm-pop button{padding:5px 13px;font-size:12px;border-radius:8px;border:1px solid var(--line);
+                      background:var(--panel2);color:var(--text2);cursor:pointer;transition:.14s}
+  .confirm-pop button:hover{background:var(--hover)}
+  .confirm-pop .cp-ok{background:rgba(244,63,94,.12);border-color:rgba(244,63,94,.36);
+                      color:#fda4af;font-weight:600}
+  .confirm-pop .cp-ok:hover{background:rgba(244,63,94,.24);color:#fecdd3}
+  html[data-theme="light"] .confirm-pop .cp-ok{color:#be123c}
+  .confirm-pop button:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
   .acct .mbars{display:flex;flex-direction:column;gap:14px;margin-top:14px}
   .quota-value{margin-top:10px;padding:5px 8px;border-radius:8px;background:rgba(34,211,238,.08);
                border:1px solid rgba(34,211,238,.22);color:#a5f3fc;font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
@@ -5304,7 +5327,7 @@ function renderAccounts() {
       (acctSel.size ? '<div class="selbar"><b>已选 ' + acctSel.size + '</b>' +
         '<button onclick="refreshSelectedQuotas(this)">刷新所选</button>' +
         '<button onclick="batchExportAccts()">导出所选</button>' +
-        '<button class="danger" onclick="batchDeleteAccts()">删除所选</button>' +
+        '<button class="danger" onclick="batchDeleteAccts(this)">删除所选</button>' +
         '<button onclick="acctSel.clear();renderAccounts()">取消</button></div>' : '') +
       '<button onclick="exportAccounts()" title="导出账号凭据 JSON（可用于备份/迁移）">导出</button>' +
       '<button onclick="checkEligibility(this)" title="重新拉取 loadCodeAssist，判定哪些账号 agy 可用（不刷额度、不做推理）">检测资格</button>' +
@@ -5654,17 +5677,84 @@ async function refreshSelectedQuotas(btn) {
   } catch (e) { toast('刷新失败：' + e.message, true); }
   if (btn) { btn.disabled = false; btn.textContent = old; }
 }
-async function batchDeleteAccts() {
+let CONFIRM_POP = null;
+let CONFIRM_CLEANUP = null;
+function closeConfirmPop() {
+  if (CONFIRM_POP) { CONFIRM_POP.remove(); CONFIRM_POP = null; }
+  if (CONFIRM_CLEANUP) { CONFIRM_CLEANUP(); CONFIRM_CLEANUP = null; }
+}
+function confirmAction(anchor, opts) {
+  // 贴着触发按钮的二次确认；不挡整页、不打断当前操作。Esc/点空白取消，默认聚焦「取消」
+  closeConfirmPop();
+  opts = opts || {};
+  const pop = document.createElement('div');
+  pop.className = 'confirm-pop';
+  pop.setAttribute('role', 'dialog');
+  pop.innerHTML = '<div class="cp-h"></div>' +
+    '<div class="cp-b">' + (opts.html || '') + '</div>' +
+    '<div class="cp-acts"><button type="button" class="cp-cancel"></button>' +
+    '<button type="button" class="cp-ok"></button></div>';
+  pop.querySelector('.cp-h').textContent = opts.title || '';
+  pop.querySelector('.cp-cancel').textContent = opts.cancelText || L('取消', 'Cancel');
+  pop.querySelector('.cp-ok').textContent = opts.confirmText || L('确定', 'Confirm');
+  document.body.appendChild(pop);
+  const place = function () {
+    if (!anchor || !anchor.isConnected) { closeConfirmPop(); return; }
+    const r = anchor.getBoundingClientRect();
+    const w = pop.offsetWidth, h = pop.offsetHeight, pad = 10;
+    let left = r.right - w;
+    let top = r.bottom + 8;
+    const above = top + h > window.innerHeight - pad;
+    if (above) top = r.top - h - 8;
+    pop.classList.toggle('above', above);
+    left = Math.max(pad, Math.min(left, window.innerWidth - w - pad));
+    top = Math.max(pad, Math.min(top, window.innerHeight - h - pad));
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  };
+  place();
+  CONFIRM_POP = pop;
+  const finish = function (ok) {
+    closeConfirmPop();
+    if (ok) { if (opts.onConfirm) opts.onConfirm(); }
+    else if (opts.onCancel) opts.onCancel();
+  };
+  pop.querySelector('.cp-cancel').onclick = function (e) { e.stopPropagation(); finish(false); };
+  pop.querySelector('.cp-ok').onclick = function (e) { e.stopPropagation(); finish(true); };
+  const onDown = function (e) { if (!pop.contains(e.target)) finish(false); };
+  const onKey = function (e) { if (e.key === 'Escape') { e.stopPropagation(); finish(false); } };
+  const onReflow = function () { place(); };
+  setTimeout(function () { document.addEventListener('mousedown', onDown, true); }, 0);
+  document.addEventListener('keydown', onKey);
+  window.addEventListener('scroll', onReflow, true);
+  window.addEventListener('resize', onReflow);
+  CONFIRM_CLEANUP = function () {
+    document.removeEventListener('mousedown', onDown, true);
+    document.removeEventListener('keydown', onKey);
+    window.removeEventListener('scroll', onReflow, true);
+    window.removeEventListener('resize', onReflow);
+  };
+  pop.querySelector('.cp-cancel').focus();
+}
+async function batchDeleteAccts(btn) {
   const ids = Array.from(acctSel);
   if (!ids.length) return;
-  if (!confirm('删除选中的 ' + ids.length + ' 个账号？\n（不会退出 agy 当前登录）')) return;
-  let ok = 0;
-  for (const id of ids) {
-    try { await postJSON('/api/remove', { id }); ok++; } catch (e) {}
-  }
-  acctSel.clear();
-  toast('已删除 ' + ok + ' 个账号');
-  await refreshState();
+  confirmAction(btn, {
+    title: L('删除所选账号', 'Delete selected accounts'),
+    html: L('把选中的 ', 'Remove the ') + '<b>' + ids.length + '</b>' +
+      L(' 个账号从账号库删除？<br>不会退出 agy 当前登录。',
+        ' selected account(s) from the library?<br>This does not sign out agy.'),
+    confirmText: L('删除', 'Delete'),
+    onConfirm: async function () {
+      let ok = 0;
+      for (const id of ids) {
+        try { await postJSON('/api/remove', { id }); ok++; } catch (e) {}
+      }
+      acctSel.clear();
+      toast(L('已删除 ', 'Deleted ') + ok + L(' 个账号', ' account(s)'));
+      await refreshState();
+    },
+  });
 }
 async function batchExportAccts() {
   const ids = new Set(Array.from(acctSel));
@@ -5681,14 +5771,22 @@ async function batchExportAccts() {
   URL.revokeObjectURL(a.href);
   toast('已导出 ' + picked.length + ' 个账号');
 }
-async function removeAccount(btn) {
+function removeAccount(btn) {
   const id = btn.dataset.id, email = btn.dataset.email;
-  if (!confirm('从账号库删除 ' + email + ' ？\n（不会退出 agy 当前登录，只是不再管理这个账号）')) return;
-  try {
-    await postJSON('/api/remove', { id: id });
-    toast('已删除 ' + email);
-    await refreshState();
-  } catch (e) { toast('删除失败：' + e.message, true); }
+  confirmAction(btn, {
+    title: L('删除账号', 'Delete account'),
+    html: L('把 <span class="cp-email">', 'Remove <span class="cp-email">') + esc(email) +
+      L('</span> 从账号库删除？<br>不会退出 agy 当前登录，只是不再管理这个账号。',
+        '</span> from the account library?<br>This does not sign out agy; it just stops managing this account.'),
+    confirmText: L('删除', 'Delete'),
+    onConfirm: async function () {
+      try {
+        await postJSON('/api/remove', { id: id });
+        toast(L('已删除 ', 'Deleted ') + email);
+        await refreshState();
+      } catch (e) { toast(L('删除失败：', 'Delete failed: ') + e.message, true); }
+    },
+  });
 }
 
 /* ============================== 请求日志 ============================== */

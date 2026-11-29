@@ -334,7 +334,7 @@ class FrontendContractTest(unittest.TestCase):
 
     def test_selected_export_requires_confirmation(self):
         start = self.src.index("async function batchExportAccts()")
-        end = self.src.index("async function removeAccount", start)
+        end = self.src.index("function removeAccount", start)
         self.assertTrue("confirm('导出所选账号" in self.src[start:end])
 
     def test_full_state_restore_ui_is_wired(self):
