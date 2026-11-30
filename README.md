@@ -133,7 +133,7 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
 
 ## 快速开始
 
-> **从旧版 `agy-baton` / `agy-switch` 无感升级**：`v2.0.0` 正式定名 **`agykeep`（账号管家）**。运行 `./install.sh --upgrade`（或重新运行 `./install.sh`）会把 `~/.config/agy-baton/` 或 `~/.config/agy-switch/` 账号库原子迁移到 `~/.config/agykeep/`，并将旧 `agy-baton-ui` / `agy-switch-ui` 与 `com.agy-baton.ui` / `com.agy-switch.ui` 服务替换为 `agykeep-ui`，`agy-baton` / `agy-switch` 兼容命令继续可用。若只用 `uv tool` / `pipx` 重装，程序会继续兼容读取旧目录，但不会自动复制到新目录；建议先跑 `./install.sh --upgrade` 完成迁移。
+> **从旧版 `agy-baton` / `agy-switch` 无感升级**：`v1.6.0` 正式定名 **`agykeep`（账号管家）**。运行 `./install.sh --upgrade`（或重新运行 `./install.sh`）会把 `~/.config/agy-baton/` 或 `~/.config/agy-switch/` 账号库原子迁移到 `~/.config/agykeep/`，并将旧 `agy-baton-ui` / `agy-switch-ui` 与 `com.agy-baton.ui` / `com.agy-switch.ui` 服务替换为 `agykeep-ui`，`agy-baton` / `agy-switch` 兼容命令继续可用。若只用 `uv tool` / `pipx` 重装，程序会继续兼容读取旧目录，但不会自动复制到新目录；建议先跑 `./install.sh --upgrade` 完成迁移。
 
 **要求**：Linux、macOS 或 WSL，Python 3.9+，已安装并登录过 `agy`。
 

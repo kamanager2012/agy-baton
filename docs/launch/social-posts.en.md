@@ -1,6 +1,6 @@
 # Social posts — English
 
-Release page: <https://github.com/kamanager2012/agykeep/releases/latest> (currently **v2.0.0**)
+Release page: <https://github.com/kamanager2012/agykeep/releases/latest> (currently **v1.6.0**)
 Screenshots: use `docs/launch/social-preview.en.png` and `docs/screenshots/en/*.png` (all synthetic `@example.com` data).
 
 **Messaging rules**
@@ -33,7 +33,7 @@ It just automates the boring manual step:
 • Switches account + `exec`s `agy --continue` in one command
 • Shows 5h/weekly quotas, per-request token ledger, and 24h usage charts read-only
 
-Zero-dependency Python 3.9+ stdlib package, loopback-only UI, no telemetry. Runs on macOS / Linux / WSL with `uv tool install`, `--mini` quick switcher & 372 tests passing — now v2.0.0 (auto-migrates legacy configs).
+Zero-dependency Python 3.9+ stdlib package, loopback-only UI, no telemetry. Runs on macOS / Linux / WSL with `uv tool install`, `--mini` quick switcher & 372 tests passing — now v1.6.0 (auto-migrates legacy configs).
 
 Repo + install in reply 👇
 (Still subject to Google ToS — same risk level as switching by hand, just without proxy risk.)
@@ -45,7 +45,7 @@ Repo + install in reply 👇
 Source & install (CC BY-NC-SA 4.0, macOS / Linux / WSL):
 https://github.com/kamanager2012/agykeep
 
-Release v2.0.0:
+Release v1.6.0:
 https://github.com/kamanager2012/agykeep/releases/latest
 
 uv tool install git+https://github.com/kamanager2012/agykeep && agykeep service install
@@ -67,7 +67,7 @@ Antigravity CLI (`agy`) only stores one Google account at a time.
 
 Juggling Pro/Ultra/work accounts meant logging out, re-authing, and losing my active session multiple times a day.
 
-So I built `agykeep` (formerly `agy-baton` / `agy-switch`, v2.0.0): a local, no-proxy account keeper for macOS / Linux / WSL that resumes the exact conversation in 1 command 🧵👇
+So I built `agykeep` (formerly `agy-baton` / `agy-switch`, v1.6.0): a local, no-proxy account keeper for macOS / Linux / WSL that resumes the exact conversation in 1 command 🧵👇
 ```
 (Attach: `docs/launch/social-preview.en.png` or `docs/screenshots/en/dashboard.png`)
 
@@ -130,7 +130,7 @@ Antigravity CLI (`agy`) stores exactly one Google login at a time in
 work/personal), switching means logging out, re-authenticating in a browser, and losing the running
 session.
 
-`agykeep` (renamed in v2.0.0 from `agy-switch` to avoid colliding with unrelated reverse-proxy
+`agykeep` (renamed in v1.6.0 from `agy-switch` to avoid colliding with unrelated reverse-proxy
 projects) automates that exact step and nothing more: it atomically replaces the local credential
 file so the next `agy` process reads the new account through its normal startup path. There is no
 reverse proxy, no request interception, no protocol rewriting, and no account sharing/relay. In

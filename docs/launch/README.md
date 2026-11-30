@@ -1,6 +1,6 @@
 # 发布物料 / Launch kit
 
-当前公开正式版：**v2.0.0**（[Latest Release](https://github.com/kamanager2012/agykeep/releases/latest) · [v2.0.0](https://github.com/kamanager2012/agykeep/releases/tag/v2.0.0)）。
+当前公开正式版：**v1.6.0**（[Latest Release](https://github.com/kamanager2012/agykeep/releases/latest) · [v1.6.0](https://github.com/kamanager2012/agykeep/releases/tag/v1.6.0)）。
 
 - 公告（按语言分文档）：[announcement.md](announcement.md) · [announcement.en.md](announcement.en.md)
 - 社区与 X / Twitter 文案（按语言分文档）：[social-posts.md](social-posts.md) · [social-posts.en.md](social-posts.en.md)
@@ -10,16 +10,16 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| README 定位与文档架构（中英双语 + 首屏 6 图展示） | ✅ 完成（`v2.0.0`） |
+| README 定位与文档架构（中英双语 + 首屏 6 图展示） | ✅ 完成（`v1.6.0`） |
 | GitHub 仓库简介（About）与 Topics | ✅ 已配置（`agykeep`, `antigravity`, `agy`, `account-keeper`, `cli`, `python`, `quota`, `wsl`） |
-| 文档截图（`v2.0.0` 中英双套 × 6 图） | ✅ 由 [`tools/screenshots.py`](../../tools/screenshots.py) 用合成数据重生成（含 `380×540` `mini.png`） |
+| 文档截图（`v1.6.0` 中英双套 × 6 图） | ✅ 由 [`tools/screenshots.py`](../../tools/screenshots.py) 用合成数据重生成（含 `380×540` `mini.png`） |
 | 本地门禁 `./check.sh` | ✅ 372 tests + py_compile / bash -n / node --check / ruff（`F,E9`） |
 | GitHub Actions CI（`ubuntu-22.04` 3.9/3.12 + `macos-latest` 3.12） | ✅ 全绿（[run 46518922188](https://github.com/kamanager2012/agykeep/actions/runs/46518922188)） |
-| GitHub Release `v2.0.0`（Latest） | ✅ 已发布 |
-| 本机服务升级到 `v2.0.0`（`./install.sh --upgrade` + `/healthz`） | ✅ 已验证 |
+| GitHub Release `v1.6.0`（Latest） | ✅ 已发布 |
+| 本机服务升级到 `v1.6.0`（`./install.sh --upgrade` + `/healthz`） | ✅ 已验证 |
 | 安全隐私体检（Git 全历史 + 当前工作树 + Issue 模板防护） | ✅ 0 泄露 + 已加凭据脱敏 Issue 模板 |
 | 社交预览图（中英两张 `1280×640`） | ✅ 已更新 `social-preview.png` 与 `social-preview.en.png`（`python3 tools/social_preview.py`） |
-| 仓库社交预览上传（更新为 v2.0.0 卡） | ⏳ 人工在 GitHub `Settings → General → Social preview` 上传 `docs/launch/social-preview.png`（GitHub API 不支持设置） |
+| 仓库社交预览上传（更新为 v1.6.0 卡） | ⏳ 人工在 GitHub `Settings → General → Social preview` 上传 `docs/launch/social-preview.png`（GitHub API 不支持设置） |
 | X / Twitter / V2EX / 即刻 / Show HN 发布 | ⏳ 文案与配图已备好，可按需发布 |
 
 ## 发布口径

@@ -163,7 +163,7 @@ service.
 
 ## Quick start
 
-> **Seamless upgrade from `agy-baton` / `agy-switch`**: `v2.0.0` settles on the **`agykeep`** name. Running `./install.sh --upgrade` (or re-running `./install.sh`) atomically migrates `~/.config/agy-baton/` or `~/.config/agy-switch/` stores to `~/.config/agykeep/`, replaces legacy `agy-baton-ui` / `agy-switch-ui` and `com.agy-baton.ui` / `com.agy-switch.ui` services with `agykeep-ui`, and keeps `agy-baton` / `agy-switch` as compatible CLI aliases. A plain `uv tool` / `pipx` reinstall keeps reading the legacy directory but does not copy it; run `./install.sh --upgrade` first if you want the migration.
+> **Seamless upgrade from `agy-baton` / `agy-switch`**: `v1.6.0` settles on the **`agykeep`** name. Running `./install.sh --upgrade` (or re-running `./install.sh`) atomically migrates `~/.config/agy-baton/` or `~/.config/agy-switch/` stores to `~/.config/agykeep/`, replaces legacy `agy-baton-ui` / `agy-switch-ui` and `com.agy-baton.ui` / `com.agy-switch.ui` services with `agykeep-ui`, and keeps `agy-baton` / `agy-switch` as compatible CLI aliases. A plain `uv tool` / `pipx` reinstall keeps reading the legacy directory but does not copy it; run `./install.sh --upgrade` first if you want the migration.
 
 **Requirements:** Linux, macOS, or WSL, Python 3.9+, `agy` installed and logged in at least once.
 

@@ -5,7 +5,10 @@ agykeep（原 agy-baton / agy-switch）自 0.24.x 起的版本记录（新版本
 Version history of agykeep (formerly agy-baton / agy-switch). Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
-### 2.0.0（品牌定名 `agykeep`、双旧名无感迁移）
+### 1.6.0（品牌定名 `agykeep`、双旧名无感迁移）
+
+> **版本说明**：这是品牌与发行包名迁移版本，按 minor 发布，功能没有大改。
+> 旧命令、旧配置、旧服务、旧导出格式均兼容；唯一破坏性是 Python 模块路径（`agy_baton` → `agykeep`）变化。
 
 - **正式定名 `agykeep`（账号管家）**：
   - 包名 `agykeep`、主命令 `agykeep`、`pyproject` 项目名与入口同步更新；`systemd` 单元 `agykeep-ui.service`、`launchd` 标签 `com.agykeep.ui`、桌面应用 `~/Applications/agykeep.app` / `agykeep.desktop`。
@@ -20,7 +23,7 @@ early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/ar
   - 账号库迁移改为选择较新的旧库、先写临时目录再原子落位；新目录存在但没有 `accounts.json` 时自动留档并重试，运行时空新目录不再遮住旧账号库。
   - 跨品牌首次升级保留旧启动器/旧服务备份，`--rollback` 可恢复旧品牌启动器与服务并移除 agykeep 新应用；同品牌升级则清理旧别名备份，避免回滚后别名错指旧品牌。
   - 服务健康检查增加版本校验，避免旧服务仍占用端口时被误判为升级成功；符号链接启动器（uv tool / pipx）会被拒绝覆盖并提示正确升级方式。
-- **验证范围**：本地 `./check.sh` 全量门禁（372 项测试）与隔离安装/升级/回滚、真实本机 `./install.sh --upgrade` 冒烟；已推送 `master` 并发布 `v2.0.0` GitHub Release。
+- **验证范围**：本地 `./check.sh` 全量门禁（372 项测试）与隔离安装/升级/回滚、真实本机 `./install.sh --upgrade` 冒烟；已推送 `master` 并发布 `v1.6.0` GitHub Release。
 
 ### 1.5.0（品牌升级 `agy-baton`、无感迁移与六图首页展示）
 
