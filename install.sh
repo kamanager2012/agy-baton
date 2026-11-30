@@ -464,18 +464,29 @@ restore_app_backup() {
       [ -e "$compat" ] || ln -sf "$(basename "$BIN")" "$compat"
     done
   fi
-  for legacy_unit in "${LEGACY_UNITS[@]}"; do
-    if [ -f "${legacy_unit}.bak" ]; then
-      cp -p "${legacy_unit}.bak" "$legacy_unit"
-      log "✓ 已恢复旧 systemd 配置: $legacy_unit"
+  if [ "$cross_brand" = 1 ]; then
+    for legacy_unit in "${LEGACY_UNITS[@]}"; do
+      if [ -f "${legacy_unit}.bak" ]; then
+        cp -p "${legacy_unit}.bak" "$legacy_unit"
+        log "✓ 已恢复旧 systemd 配置: $legacy_unit"
+      fi
+    done
+    for legacy_plist in "${LEGACY_PLISTS[@]}"; do
+      if [ -f "${legacy_plist}.bak" ]; then
+        cp -p "${legacy_plist}.bak" "$legacy_plist"
+        log "✓ 已恢复旧 launchd 配置: $legacy_plist"
+      fi
+    done
+    # 旧版本 service 可能只重启不 enable；跨品牌回滚后恢复开机自启。
+    if have_systemd; then
+      for legacy_service in "${LEGACY_SERVICES[@]}"; do
+        if [ -f "${UNIT_DIR}/${legacy_service}" ]; then
+          systemctl --user enable "$legacy_service" >/dev/null 2>&1 || true
+        fi
+      done
+      systemctl --user daemon-reload >/dev/null 2>&1 || true
     fi
-  done
-  for legacy_plist in "${LEGACY_PLISTS[@]}"; do
-    if [ -f "${legacy_plist}.bak" ]; then
-      cp -p "${legacy_plist}.bak" "$legacy_plist"
-      log "✓ 已恢复旧 launchd 配置: $legacy_plist"
-    fi
-  done
+  fi
   if [ -f "$UNIT_BAK" ]; then
     cp -p "$UNIT_BAK" "$UNIT"
     log "✓ 已恢复上一个 systemd 配置"
@@ -605,9 +616,9 @@ preflight_launchers() {
   local bin target
   for bin in "$BIN" "${COMPAT_BINS[@]}"; do
     [ -L "$bin" ] || continue
-    target="$(readlink -f "$bin" 2>/dev/null || true)"
+    target="$(readlink -f "$bin" 2>/dev/null || python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$bin" 2>/dev/null || true)"
     case "$target" in
-      */.local/share/uv/tools/*|*/.local/share/pipx/venvs/*|*/pipx/venvs/*)
+      */.local/share/uv/tools/*|*/.local/share/pipx/venvs/*|*/pipx/venvs/*|"${UV_TOOL_DIR:-/nonexistent}"/*|"${PIPX_HOME:-/nonexistent}"/*)
         die "检测到 $bin 指向 uv tool / pipx 安装（${target}）；请先卸载对应工具或使用其 upgrade，避免覆盖上游安装"
         ;;
     esac
