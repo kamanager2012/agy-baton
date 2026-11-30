@@ -501,7 +501,12 @@ def conversation_for_cwd(cwd: str, limit: int = 120) -> str:
         return ""
     if not cwd:
         return ""
-    home = str(mod_state.HOME)
+    home_raw = str(mod_state.HOME).rstrip("/")
+    try:
+        home_real = os.path.realpath(home_raw).rstrip("/") if home_raw else ""
+    except OSError:
+        home_real = home_raw
+    broad_roots = {"", "/", home_raw, home_real}
     best_key: tuple | None = None
     best_id = ""
     scanned = 0
@@ -533,10 +538,10 @@ def conversation_for_cwd(cwd: str, limit: int = 120) -> str:
             if cwd == project_norm or cwd == project_raw:
                 rank = 2          # 工作区完全一致，最可靠
                 match_len = len(project_norm)
-            elif cwd.startswith(project_norm + "/") and project_norm not in ("", "/", home):
+            elif cwd.startswith(project_norm + "/") and project_norm not in broad_roots:
                 rank = 1          # cwd 在项目子目录里；HOME/根目录太宽泛，不参与
                 match_len = len(project_norm)
-            elif cwd.startswith(project_raw + "/") and project_raw not in ("", "/", home):
+            elif cwd.startswith(project_raw + "/") and project_raw not in broad_roots:
                 rank = 1
                 match_len = len(project_raw)
             else:

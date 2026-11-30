@@ -84,6 +84,14 @@ class ConversationResumeTest(unittest.TestCase):
             agy.HOME = Path("/home/u")
             _make_conv(self.tmp, "11111111-1111-1111-1111-111111111111", "/home/u", 3000)
             self.assertEqual(agy.conversation_for_cwd("/home/u/other-project"), "")
+
+            real_home = Path(self.tmp) / "real_home"
+            real_home.mkdir()
+            sym_home = Path(self.tmp) / "sym_home"
+            sym_home.symlink_to(real_home)
+            agy.HOME = sym_home
+            _make_conv(self.tmp, "22222222-2222-2222-2222-222222222222", str(sym_home), 4000)
+            self.assertEqual(agy.conversation_for_cwd(str(sym_home / "other-project")), "")
         finally:
             agy.HOME = orig
 
