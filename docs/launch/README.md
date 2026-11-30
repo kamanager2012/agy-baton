@@ -14,7 +14,7 @@
 | GitHub 仓库简介（About）与 Topics | ✅ 已配置（`agykeep`, `antigravity`, `agy`, `account-keeper`, `cli`, `python`, `quota`, `wsl`） |
 | 文档截图（`v1.6.0` 中英双套 × 6 图） | ✅ 由 [`tools/screenshots.py`](../../tools/screenshots.py) 用合成数据重生成（含 `380×540` `mini.png`） |
 | 本地门禁 `./check.sh` | ✅ 372 tests + py_compile / bash -n / node --check / ruff（`F,E9`） |
-| GitHub Actions CI（`ubuntu-22.04` 3.9/3.12 + `macos-latest` 3.12） | ✅ 全绿（[run 46518922188](https://github.com/kamanager2012/agykeep/actions/runs/46518922188)） |
+| GitHub Actions CI（`ubuntu-22.04` 3.9/3.12 + `macos-latest` 3.12） | ✅ 全绿（[CI workflow](https://github.com/kamanager2012/agykeep/actions/workflows/ci.yml)） |
 | GitHub Release `v1.6.0`（Latest） | ✅ 已发布 |
 | 本机服务升级到 `v1.6.0`（`./install.sh --upgrade` + `/healthz`） | ✅ 已验证 |
 | 安全隐私体检（Git 全历史 + 当前工作树 + Issue 模板防护） | ✅ 0 泄露 + 已加凭据脱敏 Issue 模板 |
