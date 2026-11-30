@@ -112,6 +112,8 @@ def _profile_processes(profile: Path) -> list[dict]:
             continue
         pid = int(entry.name)
         try:
+            if Path(f"/proc/{pid}").stat().st_uid != os.getuid():
+                continue
             argv = (entry / "cmdline").read_bytes().split(b"\0")
             args = [x.decode("utf-8", "replace") for x in argv if x]
         except OSError:

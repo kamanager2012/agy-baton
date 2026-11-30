@@ -31,7 +31,7 @@ agy-switch 是**本机工具**：不提供远程服务、不代理模型请求�
 
 - OAuth 回调页对标题/详情做 HTML 转义并加 CSP；手动粘贴回调必须带匹配的 `state`。
 - tmux pane / session 名称做格式校验，启动命令参数统一 `shlex.quote`。
-- 对外 HTTP 只允许 Google 官方 HTTPS 域名，限制响应体大小并拒绝非白名单重定向；`/proc` 扫描只看当前 UID。
+- token/额度等 Google API 调用只允许 Google 官方 HTTPS 域名，限制响应体大小并拒绝 3xx 重定向；版本检查单独访问 `api.github.com`。`/proc` 扫描只看当前 UID。
 - 缓存、额度缓存、账号库 `.bak` 与 live 凭据备份统一收紧到 `0600`；`/api` 支持 HEAD 且拒绝非法 `Content-Length`。
 
 ## 报告漏洞

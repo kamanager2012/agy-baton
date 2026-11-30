@@ -51,14 +51,18 @@ def watch_log_tail(paths, offsets: dict) -> list:
 
 
 def _log_quota_family(hits: list) -> str | None:
-    """从 agy 429 日志提取模型族：Individual→Gemini，Third-party→Claude。"""
+    """从 agy 429 日志提取模型族：Individual→Gemini，Third-party→Claude。
+
+    只认结构化短语，避免把用户上下文里的 “Claude/Gemini” 误当族；
+    同一批日志出现两个族时返回 None，走跨族兜底。
+    """
     families = set()
     for line in hits or []:
-        low = str(line).lower()
-        if "third-party" in low or "third party" in low or "claude" in low:
-            families.add("claude")
-        if "individual" in low or "gemini" in low:
+        text = str(line)
+        if re.search(r"individual\s+quota", text, re.I):
             families.add("gemini")
+        if re.search(r"third[- ]party\s+quota", text, re.I):
+            families.add("claude")
     return next(iter(families)) if len(families) == 1 else None
 
 
@@ -80,11 +84,18 @@ def _auto_candidates(store: dict, quotas: dict, reserve: float = 0.0,
                 if b.get("remaining") is not None}
         if not bmap:
             continue
-        week = mod_quota_stats.quota_week_value(quota) or {}
-        if reserve > 0 and float(week.get("weekly_remaining") or 0) < reserve:
-            continue
         gemini = mod_quota_stats._family_score(bmap, mod_state.SCORE_BUCKETS_GEMINI)
         claude = mod_quota_stats._family_score(bmap, mod_state.SCORE_BUCKETS_CLAUDE)
+        if reserve > 0:
+            if family == "gemini":
+                weekly_remaining = bmap.get("gemini-weekly")
+            elif family == "claude":
+                weekly_remaining = bmap.get("3p-weekly")
+            else:
+                week = mod_quota_stats.quota_week_value(quota) or {}
+                weekly_remaining = week.get("weekly_remaining")
+            if float(weekly_remaining or 0) < reserve:
+                continue
         scores = [v for v in (gemini, claude) if v is not None]
         if not scores:
             continue

@@ -357,11 +357,17 @@ def recommend_account(store: dict, quotas: dict) -> dict:
                 bmap[b["id"]] = float(b["remaining"])
         if not bmap:
             continue
+        gemini = _family_score(bmap, mod_state.SCORE_BUCKETS_GEMINI)
+        claude = _family_score(bmap, mod_state.SCORE_BUCKETS_CLAUDE)
+        if gemini is None and claude is None:
+            # Ultra/新档位的 bucketId 与 Pro 不同；无法映射到任一已知族时
+            # 不参与推荐，避免后面的 overall 对空序列取 min。
+            continue
         candidates.append({
             "id": acct["id"], "email": mod_accounts.account_email(acct),
             "plan": quota.get("plan") or acct.get("plan") or "",
-            "gemini": _family_score(bmap, mod_state.SCORE_BUCKETS_GEMINI),
-            "claude": _family_score(bmap, mod_state.SCORE_BUCKETS_CLAUDE),
+            "gemini": gemini,
+            "claude": claude,
             "pg": account_priority(acct, "gemini"),
             "pc": account_priority(acct, "claude"),
             "buckets": bmap,

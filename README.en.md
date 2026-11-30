@@ -7,7 +7,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/kamanager2012/agy-switch?color=blue&label=release)](https://github.com/kamanager2012/agy-switch/releases)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 342](https://img.shields.io/badge/tests-342%20passing-brightgreen.svg)](#development--tests)
+[![Tests: 345](https://img.shields.io/badge/tests-345%20passing-brightgreen.svg)](#development--tests)
 [![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#compatibility--limits)
 
 [Why it is safe](#why-risk-is-low) · [Quick start](#quick-start) · [Features](#features) · [Screenshots](#screenshots) · [FAQ](#faq) · [Common commands](#common-commands) · [中文](README.md) · [Changelog](CHANGELOG.md)
@@ -400,7 +400,7 @@ page, and updates may be needed.
 
 ```bash
 ./check.sh        # local gate: compileall + bash -n + web JS node --check + ruff + unittest
-python3 -m unittest discover -s tests -v    # 342 tests
+python3 -m unittest discover -s tests -v    # 345 tests
 ```
 
 - Package layout: `agy_switch/` (modules split by responsibility + `web/` assets), launcher `bin/agy-switch`, tests in `tests/`.

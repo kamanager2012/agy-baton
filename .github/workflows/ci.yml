@@ -5,6 +5,13 @@ on:
     branches: [master]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     # Python 3.9 is not available on the newer ubuntu-latest (26.04) image yet
@@ -45,7 +52,7 @@ jobs:
       - name: Lint (narrow, high-signal)
         run: |
           python -m pip install --quiet ruff
-          ruff check --select F821,F811,F401,E9,F841 agy_switch tests bin/agy-switch
+          ruff check --select F821,F811,F401,E9,F841 agy_switch tests tools bin/agy-switch
       - name: Import smoke test
         run: python -c "import agy_switch; print(agy_switch.VERSION)"
       - name: Unit tests

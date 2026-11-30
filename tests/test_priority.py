@@ -54,6 +54,19 @@ class AccountPriorityTest(unittest.TestCase):
         rec = agy.recommend_account(store, quotas)
         self.assertEqual(rec["gemini"]["id"], "a1")          # 余量高一个档，优先级再低也赢
 
+    def test_unknown_bucket_ids_do_not_crash_recommend(self):
+        # Ultra/新档位可能使用不认识的 bucketId；不能让 overall 对空分数取 min。
+        store = {"accounts": {"a1": acct("a1")}}
+        quotas = {"a1": {"groups": [
+            {"name": "Ultra", "family": "gemini", "buckets": [
+                {"id": "helium-gemini-5h", "remaining": 0.8}]},
+            {"name": "Ultra", "family": "claude", "buckets": [
+                {"id": "helium-3p-weekly", "remaining": 0.7}]},
+        ]}}
+        rec = agy.recommend_account(store, quotas)
+        self.assertIsNone(rec["overall"])
+        self.assertEqual(rec["candidates"], 0)
+
     def test_overall_prefers_balanced_over_single_family_peak(self):
         store = {"accounts": {
             "a1": acct("a1"), "a2": acct("a2")}}

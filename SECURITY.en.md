@@ -34,7 +34,7 @@ nothing. The boundaries below are both design constraints and the basis for seve
 
 - OAuth callback HTML is escaped and CSP-protected; manual callback paste requires a matching `state`.
 - tmux pane/session names are validated and launch arguments are `shlex.quote`d.
-- Outbound HTTP is restricted to Google HTTPS hosts with a response-size cap and non-allowlisted redirects rejected; `/proc` scans are UID-scoped.
+- Token/quota Google API calls are restricted to Google HTTPS hosts with a response-size cap and 3xx redirects refused; the update check separately calls `api.github.com`. `/proc` scans are UID-scoped.
 - Cache, quota cache, `accounts.json.bak`, and live-credential backups are tightened to `0600`; `/api` supports HEAD and rejects malformed `Content-Length`.
 
 ## Reporting a vulnerability

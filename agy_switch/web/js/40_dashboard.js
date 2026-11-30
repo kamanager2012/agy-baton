@@ -152,7 +152,7 @@ function renderDashboard() {
     bestRow(bestC, 'blue', '用于 Claude') +
     '<button class="am-btn-primary" ' + (bestOverall ? 'data-id="' + esc(bestOverall.id) + '" onclick="switchTo(this.dataset.id, this)"' : 'disabled') +
       '>' + (UI_LANG === 'en' ? 'Switch to best overall' : '一键切换最佳') +
-      (bestOverall && bestOverall.email ? '<span class="muted" style="font-weight:400;margin-left:6px">' + esc(bestOverall.email) + '</span>' : '') +
+      (bestOverall && bestOverall.email ? '<span class="muted" style="font-weight:400;margin-left:6px">· ' + esc(bestOverall.email) + '</span>' : '') +
       '</button>' +
     (agyBlocked.length
       ? '<div class="muted" style="font-size:11px;margin-top:9px;line-height:1.5">' + (UI_LANG === 'en' ? 'Skipped ' : '已跳过 ') + agyBlocked.length +

@@ -94,6 +94,25 @@ class NetAllowlistTest(unittest.TestCase):
         status, body = net.http_json("https://evil.example/never")
         self.assertEqual(status, 0)
         self.assertIn("白名单", body.get("_error", ""))
+        self.assertIsNone(net._NoRedirect().redirect_request(None, None, 302, "Found", {}, "https://evil.example/"))
+
+    def test_get_method_does_not_send_a_json_body(self):
+        import agy_switch.net as net
+        from unittest import mock
+        response = mock.Mock()
+        response.__enter__ = lambda self: self
+        response.__exit__ = lambda *args: False
+        response.geturl.return_value = "https://www.googleapis.com/oauth2/v3/userinfo"
+        response.read.return_value = b'{"sub": "s1"}'
+        response.status = 200
+        with mock.patch.object(net._OPENER, "open", return_value=response) as opened:
+            status, body = net.http_json("https://www.googleapis.com/oauth2/v3/userinfo",
+                                         token="tok", method="GET")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["sub"], "s1")
+        req = opened.call_args.args[0]
+        self.assertEqual(req.get_method(), "GET")
+        self.assertIsNone(req.data)
 
 
 class SecurePathsTest(ProductionCase):

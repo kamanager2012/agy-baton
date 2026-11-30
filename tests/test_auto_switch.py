@@ -42,6 +42,7 @@ class LogQuotaFamilyTest(unittest.TestCase):
         self.assertIsNone(agy._log_quota_family([
             "Individual quota reached", "Third-party quota reached"]))
         self.assertIsNone(agy._log_quota_family(["quota reached"]))
+        self.assertIsNone(agy._log_quota_family(["user mentioned Claude and Gemini"]))
 
 
 class ServeWatchTickTest(unittest.TestCase):
@@ -214,6 +215,18 @@ class AutoSwitchTest(unittest.TestCase):
 
     def test_reserve_filters_low_weekly_candidates(self):
         self.assertIsNone(agy.pick_auto_target(self.store, self.quotas, reserve=0.95))
+
+    def test_family_reserve_only_checks_target_family_weekly(self):
+        quotas = {"a1": quota(0.0), "a2": {"groups": [
+            {"name": "Gemini", "family": "gemini", "buckets": [
+                {"id": "gemini-5h", "remaining": 0.8},
+                {"id": "gemini-weekly", "remaining": 0.8}]},
+            {"name": "Claude", "family": "claude", "buckets": [
+                {"id": "3p-5h", "remaining": 0.8},
+                {"id": "3p-weekly", "remaining": 0.1}]},
+        ]}}
+        self.assertIsNotNone(agy.pick_auto_target(self.store, quotas, reserve=0.5, family="gemini"))
+        self.assertIsNone(agy.pick_auto_target(self.store, quotas, reserve=0.5, family="claude"))
 
     def test_busy_guard_blocks_switch(self):
         self.store["settings"]["auto_switch_idle_only"] = True

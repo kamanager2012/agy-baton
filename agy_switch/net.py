@@ -26,6 +26,16 @@ _ALLOWED_HOSTS = {
 }
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """token/额度 API 不需要重定向；拒绝 3xx，避免凭据被带到别的主机。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def _host_allowed(url: str) -> bool:
     try:
         parsed = urllib.parse.urlsplit(str(url or ""))
@@ -37,24 +47,26 @@ def _host_allowed(url: str) -> bool:
 
 def http_json(url: str, payload: dict | None = None, token: str | None = None,
               ua: str | None = None, timeout: int = mod_state.HTTP_TIMEOUT,
-              form: dict | None = None) -> tuple[int, dict]:
+              form: dict | None = None, method: str = "POST") -> tuple[int, dict]:
+    method = str(method or "POST").upper()
     headers = {"Accept": "application/json"}
     data = None
-    if form is not None:
-        data = urllib.parse.urlencode(form).encode()
-        headers["Content-Type"] = "application/x-www-form-urlencoded"
-    else:
-        data = json.dumps(payload if payload is not None else {}).encode()
-        headers["Content-Type"] = "application/json"
+    if method != "GET":
+        if form is not None:
+            data = urllib.parse.urlencode(form).encode()
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        else:
+            data = json.dumps(payload if payload is not None else {}).encode()
+            headers["Content-Type"] = "application/json"
     if token:
         headers["Authorization"] = "Bearer " + token
     if ua:
         headers["User-Agent"] = ua
     if not _host_allowed(url):
         return 0, {"_error": "拒绝访问非白名单域名: " + str(url)[:200]}
-    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _OPENER.open(req, timeout=timeout) as resp:
             if not _host_allowed(resp.geturl()):
                 return 0, {"_error": "重定向到非白名单域名，已中止"}
             raw = resp.read(mod_state.MAX_BODY_BYTES + 1)

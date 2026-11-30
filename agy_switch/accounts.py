@@ -8,12 +8,12 @@ import shutil
 import sys
 import tarfile
 import time
-import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
 from . import conversations as mod_conversations
+from . import net as mod_net
 from . import quota_stats as mod_quota_stats
 from . import state as mod_state
 from . import util as mod_util
@@ -764,13 +764,11 @@ def fetch_userinfo(cred: dict, timeout: int = mod_state.HTTP_TIMEOUT) -> dict:
     token = (cred.get("token") or {}).get("access_token")
     if not token:
         return {}
-    req = urllib.request.Request(
-        "https://www.googleapis.com/oauth2/v3/userinfo",
-        headers={"Authorization": "Bearer " + token, "Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read() or b"{}")
-            return data if isinstance(data, dict) else {}
+        status, data = mod_net.http_json(
+            "https://www.googleapis.com/oauth2/v3/userinfo",
+            token=token, method="GET", timeout=timeout)
+        return data if status and isinstance(data, dict) and not data.get("_error") else {}
     except Exception:
         return {}
 

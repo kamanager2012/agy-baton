@@ -65,7 +65,7 @@ function renderSettings() {
       '<div class="am-panel" style="margin-top:12px"><div class="am-panel-h">' + icon('swap') + '<span>账号库</span></div>' +
         row('账号数量', '已收进本地账号库的账号', '<b>' + ((st.accounts || []).length) + '</b> 个') +
         row('当前活跃账号', '切换/登录时记录的活跃账号', '<span>' + esc((st.active && (st.accounts || []).find(a => a.id === st.active) || {}).email || live.email || '—') + '</span>') +
-        row('导出账号库', '导出 JSON（含凭据，注意保管）', '<button class="am-btn-ghost" onclick="exportAccounts()">导出</button>') +
+        row('导出账号库', '导出 JSON（可选是否含登录凭据）', '<button class="am-btn-ghost" onclick="exportAccounts()">导出</button>') +
       '</div>';
   } else if (SETTINGS_TAB === 'advanced') {
     body =

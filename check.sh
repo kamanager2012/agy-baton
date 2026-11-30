@@ -37,7 +37,7 @@ fi
 
 echo "== ruff（高信号规则）"
 if command -v ruff >/dev/null 2>&1; then
-  ruff check --select F821,F811,F401,E9,F841 agy_switch tests bin/agy-switch
+  ruff check --select F821,F811,F401,E9,F841 agy_switch tests tools bin/agy-switch
 else
   echo "  跳过：没装 ruff"
 fi
