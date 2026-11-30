@@ -54,6 +54,14 @@ class AccountPriorityTest(unittest.TestCase):
         rec = agy.recommend_account(store, quotas)
         self.assertEqual(rec["gemini"]["id"], "a1")          # 余量高一个档，优先级再低也赢
 
+    def test_overall_prefers_balanced_over_single_family_peak(self):
+        store = {"accounts": {
+            "a1": acct("a1"), "a2": acct("a2")}}
+        quotas = {"a1": quota(1.0, 0.0), "a2": quota(0.9, 0.9)}
+        rec = agy.recommend_account(store, quotas)
+        self.assertEqual(rec["overall"]["id"], "a2")
+        self.assertAlmostEqual(rec["overall"]["score"], 90.0, places=1)
+
     def test_families_ranked_independently(self):
         store = {"accounts": {
             "a1": acct("a1", priority_gemini=1, priority_claude=99),

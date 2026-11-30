@@ -41,6 +41,14 @@ class StoreMergeTest(unittest.TestCase):
         self.assertIn("zz", saved["accounts"])                    # 新账号没被覆盖
         self.assertTrue(saved["accounts"]["a1"]["agy_eligible"])  # 标记合并成功
 
+    def test_store_txn_exception_does_not_poison_cache(self):
+        with self.assertRaises(RuntimeError):
+            with agy.store_txn() as store:
+                store["accounts"]["a1"]["email"] = "poisoned@example.com"
+                raise RuntimeError("simulated mid-transaction failure")
+        self.assertEqual(agy.get_store()["accounts"]["a1"]["email"], "a1@example.com")
+        self.assertEqual(agy.load_store()["accounts"]["a1"]["email"], "a1@example.com")
+
     def test_persist_false_does_not_touch_disk(self):
         stale = agy.get_store()
         agy._persist_quota_flags(stale, stale["accounts"]["a1"],

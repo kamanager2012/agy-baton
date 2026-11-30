@@ -143,9 +143,23 @@ class QuotaTriggerTest(unittest.TestCase):
         ok, _ = agy._active_quota_exhausted(self.store, self._quota(3, 5))
         self.assertFalse(ok)
 
-    def test_week_also_exhausted(self):
+    def test_single_family_low_is_actionable_and_family_is_reported(self):
+        quota = {"a1": {"groups": [
+            {"name": "Gemini", "family": "gemini", "buckets": [
+                {"id": "gemini-5h", "remaining": 0.0, "cadence": "5h", "window_minutes": 300},
+                {"id": "gemini-weekly", "remaining": 0.8, "cadence": "周", "window_minutes": 10080}]},
+            {"name": "Claude", "family": "claude", "buckets": [
+                {"id": "3p-5h", "remaining": 0.8, "cadence": "5h", "window_minutes": 300},
+                {"id": "3p-weekly", "remaining": 0.8, "cadence": "周", "window_minutes": 10080}]},
+        ]}}
+        ok, _ = agy._active_quota_exhausted(self.store, quota)
+        self.assertTrue(ok)
+        self.assertEqual(agy._active_quota_family(self.store, quota), "gemini")
+
+    def test_week_also_exhausted_still_switches(self):
+        # 周额度耗尽也应尝试换号；目标账号是否有余量由 pick_auto_target 过滤。
         ok, _ = agy._active_quota_exhausted(self.store, self._quota(0, 0))
-        self.assertFalse(ok)
+        self.assertTrue(ok)
 
     def test_unknown_remaining_is_not_a_signal(self):
         quota = {"a1": {"groups": [{"name": "Gemini", "buckets": [

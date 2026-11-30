@@ -154,7 +154,10 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                     mod_credentials.capture_live(store)
                     if store != before:          # live 无变化时不再每次轮询都重写账号库
                         mod_accounts.save_store(store)
-                payload = mod_conversations.state_payload(store, force_quota=force)
+                    # state_payload 会遍历账号并触发额度/会话逻辑；锁外继续用共享 dict
+                    # 会与并发写事务交错，改为锁内快照后再渲染。
+                    snapshot = copy.deepcopy(store)
+                payload = mod_conversations.state_payload(snapshot, force_quota=force)
                 payload["app_version"] = mod_state.VERSION
                 self._json(payload)
             elif path.path == "/api/calls":

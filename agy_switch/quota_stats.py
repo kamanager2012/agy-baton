@@ -384,8 +384,31 @@ def recommend_account(store: dict, quotas: dict) -> dict:
         return top
 
     gemini, claude = best("gemini"), best("claude")
+    # overall 不能是「单科最高」：双族都在时按两族最短的那块板排序，
+    # 避免 Gemini 100/Claude 0 的偏科账号压过 90/90 的均衡账号。
+    balanced_pool = [c for c in candidates
+                     if c.get("gemini") is not None and c.get("claude") is not None]
+    pool = balanced_pool or candidates
     overall = None
-    for cand in (gemini, claude):
-        if cand and (overall is None or cand["score"] > overall["score"]):
-            overall = cand
+    if pool:
+        top = max(
+            pool,
+            key=lambda c: (
+                min([c[family] for family in ("gemini", "claude") if c.get(family) is not None]),
+                sum(c[family] for family in ("gemini", "claude") if c.get(family) is not None)
+                / max(1, sum(1 for family in ("gemini", "claude") if c.get(family) is not None)),
+                -min(c["pg"], c["pc"]),
+            ),
+        )
+        top = dict(top)
+        top["priority"] = min(top.pop("pg"), top.pop("pc"))
+        top.pop("pg", None)
+        top.pop("pc", None)
+        top["bucket_map"] = top.pop("buckets")
+        top["score"] = round(
+            min([top[family] for family in ("gemini", "claude") if top.get(family) is not None]) * 100,
+            1,
+        )
+        top["family"] = "overall"
+        overall = top
     return {"gemini": gemini, "claude": claude, "overall": overall, "candidates": len(candidates)}

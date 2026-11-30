@@ -48,7 +48,20 @@ def watch_log_tail(paths, offsets: dict) -> list:
 
 
 
-def _auto_candidates(store: dict, quotas: dict, reserve: float = 0.0) -> list[dict]:
+def _log_quota_family(hits: list) -> str | None:
+    """从 agy 429 日志提取模型族：Individual→Gemini，Third-party→Claude。"""
+    families = set()
+    for line in hits or []:
+        low = str(line).lower()
+        if "third-party" in low or "third party" in low or "claude" in low:
+            families.add("claude")
+        if "individual" in low or "gemini" in low:
+            families.add("gemini")
+    return next(iter(families)) if len(families) == 1 else None
+
+
+def _auto_candidates(store: dict, quotas: dict, reserve: float = 0.0,
+                     family: str | None = None) -> list[dict]:
     candidates = []
     for acct in (store.get("accounts") or {}).values():
         if acct.get("requires_reauth") or acct.get("ineligible_reason") or acct.get("disabled"):
@@ -73,22 +86,31 @@ def _auto_candidates(store: dict, quotas: dict, reserve: float = 0.0) -> list[di
         scores = [v for v in (gemini, claude) if v is not None]
         if not scores:
             continue
+        if family == "gemini":
+            picked_score = gemini
+        elif family == "claude":
+            picked_score = claude
+        else:
+            picked_score = max(scores)
+        if picked_score is None:
+            continue
         candidates.append({
             "id": acct["id"], "email": mod_accounts.account_email(acct),
             "plan": quota.get("plan") or acct.get("plan") or "",
-            "score": round(max(scores) * 100, 1),
+            "score": round(picked_score * 100, 1),
             "priority": mod_quota_stats.account_priority(acct),
-            "gemini": gemini, "claude": claude,
+            "gemini": gemini, "claude": claude, "family": family or "",
         })
     return candidates
 
 
 
 def pick_auto_target(store: dict, quotas: dict, *, strategy: str = "best",
-                     reserve: float = 0.0, state: dict | None = None) -> dict | None:
-    """按策略挑一个非当前、满足保留额度的账号。"""
+                     reserve: float = 0.0, state: dict | None = None,
+                     family: str | None = None) -> dict | None:
+    """按策略挑一个非当前、满足保留额度的账号；family 给定时按该模型族评分。"""
     active = str(store.get("active") or "")
-    ordered = _auto_candidates(store, quotas, reserve)
+    ordered = _auto_candidates(store, quotas, reserve, family=family)
     if strategy == "round_robin":
         ordered.sort(key=lambda c: (c["priority"], -c["score"], c["email"]))
         last = str((state or {}).get("last_target") or "")
@@ -128,7 +150,8 @@ def agy_recent_activity(seconds: int = 120) -> bool | None:
 
 def auto_switch_react(store: dict, *, dry_run: bool = False, state: dict | None = None,
                       quotas: dict | None = None, cooldown: float | None = None,
-                      max_hops: int | None = None, reason: str = "") -> dict:
+                      max_hops: int | None = None, reason: str = "",
+                      family: str | None = None) -> dict:
     """收到额度耗尽信号：策略/空闲/冷却/连切上限 → 选号 → 切号 → 原窗口续接。"""
     settings = mod_notify.load_settings(store)
     cooldown = float(settings["auto_switch_cooldown"] if cooldown is None else cooldown)
@@ -149,7 +172,8 @@ def auto_switch_react(store: dict, *, dry_run: bool = False, state: dict | None 
             return {"action": "busy", "reason": "无法确认 agy 空闲状态，已跳过自动切号"}
     q = quotas if quotas is not None else mod_quota.cached_quotas(store)
     target = pick_auto_target(store, q, strategy=settings["auto_switch_strategy"],
-                              reserve=settings["auto_switch_reserve"], state=st)
+                              reserve=settings["auto_switch_reserve"], state=st,
+                              family=family)
     if not target:
         return {"action": "none", "reason": "没有满足策略和保留额度的账号"}
     if dry_run:
@@ -181,11 +205,11 @@ def auto_switch_react(store: dict, *, dry_run: bool = False, state: dict | None 
 
 
 
-def _active_quota_exhausted(store: dict, quotas: dict, *, threshold: float = 0.0,
-                           reserve: float = 0.0) -> tuple[bool, str]:
-    """当前账号的 5H 额度见底、而周额度还有余量 → 值得自动切。
+def _active_quota_exhausted(store: dict, quotas: dict, *, threshold: float = 0.0) -> tuple[bool, str]:
+    """当前账号任一模型族的 5H 额度见底 → 值得自动切。
 
     日志 429 是主触发；这里是兜底：IDE 用量、日志轮转/改路径时日志里可能没有 429。
+    只按当前账号判断；目标账号过滤在 pick_auto_target 的 reserve/threshold 里完成。
     """
     active = str(store.get("active") or "")
     buckets = [b for b in mod_quota_stats._flat_buckets((quotas or {}).get(active) or {})
@@ -201,19 +225,34 @@ def _active_quota_exhausted(store: dict, quotas: dict, *, threshold: float = 0.0
         win = b.get("window_minutes")
         return isinstance(win, (int, float)) and 0 < win <= 360
 
-    def weekly(b: dict) -> bool:
-        if b.get("cadence") == "周":
-            return True
-        win = b.get("window_minutes")
-        return isinstance(win, (int, float)) and win >= 1440
-
     shorts = [b for b in buckets if short(b)]
-    weeks = [b for b in buckets if weekly(b)]
-    if not shorts or any(float(b["remaining"]) > threshold for b in shorts):
-        return False, ""
-    if weeks and not any(float(b["remaining"]) > reserve for b in weeks):
+    if not shorts or not any(float(b["remaining"]) <= threshold for b in shorts):
         return False, ""
     return True, "5H 额度低于阈值（日志没有 429 行）"
+
+
+def _active_quota_family(store: dict, quotas: dict, *, threshold: float = 0.0) -> str | None:
+    """当前账号被耗尽的模型族；两个族都低/无法区分时返回 None。"""
+    active = str(store.get("active") or "")
+    low = set()
+    for b in mod_quota_stats._flat_buckets((quotas or {}).get(active) or {}):
+        rem = b.get("remaining")
+        if not isinstance(rem, (int, float)) or isinstance(rem, bool) or b.get("disabled"):
+            continue
+        if float(rem) > threshold:
+            continue
+        cadence = b.get("cadence")
+        win = b.get("window_minutes")
+        is_short = cadence == "5h" or (isinstance(win, (int, float)) and 0 < win <= 360)
+        if not is_short:
+            continue
+        fam = str(b.get("family") or "").lower()
+        bid = str(b.get("id") or "").lower()
+        if fam == "claude" or "3p" in bid or "claude" in bid:
+            low.add("claude")
+        elif fam == "gemini" or "gemini" in bid or "argon" in bid:
+            low.add("gemini")
+    return next(iter(low)) if len(low) == 1 else None
 
 
 
@@ -229,17 +268,23 @@ def _serve_watch_tick(offsets: dict, state: dict) -> dict | None:
     if hits:
         if mod_quota.quota_stale_ids(store):
             quotas = mod_quota.quota_all(store, force=True)
-        result = auto_switch_react(store, state=state, quotas=quotas, reason="日志 429")
+        family = _log_quota_family(hits)
+        result = auto_switch_react(store, state=state, quotas=quotas, reason="日志 429",
+                                   family=family)
         if result.get("action") == "busy":
             state["pending_reason"] = "日志 429"
+            state["pending_family"] = family
         else:
             state.pop("pending_reason", None)
+            state.pop("pending_family", None)
         return result
     if state.get("pending_reason"):
         result = auto_switch_react(store, state=state, quotas=quotas,
-                                   reason=state["pending_reason"])
+                                   reason=state["pending_reason"],
+                                   family=state.get("pending_family"))
         if result.get("action") != "busy":
             state.pop("pending_reason", None)
+            state.pop("pending_family", None)
         return result
     if not settings.get("auto_switch_quota", True):
         return None
@@ -247,11 +292,12 @@ def _serve_watch_tick(offsets: dict, state: dict) -> dict | None:
         mod_quota.refresh_quota_in_background()
         return {"action": "quota-stale"}
     exhausted, why = _active_quota_exhausted(
-        store, quotas, threshold=settings["auto_switch_threshold"],
-        reserve=settings["auto_switch_reserve"])
+        store, quotas, threshold=settings["auto_switch_threshold"])
     if not exhausted:
         return None
-    return auto_switch_react(store, state=state, quotas=quotas, reason=why)
+    family = _active_quota_family(
+        store, quotas, threshold=settings["auto_switch_threshold"])
+    return auto_switch_react(store, state=state, quotas=quotas, reason=why, family=family)
 
 
 
@@ -306,13 +352,16 @@ def cmd_watch(args) -> int:
             print(mod_core.dim("  [%s] 额度耗尽 %d 条" % (time.strftime("%H:%M:%S"), len(hits))))
         if reason:
             quotas = mod_quota.quota_all(store, force=True) if args.refresh else mod_quota.cached_quotas(store)
+            family = _log_quota_family(hits) if hits else state.get("pending_family")
             result = auto_switch_react(store, dry_run=args.dry_run, state=state,
                                        quotas=quotas, cooldown=cooldown,
-                                       max_hops=max_hops, reason=reason)
+                                       max_hops=max_hops, reason=reason, family=family)
             if result.get("action") == "busy":
                 state["pending_reason"] = reason
+                state["pending_family"] = family
             else:
                 state.pop("pending_reason", None)
+                state.pop("pending_family", None)
             print("  → " + json.dumps(result, ensure_ascii=False))
         if args.once:
             print(mod_core.dim("  --once：本轮结束，累计命中 %d 条" % hits_total))

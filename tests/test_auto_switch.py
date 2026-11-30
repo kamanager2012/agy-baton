@@ -31,6 +31,19 @@ class WatchLogTest(unittest.TestCase):
         self.assertIn("Third-party", hits[0])
 
 
+class LogQuotaFamilyTest(unittest.TestCase):
+    def test_individual_is_gemini_and_third_party_is_claude(self):
+        self.assertEqual(agy._log_quota_family(["RESOURCE_EXHAUSTED (code 429): Individual quota reached"]),
+                         "gemini")
+        self.assertEqual(agy._log_quota_family(["RESOURCE_EXHAUSTED (code 429): Third-party quota reached"]),
+                         "claude")
+
+    def test_mixed_or_unknown_is_none(self):
+        self.assertIsNone(agy._log_quota_family([
+            "Individual quota reached", "Third-party quota reached"]))
+        self.assertIsNone(agy._log_quota_family(["quota reached"]))
+
+
 class ServeWatchTickTest(unittest.TestCase):
     """serve 内置守夜：关闭时只推进日志偏移、绝不动手。"""
 
@@ -157,6 +170,30 @@ class AutoSwitchTest(unittest.TestCase):
         self.assertEqual(res["action"], "stopped")
         self.assertEqual(self.switched, [])
 
+
+    def test_family_aware_pick_avoids_other_family_dominant(self):
+        self.store["accounts"]["a3"] = {"id": "a3", "email": "a3@example.com"}
+        quotas = {
+            "a1": quota(0.0),
+            "a2": {"groups": [
+                {"name": "Gemini", "family": "gemini", "buckets": [
+                    {"id": "gemini-5h", "remaining": 0.1},
+                    {"id": "gemini-weekly", "remaining": 0.1}]},
+                {"name": "Claude", "family": "claude", "buckets": [
+                    {"id": "3p-5h", "remaining": 1.0},
+                    {"id": "3p-weekly", "remaining": 1.0}]}]},
+            "a3": {"groups": [
+                {"name": "Gemini", "family": "gemini", "buckets": [
+                    {"id": "gemini-5h", "remaining": 0.8},
+                    {"id": "gemini-weekly", "remaining": 0.8}]},
+                {"name": "Claude", "family": "claude", "buckets": [
+                    {"id": "3p-5h", "remaining": 0.1},
+                    {"id": "3p-weekly", "remaining": 0.1}]}]},
+        }
+        # 429 来自 Gemini：应选 Gemini 高的 a3，而不是 Claude 高的 a2。
+        self.assertEqual(agy.pick_auto_target(self.store, quotas, family="gemini")["id"], "a3")
+        # 429 来自 Claude：应选 Claude 高的 a2。
+        self.assertEqual(agy.pick_auto_target(self.store, quotas, family="claude")["id"], "a2")
 
     def test_priority_strategy_uses_account_priority(self):
         self.store["accounts"]["a3"] = {"id": "a3", "email": "a3@example.com", "priority": 1}

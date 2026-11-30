@@ -182,8 +182,14 @@ def store_txn():
     with mod_util.file_lock():
         mod_state._STORE_CACHE = load_store()
         mod_state._STORE_MTIME_NS = _store_mtime_ns()
-        yield mod_state._STORE_CACHE
-        save_store(mod_state._STORE_CACHE)
+        try:
+            yield mod_state._STORE_CACHE
+            save_store(mod_state._STORE_CACHE)
+        except BaseException:
+            # 事务未提交：不能让未落盘的脏 dict 留在进程缓存里。
+            mod_state._STORE_CACHE = None
+            mod_state._STORE_MTIME_NS = -1
+            raise
         mod_state._STORE_MTIME_NS = _store_mtime_ns()
 
 
