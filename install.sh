@@ -180,7 +180,7 @@ PY
 }
 
 verify_source() {
-  [ -d "$PKG_SRC" ] || die "找不到包目录 $PKG_SRC（请在仓库根目录运行，或先 git pull）"
+  [ -d "$PKG_SRC" ] || die "找不到包目录 ${PKG_SRC}（请在仓库根目录运行，或先 git pull）"
   [ -f "$PKG_SRC/__init__.py" ] || die "$PKG_SRC 不是 agy-switch 包目录"
   [ -f "$PKG_SRC/web/index.html" ] || die "缺少 Web UI 资源: $PKG_SRC/web/index.html"
   [ -f "$SRC_DIR/bin/agy-switch" ] || die "缺少启动器源码: bin/agy-switch"
@@ -192,7 +192,7 @@ verify_source() {
   if [ -n "$EXPECT_SHA" ]; then
     actual_line="$(tree_digest)"
     actual="${actual_line%% *}"
-    [ "$actual" = "$EXPECT_SHA" ] || die "sha256 不匹配: 期望 $EXPECT_SHA，实际 $actual_line"
+    [ "$actual" = "$EXPECT_SHA" ] || die "sha256 不匹配: 期望 ${EXPECT_SHA}，实际 ${actual_line}"
     log "✓ 发行树 sha256 校验通过: $actual_line"
   fi
 }
@@ -245,7 +245,7 @@ install_app() {
   log "✓ 已安装应用包: $APP_DIR"
   write_launcher
   version="$(PYTHONDONTWRITEBYTECODE=1 "$BIN" version 2>/dev/null || true)"
-  log "✓ 已安装 $BIN（$version）"
+  log "✓ 已安装 ${BIN}（${version}）"
 }
 
 data_backup() {

@@ -7,6 +7,7 @@ import io
 import json
 import os
 import plistlib
+import re
 import sqlite3
 import subprocess
 import sys
@@ -363,6 +364,13 @@ class ServiceAndUpgradeHintTest(unittest.TestCase):
             mod_update.detect_upgrade_hint("/usr"),
             "git pull && ./install.sh --upgrade",
         )
+        root = Path(__file__).resolve().parent.parent
+        for fn in ("install.sh", "check.sh"):
+            content = (root / fn).read_text(encoding="utf-8")
+            self.assertIsNone(
+                re.search(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]", content),
+                f"{fn} contains unbraced $VAR directly before non-ASCII text",
+            )
 
 
 if __name__ == "__main__":
