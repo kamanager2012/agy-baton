@@ -17,7 +17,7 @@ TOKEN_RE = re.compile(r'window\.__AGY_TOKEN__\s*=\s*"([^"]+)"')
 def fetch(url: str, token: str = "", timeout: float = 10.0) -> str:
     req = urllib.request.Request(url)
     if token:
-        req.add_header("X-Agy-Switch-Token", token)
+        req.add_header("X-Agykeep-Token", token)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read().decode("utf-8", "replace")
 

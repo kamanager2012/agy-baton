@@ -16,7 +16,11 @@ early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/ar
   - 服务与桌面迁移：安装/升级时自动停用并清理 `agy-baton-ui` / `agy-switch-ui`、`com.agy-baton.ui` / `com.agy-switch.ui` 旧服务，统一接管为 `agykeep-ui` / `com.agykeep.ui`。
   - 环境变量与会话头：`AGYKEEP_*` 优先，回退 `AGY_BATON_*` / `AGY_SWITCH_*`；`X-Agykeep-Token` 优先，兼容 `X-Agy-Baton-Token` / `X-Agy-Switch-Token`。
   - 导出/恢复格式：新导出写 `"format": "agykeep"`，继续接受 `"agy-baton"` 与 `"agy-switch"` 旧包。
-- **验证范围**：本地 `./check.sh` 全量门禁与隔离安装/升级冒烟；未推送、未创建 GitHub Release。
+- **迁移与回滚加固**：
+  - 账号库迁移改为选择较新的旧库、先写临时目录再原子落位；新目录存在但没有 `accounts.json` 时自动留档并重试，运行时空新目录不再遮住旧账号库。
+  - 跨品牌首次升级保留旧启动器/旧服务备份，`--rollback` 可恢复旧品牌启动器与服务并移除 agykeep 新应用；同品牌升级则清理旧别名备份，避免回滚后别名错指旧品牌。
+  - 服务健康检查增加版本校验，避免旧服务仍占用端口时被误判为升级成功；符号链接启动器（uv tool / pipx）会被拒绝覆盖并提示正确升级方式。
+- **验证范围**：本地 `./check.sh` 全量门禁（372 项测试）与隔离安装/升级/回滚、真实本机 `./install.sh --upgrade` 冒烟；未推送、未创建 GitHub Release。
 
 ### 1.5.0（品牌升级 `agy-baton`、无感迁移与六图首页展示）
 

@@ -8,7 +8,7 @@
 [![CI](https://github.com/kamanager2012/agykeep/actions/workflows/ci.yml/badge.svg)](https://github.com/kamanager2012/agykeep/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 371](https://img.shields.io/badge/tests-371%20passing-brightgreen.svg)](#开发与测试)
+[![Tests: 372](https://img.shields.io/badge/tests-372%20passing-brightgreen.svg)](#开发与测试)
 [![Platform: Linux | macOS | WSL](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20WSL-informational.svg)](#兼容性与限制)
 
 [为什么安全](#为什么风险低) · [界面预览](#界面预览) · [快速开始](#快速开始) · [功能特性](#功能特性) · [常见问题](#常见问题) · [全部命令](#常用命令) · [English](README.en.md) · [更新日志](CHANGELOG.md)
@@ -133,7 +133,7 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
 
 ## 快速开始
 
-> **从旧版 `agy-baton` / `agy-switch` 无感升级**：`v2.0.0` 正式定名 **`agykeep`（账号管家）**。使用 `./install.sh --upgrade` 或重新安装后，原有 `~/.config/agy-baton/` 或 `~/.config/agy-switch/` 账号库会自动迁移至 `~/.config/agykeep/`，旧的 `agy-baton-ui` / `agy-switch-ui` 与 `com.agy-baton.ui` / `com.agy-switch.ui` 服务会自动切换为 `agykeep-ui`，且 `~/.local/bin/agy-baton`、`~/.local/bin/agy-switch` 兼容命令别名继续可用。
+> **从旧版 `agy-baton` / `agy-switch` 无感升级**：`v2.0.0` 正式定名 **`agykeep`（账号管家）**。运行 `./install.sh --upgrade`（或重新运行 `./install.sh`）会把 `~/.config/agy-baton/` 或 `~/.config/agy-switch/` 账号库原子迁移到 `~/.config/agykeep/`，并将旧 `agy-baton-ui` / `agy-switch-ui` 与 `com.agy-baton.ui` / `com.agy-switch.ui` 服务替换为 `agykeep-ui`，`agy-baton` / `agy-switch` 兼容命令继续可用。若只用 `uv tool` / `pipx` 重装，程序会继续兼容读取旧目录，但不会自动复制到新目录；建议先跑 `./install.sh --upgrade` 完成迁移。
 
 **要求**：Linux、macOS 或 WSL，Python 3.9+，已安装并登录过 `agy`。
 
@@ -160,7 +160,7 @@ agykeep doctor && agykeep import
 | 命令行 + Web UI 服务 | `./install.sh --service`（兼容 `--systemd`） | 额外 `127.0.0.1:3799`，登录/开机自启（Linux/WSL `systemd`，macOS `launchd`） |
 | 命令行 + 服务 + 桌面启动器 | `./install.sh --desktop` / `--all` | 桌面 / `.app` / 开始菜单图标 |
 | 升级 | `./install.sh --upgrade` | 备份旧应用目录/启动器 → 原子替换 → 重启 → 健康检查，失败自动回滚（`uv tool` / `pipx` 安装请用对应 `upgrade`） |
-| 回滚 | `./install.sh --rollback` | 回到上一版应用目录与启动器（也兼容从 1.2.x 单文件安装迁移后的回滚） |
+| 回滚 | `./install.sh --rollback` | 回到上一版应用目录与启动器；跨品牌升级会恢复旧启动器/服务并移除新应用（旧应用目录保留） |
 | 卸载 | `./install.sh --uninstall` | 移除工具、后台服务与启动器，保留数据（`--purge --yes` 连数据一起删） |
 
 安装脚本支持 `--sha256 <digest>`：先用 `python3 tools/release_digest.py` 得到发行树摘要，再校验安装。
@@ -373,7 +373,7 @@ token / 延迟来自 agy 本地会话日志，成本按公开 API 单价估算�
 
 ```bash
 ./check.sh        # 本地门禁：compileall + bash -n + Web JS node --check + ruff + unittest
-AGYCRED=none python3 -m unittest discover -s tests -v    # 单独跑测试（371 个）
+AGYCRED=none python3 -m unittest discover -s tests -v    # 单独跑测试（372 个）
 ```
 
 - 包结构：`agykeep/`（按职责拆分的 Python 模块 + `web/` 静态资源），启动器 `bin/agykeep`，测试在 `tests/`。

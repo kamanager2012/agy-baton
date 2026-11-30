@@ -6,7 +6,7 @@
 > (equivalent to switching accounts by hand), then switches and resumes the conversation in one action, with
 > plan quota and token usage visible read-only.
 
-Now at **v2.0.0** ([Release](https://github.com/kamanager2012/agykeep/releases/tag/v2.0.0)): renamed to **`agykeep`** (`kamanager2012/agykeep`) to distinguish our strictly local tool from unrelated reverse-proxy projects, while providing seamless migration from `~/.config/agy-switch`, keeping the `agy-baton` / `agy-switch` CLI aliases and `X-Agy-Baton-Token` / `X-Agy-Switch-Token` header compat, and automatically replacing legacy `agy-switch-ui` / `com.agy-switch.ui` services on upgrade. Building on v1.4.0's **native macOS & Linux desktop support** (`security -i` / `secret-tool`, `/proc`-less `ps`/`lsof`/`tmux`, Terminal.app / iTerm2 & Notification Center, `~/Applications/agykeep.app`), **cross-platform service CLI** (`uv tool` / `pipx` + `agykeep service`), **`--mini` quick-switcher (`380×540`)**, and **account sorting + pagination (`> 12`)** — backed by 371 automated tests across `ubuntu-22.04` (3.9 / 3.12) and `macos-latest` (3.12) CI.
+Now at **v2.0.0** (local candidate; not pushed or released yet): renamed to **`agykeep`** (`kamanager2012/agykeep`) to distinguish our strictly local tool from unrelated reverse-proxy projects, while providing seamless migration from `~/.config/agy-baton` or `~/.config/agy-switch`, keeping the `agy-baton` / `agy-switch` CLI aliases and `X-Agy-Baton-Token` / `X-Agy-Switch-Token` header compat, and automatically replacing legacy `agy-baton-ui` / `agy-switch-ui` and `com.agy-baton.ui` / `com.agy-switch.ui` services on upgrade. Building on v1.4.0's **native macOS & Linux desktop support** (`security -i` / `secret-tool`, `/proc`-less `ps`/`lsof`/`tmux`, Terminal.app / iTerm2 & Notification Center, `~/Applications/agykeep.app`), **cross-platform service CLI** (`uv tool` / `pipx` + `agykeep service`), **`--mini` quick-switcher (`380×540`)**, and **account sorting + pagination (`> 12`)** — backed by 372 local automated tests; the CI matrix is pending a push and covers `ubuntu-22.04` (3.9 / 3.12) and `macos-latest` (3.12) CI.
 
 ## Why it is worth using
 
@@ -36,7 +36,7 @@ Now at **v2.0.0** ([Release](https://github.com/kamanager2012/agykeep/releases/t
 | Quota & eligibility | Gemini / Claude 5h + weekly 4-bar pool views, reset countdowns, eligibility pre-check |
 | Ledger & monitoring | Per-request log, token usage (24h bars, trend charts, cache hit rate), cost estimates (`≈`), `statusline` |
 | Automation | Model-family-aware auto-switch on 429 / quota exhaustion (balanced fallback, per-family priority, cooldown, switch limit, weekly reserve), MCP, parallel profiles |
-| Client & engineering | Local Web UI, standalone & `--mini` quick-switcher windows (EN/ZH, light/dark), account sorting & >12 pagination, zero-dep stdlib package, 371 tests |
+| Client & engineering | Local Web UI, standalone & `--mini` quick-switcher windows (EN/ZH, light/dark), account sorting & >12 pagination, zero-dep stdlib package, 372 tests |
 
 ## Screenshots
 
@@ -68,7 +68,7 @@ agykeep use 2           # switch to account #2 and resume the latest conversatio
 ```
 
 CLI-only (`./install.sh` / `./install.sh --no-service`) and service-only (`./install.sh --service`, `--systemd` alias) are available too. Upgrade
-with `uv tool upgrade agykeep` / `pipx upgrade agykeep` or `./install.sh --upgrade` (legacy `~/.config/agy-baton` or `~/.config/agy-switch` stores migrate automatically and the `agy-baton` / `agy-switch` CLI aliases remain intact), roll back with `./install.sh --rollback`. See the
+with `./install.sh --upgrade` (for legacy uv/pipx installs, run `uv tool install agykeep` or `pipx install agykeep`; legacy `~/.config/agy-baton` or `~/.config/agy-switch` stores migrate automatically and the `agy-baton` / `agy-switch` CLI aliases remain intact), roll back with `./install.sh --rollback`. See the
 [README](https://github.com/kamanager2012/agykeep/blob/master/README.en.md) for details.
 
 ## Boundaries, stated plainly

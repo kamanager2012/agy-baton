@@ -65,7 +65,7 @@ Antigravity、Google 及相关标识归 Google 所有；本项目与 Google 无�
 
 ## English summary / 英文摘要
 
-This project (`agykeep`, formerly `agy-switch`) is a local, non-commercial tool under **CC BY-NC-SA 4.0**. It keeps a
+This project (`agykeep`, formerly `agy-baton` / `agy-switch`) is a local, non-commercial tool under **CC BY-NC-SA 4.0**. It keeps a
 local account library for Antigravity CLI, swaps the credential file atomically, and resumes the same
 conversation under the new account.
 

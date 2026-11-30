@@ -384,6 +384,11 @@ class ServiceAndUpgradeHintTest(unittest.TestCase):
                 self.assertEqual(agy._resolve_config_dir(home), home / ".config" / "agy-baton")
                 (home / ".config" / "agykeep").mkdir(parents=True)
                 self.assertEqual(agy._resolve_config_dir(home), home / ".config" / "agykeep")
+                # 空的 agykeep 目录不能遮住有账号库的旧目录。
+                (home / ".config" / "agy-baton" / "accounts.json").write_text("{}", encoding="utf-8")
+                self.assertEqual(agy._resolve_config_dir(home), home / ".config" / "agy-baton")
+                (home / ".config" / "agykeep" / "accounts.json").write_text("{}", encoding="utf-8")
+                self.assertEqual(agy._resolve_config_dir(home), home / ".config" / "agykeep")
             with mock.patch.dict(os.environ, {"AGY_BATON_HOME": str(home / "legacy-home")}, clear=True):
                 self.assertEqual(agy._resolve_config_dir(home), home / "legacy-home")
         root = Path(__file__).resolve().parent.parent

@@ -115,6 +115,12 @@ restart_service() {
   have_service_mgr || return 0
   if [ -x "$BIN" ]; then
     "$BIN" service restart --port "$PORT" >/dev/null 2>&1 && return 0
+  else
+    for compat in "${COMPAT_BINS[@]}"; do
+      if [ -x "$compat" ]; then
+        "$compat" service restart --port "$PORT" >/dev/null 2>&1 && return 0
+      fi
+    done
   fi
   if [ "$OS_NAME" = "Darwin" ] && [ -f "$PLIST" ]; then
     launchctl kickstart -k "gui/$(id -u)/com.agykeep.ui" 2>/dev/null || {
@@ -123,7 +129,9 @@ restart_service() {
     }
   elif have_systemd; then
     systemctl --user daemon-reload
-    systemctl --user restart "$SERVICE"
+    for unit in "$SERVICE" "${LEGACY_SERVICES[@]}"; do
+      systemctl --user restart "$unit" >/dev/null 2>&1 && return 0
+    done
   fi
 }
 
@@ -149,22 +157,25 @@ PY
 }
 
 health_check() {
-  python3 - "$PORT" <<'PY'
+  python3 - "$PORT" "${1:-}" <<'PY'
 import json
 import sys
 import time
 import urllib.request
 
-port = sys.argv[1]
+port, expected = sys.argv[1], sys.argv[2]
 url = f"http://127.0.0.1:{port}/healthz"
 last = ""
 for _ in range(20):
     try:
         with urllib.request.urlopen(url, timeout=2) as resp:
             data = json.loads(resp.read() or b"{}")
-            if resp.status == 200 and data.get("ok"):
+            got = str(data.get("version") or "")
+            if resp.status == 200 and data.get("ok") and (not expected or got == expected):
                 print("healthz ok: version=%s uptime=%ss" % (data.get("version"), data.get("uptime")))
                 raise SystemExit(0)
+            if resp.status == 200 and data.get("ok"):
+                last = f"旧服务仍在响应: version={got or 'unknown'}，期望 {expected}"
     except SystemExit:
         raise
     except Exception as exc:
@@ -230,6 +241,9 @@ is_legacy_install() {
 
 write_launcher() {
   mkdir -p "$BIN_DIR"
+  if [ -L "$BIN" ]; then
+    die "检测到 $BIN 是符号链接（可能由 uv tool / pipx 管理）；请先卸载对应工具，或改用其 upgrade 命令，避免覆盖上游安装"
+  fi
   if [ -f "$BIN" ] && [ ! -L "$BIN" ]; then
     cp -p "$BIN" "$BIN_BAK"
     log "✓ 旧启动器已备份: $BIN_BAK"
@@ -261,21 +275,53 @@ EOF
   done
 }
 
+finalize_install() {
+  local compat
+  # 同品牌升级已有新版备份时，旧品牌的兼容启动器备份不再需要；
+  # 保留下来会让之后的 --rollback 把别名误恢复成旧品牌，故清理。
+  # 首次跨品牌升级没有新版备份，保留旧别名备份以支持回滚。
+  if [ -f "$BIN_BAK" ] || [ -d "$APP_BAK" ]; then
+    for compat in "${COMPAT_BINS[@]}"; do
+      rm -f "${compat}.bak"
+    done
+  fi
+}
+
 migrate_legacy_config() {
   local new_cfg="${HOME}/.config/agykeep"
-  local legacy_cfg=""
-  local candidate
-  [ -e "$new_cfg" ] && return 0
+  local legacy_cfg="" candidate best="" fallback="" stamp
+  [ -f "$new_cfg/accounts.json" ] && return 0
   for candidate in "${HOME}/.config/agy-baton" "${HOME}/.config/agy-switch"; do
-    if [ -d "$candidate" ]; then
-      legacy_cfg="$candidate"
-      break
+    if [ -f "$candidate/accounts.json" ]; then
+      if [ -z "$best" ] || [ "$candidate/accounts.json" -nt "$best/accounts.json" ]; then
+        best="$candidate"
+      fi
+    elif [ -d "$candidate" ] && [ -z "$fallback" ]; then
+      fallback="$candidate"
     fi
   done
+  legacy_cfg="${best:-$fallback}"
   [ -n "$legacy_cfg" ] || return 0
   mkdir -p "${HOME}/.config"
-  cp -pR "$legacy_cfg" "$new_cfg"
-  chmod 0700 "$new_cfg" 2>/dev/null || true
+  if [ -e "$new_cfg" ]; then
+    # 新目录存在但没有 accounts.json：视为上次中断/手工误建，先留档再原子替换。
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    mv "$new_cfg" "${new_cfg}.pre-migrate-${stamp}" 2>/dev/null || return 0
+    log "✓ 新目录不完整，已留档为 ${new_cfg}.pre-migrate-${stamp}"
+  fi
+  local tmp_cfg="${new_cfg}.migrating.$$"
+  rm -rf "$tmp_cfg"
+  if ! cp -pR "$legacy_cfg" "$tmp_cfg"; then
+    rm -rf "$tmp_cfg"
+    warn "旧账号库复制失败，保留原目录；请检查磁盘空间/权限后重试"
+    return 0
+  fi
+  chmod 0700 "$tmp_cfg" 2>/dev/null || true
+  if ! mv "$tmp_cfg" "$new_cfg"; then
+    rm -rf "$tmp_cfg"
+    warn "旧账号库原子落位失败，保留原目录；请检查权限后重试"
+    return 0
+  fi
   log "✓ 已迁移旧账号库 ${legacy_cfg} -> ${new_cfg}（原目录保留为备份）"
 }
 
@@ -301,6 +347,20 @@ install_app() {
   log "✓ 已安装 ${BIN}（${version}）及兼容命令 ${COMPAT_BINS[*]}"
 }
 
+backup_legacy_service() {
+  local unit plist
+  for unit in "${LEGACY_UNITS[@]}"; do
+    if [ -f "$unit" ]; then
+      cp -p "$unit" "${unit}.bak" 2>/dev/null || true
+    fi
+  done
+  for plist in "${LEGACY_PLISTS[@]}"; do
+    if [ -f "$plist" ]; then
+      cp -p "$plist" "${plist}.bak" 2>/dev/null || true
+    fi
+  done
+}
+
 data_backup() {
   local runner="" compat
   if [ -x "$BIN" ]; then
@@ -323,10 +383,27 @@ data_backup() {
 }
 
 restore_app_backup() {
+  local cross_brand=0 compat legacy_unit legacy_plist
+  if [ ! -d "$APP_BAK" ] && [ ! -f "$BIN_BAK" ]; then
+    for compat in "${COMPAT_BINS[@]}"; do
+      [ -f "${compat}.bak" ] && cross_brand=1
+    done
+    for legacy_unit in "${LEGACY_UNITS[@]}"; do
+      [ -f "${legacy_unit}.bak" ] && cross_brand=1
+    done
+    for legacy_plist in "${LEGACY_PLISTS[@]}"; do
+      [ -f "${legacy_plist}.bak" ] && cross_brand=1
+    done
+  fi
   if [ -d "$APP_BAK" ]; then
     rm -rf "$APP_DIR"
     mv "$APP_BAK" "$APP_DIR"
     log "✓ 已恢复上一个应用目录"
+  elif [ "$cross_brand" = 1 ]; then
+    # 跨品牌升级：旧应用目录仍在原位置，删除新应用目录/新服务，恢复旧启动器即可。
+    rm -rf "$APP_ROOT"
+    rm -f "$UNIT" "$UNIT_BAK" "$PLIST" "$PLIST_BAK"
+    log "✓ 已移除 agykeep 新应用目录与服务（旧 agy-baton / agy-switch 安装仍在原位置）"
   elif [ -f "$BIN_BAK" ] && ! head -n 5 "$BIN_BAK" 2>/dev/null | grep -qF "$LAUNCHER_MARKER"; then
     # 从 1.2.x 单文件迁移回滚：旧单文件不需要应用目录，清掉避免留下孤儿
     rm -rf "$APP_DIR"
@@ -335,12 +412,41 @@ restore_app_backup() {
     cp -p "$BIN_BAK" "$BIN"
     chmod 0755 "$BIN"
     log "✓ 已恢复上一个启动器"
+  elif [ "$cross_brand" = 1 ]; then
+    rm -f "$BIN"
+    log "✓ 已移除 agykeep 启动器"
   fi
+  for compat in "${COMPAT_BINS[@]}"; do
+    rm -f "$compat"
+  done
   for compat in "${COMPAT_BINS[@]}"; do
     if [ -f "${compat}.bak" ]; then
       cp -p "${compat}.bak" "$compat"
       chmod 0755 "$compat"
       log "✓ 已恢复上一个兼容启动器: $compat"
+    fi
+  done
+  if [ "$cross_brand" = 1 ]; then
+    if [ -x "${COMPAT_BINS[0]}" ] && [ ! -e "${COMPAT_BINS[1]}" ]; then
+      ln -sf "$(basename "${COMPAT_BINS[0]}")" "${COMPAT_BINS[1]}"
+    elif [ -x "${COMPAT_BINS[1]}" ] && [ ! -e "${COMPAT_BINS[0]}" ]; then
+      ln -sf "$(basename "${COMPAT_BINS[1]}")" "${COMPAT_BINS[0]}"
+    fi
+  elif [ -x "$BIN" ]; then
+    for compat in "${COMPAT_BINS[@]}"; do
+      [ -e "$compat" ] || ln -sf "$(basename "$BIN")" "$compat"
+    done
+  fi
+  for legacy_unit in "${LEGACY_UNITS[@]}"; do
+    if [ -f "${legacy_unit}.bak" ]; then
+      cp -p "${legacy_unit}.bak" "$legacy_unit"
+      log "✓ 已恢复旧 systemd 配置: $legacy_unit"
+    fi
+  done
+  for legacy_plist in "${LEGACY_PLISTS[@]}"; do
+    if [ -f "${legacy_plist}.bak" ]; then
+      cp -p "${legacy_plist}.bak" "$legacy_plist"
+      log "✓ 已恢复旧 launchd 配置: $legacy_plist"
     fi
   done
   if [ -f "$UNIT_BAK" ]; then
@@ -358,7 +464,13 @@ auto_rollback() {
   restore_app_backup || true
   restart_service || true
   sleep 1
-  "$BIN" version || true
+  if [ -x "$BIN" ]; then
+    "$BIN" version || true
+  else
+    for compat in "${COMPAT_BINS[@]}"; do
+      [ -x "$compat" ] && "$compat" version || true
+    done
+  fi
   port_alive || warn "回滚后的旧版本端口未就绪，请人工检查"
   die "已回滚；请检查服务日志后重试"
 }
@@ -417,9 +529,20 @@ fi
 
 # ---------------------------------------------------------------- 回滚
 if [ "$DO_ROLLBACK" = 1 ]; then
-  if [ -d "$APP_BAK" ] || [ -f "$BIN_BAK" ] || [ -f "${COMPAT_BINS[0]}.bak" ] || [ -f "${COMPAT_BINS[1]}.bak" ]; then
+  if [ -d "$APP_BAK" ] || [ -f "$BIN_BAK" ] || [ -f "${COMPAT_BINS[0]}.bak" ] || [ -f "${COMPAT_BINS[1]}.bak" ] \
+      || [ -f "${LEGACY_UNITS[0]}.bak" ] || [ -f "${LEGACY_UNITS[1]}.bak" ] \
+      || [ -f "${LEGACY_PLISTS[0]}.bak" ] || [ -f "${LEGACY_PLISTS[1]}.bak" ]; then
     restore_app_backup
-    "$BIN" version || die "回滚后的启动器不可用，请人工检查"
+    if [ -x "$BIN" ]; then
+      "$BIN" version || die "回滚后的启动器不可用，请人工检查"
+    else
+      recovered=""
+      for compat in "${COMPAT_BINS[@]}"; do
+        if [ -x "$compat" ]; then recovered="$compat"; break; fi
+      done
+      [ -n "$recovered" ] || die "回滚后的启动器不可用，请人工检查"
+      "$recovered" version || die "回滚后的启动器不可用，请人工检查"
+    fi
     if have_service_mgr; then
       restart_service
       sleep 1
@@ -446,6 +569,7 @@ migrate_legacy_config
 install_app
 
 if [ "$DO_SERVICE" = 1 ]; then
+  backup_legacy_service
   if [ "$NO_SERVICE" = "1" ]; then
     log "  （已跳过后台服务安装）"
   elif ! have_service_mgr; then
@@ -453,19 +577,25 @@ if [ "$DO_SERVICE" = 1 ]; then
   else
     if [ "$DO_UPGRADE" = 1 ] || service_active; then
       "$BIN" service install --port "$PORT" || true
-      health_check || auto_rollback
+      health_check "$(PYTHONDONTWRITEBYTECODE=1 "$BIN" version 2>/dev/null | awk '{print $NF}')" || auto_rollback
       log "✓ 服务已重启并通过健康检查: http://127.0.0.1:$PORT/"
     else
       "$BIN" service install --port "$PORT" || true
-      health_check || die "服务已启动但健康检查失败，请检查日志或运行 agykeep service status"
+      health_check "$(PYTHONDONTWRITEBYTECODE=1 "$BIN" version 2>/dev/null | awk '{print $NF}')" || die "服务已启动但健康检查失败，请检查日志或运行 agykeep service status"
       log "✓ UI 服务已启动: http://127.0.0.1:$PORT/（开机自启）"
     fi
   fi
 fi
 
+if [ "$DO_SERVICE" != 1 ] && service_active; then
+  warn "检测到后台服务仍在运行；本次是 CLI-only 安装，不会切换它。要完成服务切换请运行 ./install.sh --service"
+fi
+
 if [ "$DO_DESKTOP" = 1 ]; then
   "$BIN" app --install --port "$PORT" && log "✓ 桌面/应用启动器已安装"
 fi
+
+finalize_install
 
 LOG_HINT="journalctl --user -u $SERVICE -f"
 if [ "$OS_NAME" = "Darwin" ]; then

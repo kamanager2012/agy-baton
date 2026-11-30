@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""agy-switch 浏览器登录流程的回归测试。
+"""agykeep 浏览器登录流程的回归测试。
 
 覆盖：
 1. 启动流程 -> 持久化 verifier -> 浏览器回调自动完成

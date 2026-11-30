@@ -173,12 +173,18 @@ def _resolve_config_dir(home: Path) -> Path:
     if env:
         return Path(env)
     keep = home / ".config" / "agykeep"
+    legacy = [home / ".config" / name for name in ("agy-baton", "agy-switch")]
+    # 有账号库才算完整配置；空的新目录不能把旧账号库“遮住”。
+    if (keep / "accounts.json").is_file():
+        return keep
+    with_store = [p for p in legacy if (p / "accounts.json").is_file()]
+    if with_store:
+        return max(with_store, key=lambda p: p.stat().st_mtime)
     if keep.exists():
         return keep
-    for name in ("agy-baton", "agy-switch"):
-        legacy = home / ".config" / name
-        if legacy.exists():
-            return legacy
+    for path in legacy:
+        if path.exists():
+            return path
     return keep
 
 

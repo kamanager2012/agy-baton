@@ -370,6 +370,11 @@ class HttpAuthTest(ProductionCase):
         finally:
             conn.close()
 
+    def test_legacy_token_headers_are_accepted(self):
+        for header in agy.LEGACY_TOKEN_HEADERS:
+            status, _ = self.request("GET", "/api/state", headers={agy.TOKEN_HEADER: "", header: TOKEN})
+            self.assertEqual(status, 200, header)
+
     def test_head_is_supported_without_body(self):
         status, data = self.request("HEAD", "/healthz", headers={agy.TOKEN_HEADER: ""})
         self.assertEqual(status, 200)

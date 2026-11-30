@@ -8,7 +8,7 @@
 [![CI](https://github.com/kamanager2012/agykeep/actions/workflows/ci.yml/badge.svg)](https://github.com/kamanager2012/agykeep/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 371](https://img.shields.io/badge/tests-371%20passing-brightgreen.svg)](#development--tests)
+[![Tests: 372](https://img.shields.io/badge/tests-372%20passing-brightgreen.svg)](#development--tests)
 [![Platform: Linux | macOS | WSL](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20WSL-informational.svg)](#compatibility--limits)
 
 [Why it is safe](#why-risk-is-low) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Features](#features) · [FAQ](#faq) · [Common commands](#common-commands) · [中文](README.md) · [Changelog](CHANGELOG.md)
@@ -163,7 +163,7 @@ service.
 
 ## Quick start
 
-> **Seamless upgrade from `agy-baton` / `agy-switch`**: `v2.0.0` settles on the **`agykeep`** name. Running `./install.sh --upgrade` or reinstalling automatically migrates `~/.config/agy-baton/` or `~/.config/agy-switch/` stores to `~/.config/agykeep/`, replaces legacy `agy-baton-ui` / `agy-switch-ui` and `com.agy-baton.ui` / `com.agy-switch.ui` services with `agykeep-ui`, and preserves `~/.local/bin/agy-baton` and `~/.local/bin/agy-switch` as compatible CLI aliases.
+> **Seamless upgrade from `agy-baton` / `agy-switch`**: `v2.0.0` settles on the **`agykeep`** name. Running `./install.sh --upgrade` (or re-running `./install.sh`) atomically migrates `~/.config/agy-baton/` or `~/.config/agy-switch/` stores to `~/.config/agykeep/`, replaces legacy `agy-baton-ui` / `agy-switch-ui` and `com.agy-baton.ui` / `com.agy-switch.ui` services with `agykeep-ui`, and keeps `agy-baton` / `agy-switch` as compatible CLI aliases. A plain `uv tool` / `pipx` reinstall keeps reading the legacy directory but does not copy it; run `./install.sh --upgrade` first if you want the migration.
 
 **Requirements:** Linux, macOS, or WSL, Python 3.9+, `agy` installed and logged in at least once.
 
@@ -189,7 +189,7 @@ agykeep doctor && agykeep import
 | CLI only | `./install.sh` or `./install.sh --no-service` | `~/.local/bin/agykeep` (`AGYKEEP_NO_SERVICE=1` skips service setup) |
 | CLI + Web UI service | `./install.sh --service` (`--systemd` alias) | `127.0.0.1:3799`, auto-start (`systemd --user` or macOS `launchd`) |
 | CLI + service + launcher | `./install.sh --desktop` / `--all` | Desktop / `.app` / Start-Menu icons |
-| Upgrade | `./install.sh --upgrade` | Backup old app dir/launcher → atomic swap → restart → health check; auto-rollback on failure (`uv tool upgrade` / `pipx upgrade` when installed that way) |
+| Upgrade | `./install.sh --upgrade` | Backup old app dir/launcher → atomic swap → restart → version-checked health check; auto-rollback on failure (`uv tool install agykeep` / `pipx install agykeep` when installed that way) |
 | Rollback | `./install.sh --rollback` | Restore the previous app dir and launcher (also supports rolling back a migrated 1.2.x single-file install) |
 | Uninstall | `./install.sh --uninstall` | Remove CLI, service, launchers and app dir, keep data (`--purge --yes` deletes data) |
 
@@ -416,7 +416,7 @@ page, and updates may be needed.
 
 ```bash
 ./check.sh        # local gate: compileall + bash -n + web JS node --check + ruff + unittest
-AGYCRED=none python3 -m unittest discover -s tests -v    # 371 tests
+AGYCRED=none python3 -m unittest discover -s tests -v    # 372 tests
 ```
 
 - Package layout: `agykeep/` (modules split by responsibility + `web/` assets), launcher `bin/agykeep`, tests in `tests/`.

@@ -5,7 +5,7 @@
 > **不反代、不改请求的安全 agy 账号管家**（原 `agy-baton` / `agy-switch`）：只换本机登录态（与手动换号等价），
 > 切号 + 续接对话一个动作，套餐额度和 token 用量只读可见。
 
-基于 **v2.0.0**（[Release](https://github.com/kamanager2012/agykeep/releases/tag/v2.0.0)）：为避免与社区反向代理项目同名混淆，项目正式更名为 **`agykeep`（「账号管家」）** 并迁至 `kamanager2012/agykeep`，重申**绝对零反代、零拦截、零账号共享**底线；同时保留 `agy-baton` / `agy-switch` 命令兼容别名、`X-Agy-Switch-Token` 请求头兼容、旧 `~/.config/agy-baton` / `~/.config/agy-switch` 无感自动迁移与旧 `agy-baton-ui` / `agy-switch-ui` 与 `com.agy-baton.ui` / `com.agy-switch.ui` 后台服务自动替换。承接 v1.4.0 的 **macOS + 原生 Linux 桌面支持**（钥匙串 stdin 同步、`/proc` 缺失全链路退避、Terminal / iTerm2 与 Notification Center、`~/Applications/agykeep.app`）、**零门槛安装与跨平台服务 CLI**（`uv tool` / `pipx` + `agykeep service`）、**`--mini` 速切小窗**（`380×540`）与**超过 12 个自动分页排序**，通过 371 项回归测试，并扩展至 `ubuntu-22.04`（3.9 / 3.12）与 `macos-latest`（3.12）CI 矩阵。
+基于 **v2.0.0**（本地候选，尚未推送/发布）：为避免与社区反向代理项目同名混淆，项目正式更名为 **`agykeep`（「账号管家」）** 并迁至 `kamanager2012/agykeep`，重申**绝对零反代、零拦截、零账号共享**底线；同时保留 `agy-baton` / `agy-switch` 命令兼容别名、`X-Agy-Baton-Token` / `X-Agy-Switch-Token` 请求头兼容、旧 `~/.config/agy-baton` / `~/.config/agy-switch` 无感自动迁移与旧 `agy-baton-ui` / `agy-switch-ui` 与 `com.agy-baton.ui` / `com.agy-switch.ui` 后台服务自动替换。承接 v1.4.0 的 **macOS + 原生 Linux 桌面支持**（钥匙串 stdin 同步、`/proc` 缺失全链路退避、Terminal / iTerm2 与 Notification Center、`~/Applications/agykeep.app`）、**零门槛安装与跨平台服务 CLI**（`uv tool` / `pipx` + `agykeep service`）、**`--mini` 速切小窗**（`380×540`）与**超过 12 个自动分页排序**，通过 372 项本地回归测试；CI 矩阵待推送后运行（`ubuntu-22.04` 3.9 / 3.12 与 `macos-latest` 3.12）。
 
 ## 为什么值得用
 
@@ -29,7 +29,7 @@
 | 额度与资格 | Gemini / Claude 双模型族 5H + 周额度 4 进度条、重置倒计时、账号资格预检 |
 | 账本与监控 | 逐请求日志、token 用量（24 小时柱状图 + 趋势图 + 缓存命中率）、成本估算（≈）、`statusline` |
 | 自动化 | 429 / 额度见底模型族感知自动切号（双族均衡兜底 + 族级优先级、冷却、连切上限、周额度保留）、MCP、并行实例 |
-| 客户端与工程 | 本地 Web UI / 桌面独立窗口与 `--mini` 速切小窗（中英双语 + 深浅色）、账号排序与 >12 自动分页，纯标准库零依赖、371 项测试 |
+| 客户端与工程 | 本地 Web UI / 桌面独立窗口与 `--mini` 速切小窗（中英双语 + 深浅色）、账号排序与 >12 自动分页，纯标准库零依赖、372 项测试 |
 
 ## 界面预览
 
@@ -61,7 +61,7 @@ agykeep use 2           # 切到第 2 个号，并续接最近的对话
 ```
 
 也支持只装命令行（`./install.sh` / `./install.sh --no-service`）、只配服务（`./install.sh --service`，兼容 `--systemd`）；
-升级用 `agykeep service restart` 或 `./install.sh --upgrade`（`uv tool upgrade agykeep` / `pipx upgrade agykeep`；旧版 `agy-baton` / `agy-switch` 升级时会自动迁移 `~/.config/agy-baton` 或 `~/.config/agy-switch`，并保留 `agy-baton` / `agy-switch` 兼容命令）、回滚 `./install.sh --rollback`。完整说明见
+升级用 `agykeep service restart` 或 `./install.sh --upgrade`（旧版 `agy-baton` / `agy-switch` 的 uv/pipx 工具需先 `uv tool install agykeep` 或 `pipx install agykeep`；升级时会自动迁移 `~/.config/agy-baton` 或 `~/.config/agy-switch`，并保留 `agy-baton` / `agy-switch` 兼容命令）、回滚 `./install.sh --rollback`。完整说明见
 [README](https://github.com/kamanager2012/agykeep/blob/master/README.md)。
 
 ## 边界与诚实说明

@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -x ./check.sh ] || exit 0
-LOG_FILE="$(mktemp "${TMPDIR:-/tmp}/agy-switch-pre-push.XXXXXX.log")"
+LOG_FILE="$(mktemp "${TMPDIR:-/tmp}/agykeep-pre-push.XXXXXX.log")"
 if ! ./check.sh >"$LOG_FILE" 2>&1; then
   echo "✗ check.sh 未通过，日志：$LOG_FILE"
   tail -15 "$LOG_FILE"
