@@ -51,6 +51,9 @@ class FrontendEscapeContractTest(unittest.TestCase):
         self.assertIn("toggleAcctSel(' + jsArg(a.id)", dash)
         self.assertIn("copyCmd(' + jsArg('agy --conversation ' + shQuote(c.id))", dash)
         self.assertIn("rpResume(' + jsArg(c.id)", actions)
+        # 导出默认不含凭据；两个 UI 入口必须显式表明是否要凭据。
+        self.assertIn("api('/api/export?creds='", utils)
+        self.assertIn("api('/api/export?creds=1')", dash)
         # 旧写法（把 HTML 转义后的值直接塞进 JS 单引号）必须绝迹。
         for src in (dash, actions):
             self.assertNotRegex(src, r"onclick=.*esc\(")
@@ -145,6 +148,58 @@ class AgyVersionCacheTest(unittest.TestCase):
                             return_value=mock.Mock(stdout="1.5.20\n", stderr="")):
                 self.assertEqual(agy.agy_version(), "1.5.20")
             self.assertEqual(static.read_text("utf-8").strip(), "1.5.20")
+
+    def test_launcher_target_mtime_invalidates_cache(self):
+        with tempfile.TemporaryDirectory(prefix="agy-switch-version-") as td:
+            root = Path(td)
+            cache_dir = root / "cache"
+            cache_dir.mkdir()
+            static = cache_dir / "agy-version"
+            static.write_text("1.5.15", "utf-8")
+            now = time.time()
+            os.utime(static, (now, now))  # TTL 内；失效必须由启动器目标 mtime 触发
+            target = root / "libexec" / "agy" / "agy"
+            target.parent.mkdir(parents=True)
+            target.write_text("#!/bin/sh\necho 1.5.20\n", "utf-8")
+            target.chmod(0o755)
+            os.utime(target, (now + 5, now + 5))
+            launcher = root / "bin" / "agy"
+            launcher.parent.mkdir()
+            launcher.write_text("#!/bin/sh\nexec %s \"$@\"\n" % target, "utf-8")
+            launcher.chmod(0o755)
+            os.utime(launcher, (now, now))
+            with mock.patch("agy_switch.state.CACHE_DIR", cache_dir), \
+                 mock.patch("agy_switch.state.HOME", root), \
+                 mock.patch("agy_switch.quota.shutil.which", return_value=str(launcher)), \
+                 mock.patch("agy_switch.quota.subprocess.run",
+                            return_value=mock.Mock(stdout="1.5.20\n", stderr="")):
+                candidates = agy.quota._agy_binary_candidates()
+                self.assertIn(target, candidates)
+                self.assertEqual(agy.agy_version(), "1.5.20")
+            self.assertEqual(static.read_text("utf-8").strip(), "1.5.20")
+
+    def test_default_libexec_candidate_when_launcher_missing(self):
+        with tempfile.TemporaryDirectory(prefix="agy-switch-version-") as td:
+            root = Path(td)
+            cache_dir = root / "cache"
+            cache_dir.mkdir()
+            static = cache_dir / "agy-version"
+            static.write_text("1.5.15", "utf-8")
+            now = time.time()
+            os.utime(static, (now, now))
+            target = root / ".local" / "libexec" / "agy" / "agy"
+            target.parent.mkdir(parents=True)
+            target.write_text("#!/bin/sh\necho 1.5.21\n", "utf-8")
+            target.chmod(0o755)
+            os.utime(target, (now + 5, now + 5))
+            with mock.patch("agy_switch.state.CACHE_DIR", cache_dir), \
+                 mock.patch("agy_switch.state.HOME", root), \
+                 mock.patch("agy_switch.quota.shutil.which", return_value=None), \
+                 mock.patch("agy_switch.quota.subprocess.run",
+                            return_value=mock.Mock(stdout="1.5.21\n", stderr="")):
+                self.assertIn(target, agy.quota._agy_binary_candidates())
+                self.assertEqual(agy.agy_version(), "1.5.21")
+            self.assertEqual(static.read_text("utf-8").strip(), "1.5.21")
 
     def test_corrupt_cache_does_not_break_version_lookup(self):
         with tempfile.TemporaryDirectory(prefix="agy-switch-version-") as td:

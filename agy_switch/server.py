@@ -290,7 +290,9 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                 self._json({"ok": True, "daemon": mod_conversations.agy_daemon_status()})
             elif path.path == "/api/export":
                 qs = dict(urllib.parse.parse_qsl(path.query or ""))
-                with_creds = qs.get("creds", "1").lower() not in ("0", "false", "no")
+                # 安全默认：API 默认只导出元数据；显式 creds=1 才导出登录凭据。
+                raw_creds = str(qs.get("creds", "0")).strip().lower()
+                with_creds = raw_creds in ("1", "true", "yes", "on")
                 with mod_util.file_lock():
                     store = mod_accounts.get_store()
                 self._json(mod_accounts.export_store_payload(store, include_creds=with_creds))

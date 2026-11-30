@@ -236,18 +236,53 @@ def ensure_fresh(store: dict, acct: dict, margin: int = mod_state.REFRESH_MARGIN
 _AGY_VERSION_TTL = 6 * 3600
 
 
+def _launcher_target(path: Path) -> Path | None:
+    """若 path 是 shell 启动器（如 agy 的 141 字节 wrapper），返回它 exec 的实体。
+
+    只解析简单 `exec /abs/path ...`；解析失败就返回 None，仍保留启动器本身。
+    """
+    try:
+        if path.stat().st_size > 65536:
+            return None
+        text = path.read_text("utf-8", errors="replace")
+    except OSError:
+        return None
+    if not text.startswith("#!"):
+        return None
+    for line in text.splitlines():
+        parts = line.strip().split()
+        if not parts or parts[0] != "exec":
+            continue
+        for token in parts[1:]:
+            if token.startswith("-") or token.startswith("$") or token.startswith('"$'):
+                continue
+            target = Path(token)
+            if target.is_absolute() and target.exists():
+                return target
+            break
+    return None
+
+
 def _agy_binary_candidates() -> list[Path]:
     seen = set()
     out = []
+
+    def add(path) -> None:
+        if not path:
+            return
+        p = Path(path)
+        if not p.exists() or str(p) in seen:
+            return
+        seen.add(str(p))
+        out.append(p)
+
     for path in (shutil.which("agy"),
                  str(mod_state.HOME / ".local" / "bin" / "agy"),
+                 str(mod_state.HOME / ".local" / "libexec" / "agy" / "agy"),
                  "/usr/local/bin/agy"):
-        if not path:
-            continue
-        p = Path(path)
-        if p.exists() and str(p) not in seen:
-            seen.add(str(p))
-            out.append(p)
+        add(path)
+        if path:
+            add(_launcher_target(Path(path)))
     return out
 
 

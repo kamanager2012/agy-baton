@@ -196,6 +196,32 @@ class BackupRestoreTest(ProductionCase):
         restored = agy.load_store()
         self.assertEqual(set(restored["accounts"]), {"a1"})
 
+    def test_restore_sanitizes_unsafe_account_ids(self):
+        bad = "x');window.__xss=1;//"
+        source = {
+            "version": 1, "active": bad,
+            "accounts": {bad: {"id": bad, "email": "restore@example.com"}},
+            "switch_log": [{"ts": 1, "id": bad, "prev_id": bad,
+                            "email": "restore@example.com"}],
+            "last_switch": {"id": bad, "prev_id": bad, "ts": 1},
+        }
+        agy.save_store(agy.empty_store())   # restore_config 会先给当前数据做安全备份
+        archive = self.tmp / "unsafe-ids.tar.gz"
+        with tarfile.open(archive, "w:gz") as tar:
+            data = json.dumps(source).encode()
+            info = tarfile.TarInfo("accounts.json")
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+        agy.restore_config(str(archive), force=True)
+        restored = agy.load_store()
+        new_id = next(iter(restored["accounts"]))
+        self.assertTrue(agy._valid_account_id(new_id))
+        self.assertEqual(restored["active"], new_id)
+        self.assertEqual(restored["switch_log"][0]["id"], new_id)
+        self.assertEqual(restored["switch_log"][0]["prev_id"], new_id)
+        self.assertEqual(restored["last_switch"]["id"], new_id)
+        self.assertEqual(restored["last_switch"]["prev_id"], new_id)
+
     def test_restore_rejects_arbitrary_members(self):
         evil = self.tmp / "evil.tar.gz"
         with tarfile.open(evil, "w:gz") as tar:
@@ -292,6 +318,19 @@ class HttpAuthTest(ProductionCase):
         self.assertEqual(status, 200)
         self.assertEqual(data["version"], agy.VERSION)
         self.assertTrue(data["store_ok"])
+
+    def test_export_defaults_to_metadata_only(self):
+        status, data = self.request("GET", "/api/export")
+        self.assertEqual(status, 200)
+        self.assertFalse(data["creds"])
+        self.assertNotIn("credential", data["accounts"][0])
+        status, data = self.request("GET", "/api/export?creds=abc")
+        self.assertEqual(status, 200)
+        self.assertFalse(data["creds"])
+        status, data = self.request("GET", "/api/export?creds=1")
+        self.assertEqual(status, 200)
+        self.assertTrue(data["creds"])
+        self.assertIn("credential", data["accounts"][0])
 
     def test_missing_conversation_returns_404(self):
         status, data = self.request("GET", "/api/conversation?id=does-not-exist")

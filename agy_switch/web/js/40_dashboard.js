@@ -875,7 +875,7 @@ async function batchExportAccts() {
   if (!ids.size) return;
   if (!confirm('导出所选账号？\n导出文件包含登录凭据，等同账号密码，请妥善保管。')) return;
   const emails = new Set(((STATE.data && STATE.data.accounts) || []).filter(a => ids.has(a.id)).map(a => a.email));
-  const r = await api('/api/export');
+  const r = await api('/api/export?creds=1');
   const picked = (r.accounts || []).filter(a => emails.has(a.email));
   const blob = new Blob([JSON.stringify({ accounts: picked }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');

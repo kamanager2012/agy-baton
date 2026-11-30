@@ -52,6 +52,7 @@ def _normalize_store(data: dict) -> dict:
             acct["sort_order"] = mod_quota_stats._clean_sort_order(acct.get("sort_order"))
             fixed[aid] = acct
     data["accounts"] = fixed
+    id_map = _sanitize_account_ids(data)
     log = data.get("switch_log")
     clean_log = []
     if isinstance(log, list):
@@ -64,9 +65,11 @@ def _normalize_store(data: dict) -> dict:
                 continue
             if ts <= 0:
                 continue
-            clean_log.append({"ts": ts, "id": str(item.get("id") or ""),
+            rid = str(item.get("id") or "")
+            pid = str(item.get("prev_id") or "")
+            clean_log.append({"ts": ts, "id": id_map.get(rid, rid),
                               "email": str(item.get("email") or ""),
-                              "prev_id": str(item.get("prev_id") or "")})
+                              "prev_id": id_map.get(pid, pid)})
     clean_log.sort(key=lambda e: e["ts"])
     data["switch_log"] = clean_log[-5000:]
     if not isinstance(data.get("settings"), dict):
@@ -110,13 +113,14 @@ def _recover_store(exc: Exception) -> dict:
         os.replace(mod_state.STORE_PATH, corrupt)
     except OSError:
         pass
+    data = _normalize_store(data)
     mod_util.atomic_write(mod_state.STORE_PATH, mod_util.json_dumps(data), 0o600)
     try:
         print(f"agy-switch: 账号库损坏，已从 .bak 自动恢复（损坏文件留档: {corrupt}）",
               file=sys.stderr, flush=True)
     except Exception:
         pass
-    return _normalize_store(data)
+    return data
 
 
 
@@ -131,6 +135,7 @@ def _store_mtime_ns() -> int:
 def save_store(store: dict) -> None:
     """统一在锁内写账号库；写前保留上一版 .bak，写入用原子替换。"""
     global _STORE_MTIME_NS
+    _sanitize_account_ids(store)      # 所有写入的最后一道 id 防线
     mod_state.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     with mod_util.file_lock():
         try:
@@ -252,7 +257,11 @@ def restore_config(archive: str, *, force: bool = False) -> dict:
     if mod_state.STORE_PATH.name not in payloads:
         raise SystemExit("备份里没有 accounts.json，拒绝恢复")
     try:
-        json.loads(payloads[mod_state.STORE_PATH.name].decode("utf-8"))
+        restored_store = json.loads(payloads[mod_state.STORE_PATH.name].decode("utf-8"))
+        if not isinstance(restored_store, dict):
+            raise ValueError("顶层不是对象")
+        payloads[mod_state.STORE_PATH.name] = mod_util.json_dumps(
+            _normalize_store(restored_store))
     except Exception as exc:
         raise SystemExit(f"备份里的 accounts.json 无法解析: {exc}")
     if not force:
@@ -403,6 +412,7 @@ def upsert_live(store: dict, cred: dict, touch_active: bool = True) -> str:
     """
     claims = account_claims(cred)
     sub, email = claims.get("sub"), (claims.get("email") or "").lower()
+    _sanitize_account_ids(store)
     aid, acct = find_account(store, cred)
     if (acct is not None and _same_live_state(acct, cred)
             and (not touch_active or store.get("active") == aid)
@@ -416,6 +426,9 @@ def upsert_live(store: dict, cred: dict, touch_active: bool = True) -> str:
             aid = "email:" + email
         else:
             aid = "cred:" + mod_util.short_id(json.dumps(cred.get("token", {}), sort_keys=True))
+        if not _valid_account_id(aid):
+            aid = _fallback_account_id(aid, {"credential": cred})
+        aid = _unique_account_id(set(store["accounts"]), aid)
         acct = {"id": aid, "created_at": int(mod_util.now()),
                 "sort_order": max((mod_quota_stats._clean_sort_order(a.get("sort_order"))
                                    for a in store["accounts"].values()), default=-1) + 1}
@@ -491,6 +504,89 @@ _AID_BAD_RE = re.compile(r"[\x00-\x1f\x7f'\"\\<>`\u2028\u2029]")
 
 def _valid_account_id(aid: str) -> bool:
     return bool(aid) and len(aid) <= 320 and not _AID_BAD_RE.search(aid)
+
+
+def _fallback_account_id(aid, acct=None) -> str:
+    """为不安全的旧 id 生成稳定、可显示的替代 id（不丢账号）。"""
+    seed = str(aid or "")
+    cred = acct.get("credential") if isinstance(acct, dict) else None
+    try:
+        seed += "\n" + json.dumps(cred, sort_keys=True, ensure_ascii=False)
+    except (TypeError, ValueError):
+        pass
+    return "acct:" + mod_util.short_id(seed)
+
+
+def _unique_account_id(taken: set, preferred: str, limit: int = 320) -> str:
+    candidate = preferred
+    n = 2
+    while candidate in taken or not _valid_account_id(candidate):
+        suffix = f"-{n}"
+        candidate = preferred[:max(1, limit - len(suffix))] + suffix
+        n += 1
+        if n > 10000:                 # 极端冲突：退回稳定哈希，保证不产生非法/超长 id
+            return _fallback_account_id(preferred)
+    return candidate
+
+
+def _sanitize_account_ids(store: dict) -> dict:
+    """把账号库里的不安全 id 收敛成安全 id；返回旧 id -> 新 id 映射。
+
+    账号 id 会进入 HTML 属性、API 参数和导出文件。历史库/第三方导入可能带入
+    引号、反斜杠、尖括号或控制字符；这里统一做一次性迁移，并同步 active、
+    switch_log、last_switch。保存入口也会调用，避免未来新增写入路径绕过。
+    """
+    accounts = store.get("accounts") if isinstance(store, dict) else None
+    if not isinstance(accounts, dict):
+        return {}
+    fixed = {}
+    mapping = {}
+    reserved = {aid for aid in accounts
+                if isinstance(aid, str) and _valid_account_id(aid)}
+    for aid, acct in accounts.items():
+        if not isinstance(acct, dict):
+            fixed[aid] = acct
+            continue
+        if isinstance(aid, str) and _valid_account_id(aid):
+            # 键本身合法时保持键不变（兼容既有测试/外部引用）；字段只收敛到键。
+            new_id = aid
+            if not isinstance(acct.get("id"), str) or not _valid_account_id(acct.get("id")):
+                acct["id"] = aid
+        else:
+            preferred = acct.get("id")
+            if not isinstance(preferred, str) or not _valid_account_id(preferred):
+                preferred = _fallback_account_id(aid, acct)
+            new_id = _unique_account_id(reserved | set(fixed), preferred)
+            mapping[aid] = new_id
+            acct["id"] = new_id
+        fixed[new_id] = acct
+    def clean_ref(value) -> str:
+        # 历史日志里可能残留没有对应账号的不安全 id；统一清空，避免继续进入前端/导出。
+        if isinstance(value, str) and _valid_account_id(value):
+            return value
+        return mapping.get(value, "") if isinstance(value, str) else ""
+
+    if mapping:
+        store["accounts"] = fixed
+    active = store.get("active")
+    if active is not None:
+        if not isinstance(active, str) or not _valid_account_id(active):
+            store["active"] = mapping.get(active) if isinstance(active, str) else None
+    last = store.get("last_switch")
+    if isinstance(last, dict):
+        for key in ("id", "prev_id"):
+            if key in last:
+                last[key] = clean_ref(last.get(key))
+    for entry in store.get("switch_log") or []:
+        if not isinstance(entry, dict):
+            continue
+        for key in ("id", "prev_id"):
+            if key in entry:
+                entry[key] = clean_ref(entry.get(key))
+    if mapping:
+        mod_conversations._note_error(
+            "store_id_sanitize", ValueError("规范化 %d 个不安全账号 id" % len(mapping)))
+    return mapping
 
 
 def _valid_credential(cred) -> bool:

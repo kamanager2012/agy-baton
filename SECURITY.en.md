@@ -23,10 +23,11 @@ nothing. The boundaries below are both design constraints and the basis for seve
 - The account library and backups are plaintext credentials on this machine: a local user who can
   read them could already read agy's own credential file.
 - Same-user local processes are outside the isolation boundary: the page embeds the session token in
-  its HTML and `/api/export` can export plaintext credentials; but a same-user process able to call
-  the local API could already read `accounts.json` / agy's credential file directly. The tool
-  therefore does not promise protection against same-user local processes, and process isolation is
-  not a security assumption.
+  its HTML and explicitly requesting `/api/export?creds=1` can export plaintext credentials (the
+  default `/api/export` returns metadata only); but a same-user process able to call the local API
+  could already read `accounts.json` / agy's credential file directly. The tool therefore does not
+  promise protection against same-user local processes, and process isolation is not a security
+  assumption.
 - Missing system keyring under WSL is a known limitation.
 
 ## Reporting a vulnerability

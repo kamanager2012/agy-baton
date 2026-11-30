@@ -615,7 +615,7 @@ function quotaTierNote(a) {
 async function exportAccounts() {
   const include = confirm('导出完整账号库？\n确定 = 含登录凭据、备注、优先级、停用状态、顺序与设置（等同账号密码）\n取消 = 仅元数据，不含登录凭据');
   try {
-    const r = await api('/api/export' + (include ? '' : '?creds=0'));
+    const r = await api('/api/export?creds=' + (include ? '1' : '0'));
     const blob = new Blob([JSON.stringify(r, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

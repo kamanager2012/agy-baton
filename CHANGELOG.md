@@ -5,6 +5,13 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.3.7（稳定性优化）
+
+- 修复 `agy_version()` 缓存失效只检查 `~/.local/bin/agy` 启动器 mtime 的问题：现在会解析启动器的 `exec` 实体（如 `~/.local/libexec/agy/agy`）并纳入 mtime 检查；只更新实体二进制时也会立即刷新版本缓存，不再等 6 小时 TTL。
+- 安全默认：`/api/export` 默认只导出元数据（`creds=0`），显式 `creds=1` 才导出登录凭据；Web UI 的“导出账号库 / 导出所选”仍按确认框显式请求凭据，避免分享排障文件时误泄露。
+- 账号 ID 校验下沉到统一写入边界：`upsert_live`、旧版导入、备份恢复和 `save_store` 都做校验；历史库中的不安全 ID 自动迁移为稳定安全 ID，并同步 `active`、`switch_log`、`last_switch`，迁移不会覆盖合法键或清空合法账号。
+- 测试：新增启动器实体 mtime、导出默认、ID 迁移/碰撞/孤儿引用等回归，共 326 个。
+
 ### 1.3.6（安全审计跟进）
 
 - 修复导入账号 id / 会话 id 进入内联事件造成的 DOM XSS：导入时拒绝引号、反斜杠、尖括号和控制字符；前端新增 `jsArg` 做 JS 字面量 + HTML 属性双重编码；复制命令用 `shQuote` 做 POSIX shell 引用。
