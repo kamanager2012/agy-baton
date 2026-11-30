@@ -179,7 +179,7 @@ def _resolve_config_dir(home: Path) -> Path:
         return keep
     with_store = [p for p in legacy if (p / "accounts.json").is_file()]
     if with_store:
-        return max(with_store, key=lambda p: p.stat().st_mtime)
+        return max(with_store, key=lambda p: (p / "accounts.json").stat().st_mtime)
     if keep.exists():
         return keep
     for path in legacy:

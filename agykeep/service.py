@@ -175,11 +175,11 @@ def _cleanup_legacy_service(mgr: str) -> None:
                 if legacy_plist.is_file():
                     subprocess.run(["launchctl", "unload", "-w", str(legacy_plist)],
                                    capture_output=True, timeout=8)
-            for p in (legacy_plist, legacy_plist.with_name(legacy_plist.name + ".bak")):
-                try:
-                    p.unlink()
-                except FileNotFoundError:
-                    pass
+            # 只删旧 plist；.bak 可能由 install.sh 为跨品牌回滚创建，保留。
+            try:
+                legacy_plist.unlink()
+            except FileNotFoundError:
+                pass
         return
     for name in LEGACY_SYSTEMD_UNIT_NAMES:
         legacy_unit = systemd_unit_path().with_name(name)
@@ -189,11 +189,11 @@ def _cleanup_legacy_service(mgr: str) -> None:
             if legacy_unit.is_file() or r.returncode == 0:
                 subprocess.run(["systemctl", "--user", "disable", "--now", name],
                                capture_output=True, timeout=10)
-        for p in (legacy_unit, legacy_unit.with_name(legacy_unit.name + ".bak")):
-            try:
-                p.unlink()
-            except FileNotFoundError:
-                pass
+        # 只删旧 unit；.bak 可能由 install.sh 为跨品牌回滚创建，保留。
+        try:
+            legacy_unit.unlink()
+        except FileNotFoundError:
+            pass
 
 
 def service_install(port: int = 3799, host: str = "127.0.0.1", wait: float = 8.0) -> dict:

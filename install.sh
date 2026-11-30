@@ -137,6 +137,17 @@ restart_service() {
   fi
 }
 
+stop_current_service() {
+  if [ "$OS_NAME" = "Darwin" ]; then
+    if command -v launchctl >/dev/null 2>&1; then
+      launchctl bootout "gui/$(id -u)/com.agykeep.ui" 2>/dev/null || true
+    fi
+  elif have_systemd; then
+    systemctl --user disable --now "$SERVICE" 2>/dev/null || true
+    systemctl --user daemon-reload 2>/dev/null || true
+  fi
+}
+
 port_alive() {
   python3 - "$PORT" <<'PY'
 import socket
@@ -408,7 +419,8 @@ restore_app_backup() {
     mv "$APP_BAK" "$APP_DIR"
     log "✓ 已恢复上一个应用目录"
   elif [ "$cross_brand" = 1 ]; then
-    # 跨品牌升级：旧应用目录仍在原位置，删除新应用目录/新服务，恢复旧启动器即可。
+    # 跨品牌升级：旧应用目录仍在原位置，先停掉新服务再删除新应用/单元。
+    stop_current_service
     rm -rf "$APP_ROOT"
     rm -f "$UNIT" "$UNIT_BAK" "$PLIST" "$PLIST_BAK"
     log "✓ 已移除 agykeep 新应用目录与服务（旧 agy-baton / agy-switch 安装仍在原位置）"
@@ -427,13 +439,20 @@ restore_app_backup() {
   for compat in "${COMPAT_BINS[@]}"; do
     rm -f "$compat"
   done
-  for compat in "${COMPAT_BINS[@]}"; do
-    if [ -f "${compat}.bak" ]; then
-      cp -p "${compat}.bak" "$compat"
-      chmod 0755 "$compat"
-      log "✓ 已恢复上一个兼容启动器: $compat"
-    fi
-  done
+  if [ "$cross_brand" = 1 ]; then
+    for compat in "${COMPAT_BINS[@]}"; do
+      if [ -f "${compat}.bak" ]; then
+        cp -p "${compat}.bak" "$compat"
+        chmod 0755 "$compat"
+        log "✓ 已恢复上一个兼容启动器: $compat"
+      fi
+    done
+  else
+    # 同品牌回滚只回退到上一版 agykeep；旧品牌别名备份不再适用，删掉并重建软链。
+    for compat in "${COMPAT_BINS[@]}"; do
+      rm -f "${compat}.bak"
+    done
+  fi
   if [ "$cross_brand" = 1 ]; then
     if [ -x "${COMPAT_BINS[0]}" ] && [ ! -e "${COMPAT_BINS[1]}" ]; then
       ln -sf "$(basename "${COMPAT_BINS[0]}")" "${COMPAT_BINS[1]}"
@@ -540,6 +559,10 @@ if [ "$DO_ROLLBACK" = 1 ]; then
   if [ -d "$APP_BAK" ] || [ -f "$BIN_BAK" ] || [ -f "${COMPAT_BINS[0]}.bak" ] || [ -f "${COMPAT_BINS[1]}.bak" ] \
       || [ -f "${LEGACY_UNITS[0]}.bak" ] || [ -f "${LEGACY_UNITS[1]}.bak" ] \
       || [ -f "${LEGACY_PLISTS[0]}.bak" ] || [ -f "${LEGACY_PLISTS[1]}.bak" ]; then
+    # 先确认至少有一个可恢复的旧启动器，避免删掉新安装后才发现回不去。
+    if [ ! -d "$APP_BAK" ] && [ ! -f "$BIN_BAK" ] && [ ! -x "${COMPAT_BINS[0]}.bak" ] && [ ! -x "${COMPAT_BINS[1]}.bak" ]; then
+      die "回滚备份不含可执行的旧启动器（常见于 uv/pipx 软链安装）；请先备份/卸载新安装，再手动恢复旧版本"
+    fi
     restore_app_backup
     if [ -x "$BIN" ]; then
       "$BIN" version || die "回滚后的启动器不可用，请人工检查"
@@ -554,8 +577,21 @@ if [ "$DO_ROLLBACK" = 1 ]; then
     if have_service_mgr; then
       restart_service
       sleep 1
-      port_alive || die "回滚后端口无响应，请人工检查"
-      log "✓ 回滚完成（旧版本不一定有 /healthz，已用端口存活确认）"
+      expected="$(PYTHONDONTWRITEBYTECODE=1 "$BIN" version 2>/dev/null | awk '{print $NF}' || true)"
+      if [ -z "$expected" ]; then
+        for compat in "${COMPAT_BINS[@]}"; do
+          [ -x "$compat" ] || continue
+          expected="$(PYTHONDONTWRITEBYTECODE=1 "$compat" version 2>/dev/null | awk '{print $NF}' || true)"
+          [ -n "$expected" ] && break
+        done
+      fi
+      if [ -n "$expected" ] && health_check "$expected"; then
+        log "✓ 回滚完成并通过旧版本健康检查: version=$expected"
+      else
+        port_alive || die "回滚后端口无响应，请人工检查"
+        warn "回滚后端口存活，但旧版本 /healthz 未返回预期版本（旧版可能没有 /healthz）；请人工确认正在运行的是旧版本"
+        log "✓ 回滚完成（已用端口存活确认）"
+      fi
     fi
     exit 0
   fi
@@ -564,6 +600,21 @@ fi
 
 # ---------------------------------------------------------------- 升级 / 安装
 verify_source
+
+preflight_launchers() {
+  local bin target
+  for bin in "$BIN" "${COMPAT_BINS[@]}"; do
+    [ -L "$bin" ] || continue
+    target="$(readlink -f "$bin" 2>/dev/null || true)"
+    case "$target" in
+      */.local/share/uv/tools/*|*/.local/share/pipx/venvs/*|*/pipx/venvs/*)
+        die "检测到 $bin 指向 uv tool / pipx 安装（${target}）；请先卸载对应工具或使用其 upgrade，避免覆盖上游安装"
+        ;;
+    esac
+  done
+}
+
+preflight_launchers
 
 LEGACY=0
 if [ "$DO_UPGRADE" = 1 ]; then
