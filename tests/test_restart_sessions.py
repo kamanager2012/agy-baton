@@ -49,6 +49,35 @@ class RestartSessionsTest(unittest.TestCase):
         agy.herdr_restart_pane = self._saved["herdr_restart_pane"]
         agy._proc_cwd_with_fallbacks = self._saved["_proc_cwd_with_fallbacks"]
 
+    def test_respawn_rejects_bad_pane_and_quotes_conversation(self):
+        with mock.patch.object(agy.shutil, "which", return_value="/usr/bin/tmux"), \
+             mock.patch.object(agy.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=0)
+            self.assertFalse(agy.respawn_tmux_pane("%(evil); rm -rf /", "x"))
+            self.assertFalse(run.called)
+            self.assertTrue(agy.respawn_tmux_pane("%12", "conv id; $(touch /tmp/x)"))
+            cmd = run.call_args.args[0][-1]
+            self.assertIn("'conv id; $(touch /tmp/x)'", cmd)
+            self.assertTrue(cmd.startswith("exec "))
+
+    def test_open_terminal_falls_back_to_linux_terminal(self):
+        real = self._saved["open_terminal"]
+        agy.open_terminal = real
+        try:
+            with mock.patch.object(agy, "_wt_candidates", return_value=[]), \
+                 mock.patch.object(agy.shutil, "which",
+                                   side_effect=lambda name: "/usr/bin/gnome-terminal" if name == "gnome-terminal" else None), \
+                 mock.patch.object(agy.subprocess, "Popen") as popen, \
+                 mock.patch.object(agy.time, "sleep"):
+                popen.return_value.poll.return_value = 0
+                result = agy.open_terminal("")
+        finally:
+            agy.open_terminal = self._saved["open_terminal"]
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["command"], "agy --continue")
+        self.assertIn("--continue", popen.call_args.args[0][-1])
+        self.assertTrue(popen.call_args.kwargs.get("start_new_session"))
+
     def test_bare_terminal_is_respawned_in_new_window(self):
         agy.agy_pids = lambda: [1234]
         agy.agy_tmux_panes = lambda: {}

@@ -12,6 +12,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -212,7 +213,7 @@ def _conversation_summary(cid: str) -> dict:
             try:
                 uris = json.loads(row[4] or "[]")
                 if isinstance(uris, list) and uris:
-                    out["workspace"] = str(uris[0]).replace("file://", "")
+                    out["workspace"] = urllib.parse.unquote(str(uris[0]).replace("file://", ""))
             except Exception:
                 pass
     except Exception:
@@ -324,6 +325,20 @@ def agy_binary() -> str:
 
 
 
+def _linux_terminal_argv(script: str) -> list[tuple[str, list[str]]]:
+    """Linux 桌面/WSLg 下可尝试的终端启动参数（终端间 CLI 差异较大）。"""
+    return [
+        ("x-terminal-emulator", ["-e", "bash", "-lc", script]),
+        ("gnome-terminal", ["--", "bash", "-lc", script]),
+        ("konsole", ["-e", "bash", "-lc", script]),
+        ("xfce4-terminal", ["-x", "bash", "-lc", script]),
+        ("xterm", ["-e", "bash", "-lc", script]),
+        ("alacritty", ["-e", "bash", "-lc", script]),
+        ("kitty", ["bash", "-lc", script]),
+        ("wezterm", ["start", "--", "bash", "-lc", script]),
+    ]
+
+
 def _wt_candidates() -> list[str]:
     """Windows Terminal 路径（WSLg 场景下弹真终端窗口跑 agy）。"""
     out = []
@@ -340,10 +355,11 @@ def _wt_candidates() -> list[str]:
 
 
 def open_terminal(conversation: str = "", cwd: str = "") -> dict:
-    """弹一个 Windows Terminal 新标签跑 `agy -c / --conversation <ID>`。
+    """弹一个真终端跑 `agy -c / --conversation <ID>`。
 
-    UI 拿不到用户 TTY，所以由服务端 spawn 真终端；命令行模板固定、
-    conversation 走 UUID 校验，杜绝注入。失败时返回 fallback 命令供复制。
+    优先 Windows Terminal（WSLg），再尝试常见 Linux 终端；UI 拿不到用户 TTY，
+    所以由服务端 spawn 真终端。命令行模板固定、conversation 走 UUID 校验，
+    cwd 用 shlex.quote，杜绝注入。失败时返回 fallback 命令供复制。
     """
     resume = ["--continue"]
     if conversation:
@@ -371,7 +387,22 @@ def open_terminal(conversation: str = "", cwd: str = "") -> dict:
                 last_err = f"wt.exe 退出码 {proc.returncode}"
             except OSError as exc:
                 last_err = str(exc)
-    return {"ok": False, "error": last_err or "找不到 Windows Terminal (wt.exe)",
+    # WSLg/无 Windows Terminal：继续尝试 Linux 桌面终端
+    for exe_name, argv in _linux_terminal_argv(script):
+        exe = shutil.which(exe_name)
+        if not exe:
+            continue
+        try:
+            proc = subprocess.Popen([exe] + argv, stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, start_new_session=True)
+            time.sleep(0.8)
+            if proc.poll() is None or proc.poll() == 0:
+                return {"ok": True, "terminal": exe,
+                        "command": "agy " + " ".join(resume), "cwd": workdir}
+            last_err = f"{exe_name} 退出码 {proc.returncode}"
+        except OSError as exc:
+            last_err = str(exc)
+    return {"ok": False, "error": last_err or "找不到可用的终端（Windows Terminal / x-terminal-emulator / gnome-terminal / konsole / xterm）",
             "fallback": "agy " + " ".join(resume)}
 
 

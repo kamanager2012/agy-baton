@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shlex
 import shutil
 import signal
 import sqlite3
@@ -168,8 +170,12 @@ def respawn_tmux_pane(pane: str, conversation: str = "") -> bool:
     """在同一个 tmux pane 里用新凭据重启 agy（原窗口续接，不弹新窗口）。"""
     if not shutil.which("tmux"):
         return False
+    pane = str(pane or "")
+    if not re.fullmatch(r"%\d+", pane):
+        return False
     resume = ["--conversation", conversation] if conversation else ["--continue"]
-    cmd = f"exec {mod_conversations.agy_binary()} " + " ".join(resume)
+    cmd = "exec " + shlex.quote(mod_conversations.agy_binary()) + " " + " ".join(
+        shlex.quote(str(item)) for item in resume)
     try:
         r = subprocess.run(["tmux", "respawn-pane", "-k", "-t", pane, cmd],
                             capture_output=True, text=True, timeout=15)

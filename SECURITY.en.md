@@ -30,6 +30,13 @@ nothing. The boundaries below are both design constraints and the basis for seve
   assumption.
 - Missing system keyring under WSL is a known limitation.
 
+## Defense in depth
+
+- OAuth callback HTML is escaped and CSP-protected; manual callback paste requires a matching `state`.
+- tmux pane/session names are validated and launch arguments are `shlex.quote`d.
+- Outbound HTTP is restricted to Google HTTPS hosts with a response-size cap and non-allowlisted redirects rejected; `/proc` scans are UID-scoped.
+- Cache, quota cache, `accounts.json.bak`, and live-credential backups are tightened to `0600`; `/api` supports HEAD and rejects malformed `Content-Length`.
+
 ## Reporting a vulnerability
 
 Please do **not** open a public issue with exploit details. Prefer GitHub private vulnerability

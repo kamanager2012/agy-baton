@@ -368,7 +368,7 @@ async function startAddFlow() {
       '<input class="urlbox mono" readonly spellcheck="false" autocomplete="off" onclick="this.select()"' +
         ' title="点一下全选；地址很长，请用「复制链接」而不是拖选，避免把换行一起复制走" value="' + esc(r.auth_url) + '">' +
       '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
-        '<button class="primary" data-url="' + esc(r.auth_url) + '" onclick="window.open(this.dataset.url,\'_blank\')">打开授权页</button>' +
+        '<button class="primary" data-url="' + esc(r.auth_url) + '" onclick="window.open(this.dataset.url,\'_blank\',\'noopener\')">打开授权页</button>' +
         '<button data-url="' + esc(r.auth_url) + '" onclick="copyCmd(this.dataset.url)">复制链接</button>' +
         '<button onclick="startAddFlow()" title="旧链接 10 分钟后过期，或粘贴出错时重新生成一条">重新生成链接</button>' +
       '</div>' +

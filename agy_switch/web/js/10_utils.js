@@ -194,7 +194,8 @@ const EN_TEXT = {
   '还没有并行实例；可先用 CLI「agy-switch run <账号>」创建。': 'No parallel instances yet. Create one with `agy-switch run <account>`.',
   '常用命令': 'Common commands', '检查更新': 'Check for updates',
   '对比 git 远端最新 tag（不自动升级）': 'Compare the latest remote git tag (no auto-upgrade)', '检查': 'Check',
-  '项目地址': 'Project URL', '打开': 'Open', '开源协议': 'License',
+  '项目地址': 'Project URL', '打开': 'Open', '许可协议': 'License (non-OSI)',
+  'CC BY-NC-SA 4.0（非 OSI 开源许可）': 'CC BY-NC-SA 4.0 (not an OSI open-source license)',
   '非商业 · 署名 · 相同方式共享': 'Non-commercial · Attribution · ShareAlike',
   '只保留切号与用量相关能力：':
     'Based on the REA reverse-engineering review, only account switching and usage-related capabilities are retained: ',
@@ -202,8 +203,8 @@ const EN_TEXT = {
   '；反代（proxy）、中转站（apikey.fun）、User Tokens、安全风控等模块全部不移植。':
     '; proxy, relay (apikey.fun), User Tokens, risk-control, and similar modules are intentionally not ported.',
   '视觉与信息结构参考 Antigravity-Manager（CC BY-NC-SA 4.0）；本工具以 CC BY-NC-SA 4.0 发布，非商业使用。请求日志/用量统计改用本机 agy 日志、会话库与额度快照 —— agy 本地不记录 token 计数，所以统计维度是「逐条调用审计 + token 账本 + 额度消耗」。':
-    'Visual design and information architecture reference Antigravity-Manager (MIT). This tool is released under CC BY-NC-SA 4.0 for non-commercial use. Request Logs and Usage use local agy logs, the conversation store and quota snapshots instead; the statistics cover per-call audit, the token ledger, and quota consumption.',
-  '精简版': 'Lite', 'GitHub（开源仓库）': 'GitHub (public repository)',
+    'Visual design and information architecture reference Antigravity-Manager (CC BY-NC-SA 4.0); this tool is released under CC BY-NC-SA 4.0 for non-commercial use. Request Logs and Usage use local agy logs, the conversation store and quota snapshots instead; the statistics cover per-call audit, the token ledger, and quota consumption.',
+  '精简版': 'Lite', 'GitHub（公开仓库）': 'GitHub (public repository)',
   '序号|邮箱': 'index|email',
   '语言': 'Language', '中文': '中文', 'English': 'English'
 };
@@ -213,7 +214,15 @@ const ORIGINAL_ATTRS = new WeakMap();
 function trText(value) {
   let text = String(value == null ? '' : value);
   if (UI_LANG !== 'en') return text;
-  for (const key of EN_KEYS) text = text.split(key).join(EN_TEXT[key]);
+  // 会话正文 / 长段落不走 UI 词表替换，避免把用户内容改坏。
+  if (text.length > 240 || text.indexOf('\n') >= 0) return text;
+  for (const key of EN_KEYS) {
+    // 单字键（个/天/无/条）只允许整段精确命中；否则会把用户正文和
+    // 动态数字串里的字符替换坏（例如“3 个账号”）。
+    if (key.length < 2 && text !== key) continue;
+    if (text.indexOf(key) < 0) continue;
+    text = text.split(key).join(EN_TEXT[key]);
+  }
   return text;
 }
 function trElement(el) {
@@ -612,8 +621,7 @@ function quotaTierNote(a) {
   return '<div class="qnote">该档位按周额度计算，没有 5 小时窗口' +
     (a.quota_tier_kind === 'ultra' ? '（Ultra）' : '') + '</div>';
 }
-async function exportAccounts() {
-  const include = confirm('导出完整账号库？\n确定 = 含登录凭据、备注、优先级、停用状态、顺序与设置（等同账号密码）\n取消 = 仅元数据，不含登录凭据');
+async function exportDownload(include) {
   try {
     const r = await api('/api/export?creds=' + (include ? '1' : '0'));
     const blob = new Blob([JSON.stringify(r, null, 2)], { type: 'application/json' });
@@ -624,6 +632,19 @@ async function exportAccounts() {
     URL.revokeObjectURL(a.href);
     toast('已导出 ' + (r.accounts || []).length + ' 个账号' + (include ? '（含凭据）' : '（不含凭据）'));
   } catch (e) { toast('导出失败：' + e.message, true); }
+}
+function exportAccounts() {
+  // 三态：取消不下载；只有明确选择后才请求导出。
+  showModal('<h3>导出账号数据</h3>' +
+    '<div style="line-height:1.7">' +
+      '<p>“仅元数据”不含登录凭据，可安全分享。</p>' +
+      '<p style="color:var(--amber)">“含凭据”包含 refresh token，等同账号密码，请只在可信设备保存。</p>' +
+    '</div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap">' +
+      '<button class="am-btn-line" onclick="closeModal()">' + L('取消', 'Cancel') + '</button>' +
+      '<button class="am-btn-line" onclick="closeModal();exportDownload(false)">' + L('仅元数据', 'Metadata only') + '</button>' +
+      '<button class="am-btn-primary" onclick="closeModal();exportDownload(true)">' + L('含凭据', 'Include credentials') + '</button>' +
+    '</div>');
 }
 function toggleTheme() {
   const cur = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
@@ -668,6 +689,7 @@ function verifyBtn(a) {
 function openVerify(btn) {
   const url = btn.dataset.url;
   if (!url) return;
+  if (!/^https:\/\//i.test(url)) { toast('拒绝打开非 HTTPS 链接', true); return; }
   window.open(url, '_blank', 'noopener');
   toast('已打开 Google 验证页面，完成验证后点「刷新额度」');
 }

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import urllib.parse
 import urllib.request
 
 from . import state as mod_state
@@ -16,6 +17,21 @@ class BodyTooLarge(Exception):
 
 class BadRequest(Exception):
     """请求体/参数不合法；由 HTTP 层转成 400，而不是静默吞成空对象。"""
+
+
+_ALLOWED_HOSTS = {
+    "oauth2.googleapis.com",
+    "daily-cloudcode-pa.googleapis.com",
+    "www.googleapis.com",
+}
+
+
+def _host_allowed(url: str) -> bool:
+    try:
+        parsed = urllib.parse.urlsplit(str(url or ""))
+    except ValueError:
+        return False
+    return parsed.scheme == "https" and (parsed.hostname or "").lower() in _ALLOWED_HOSTS
 
 
 
@@ -34,16 +50,22 @@ def http_json(url: str, payload: dict | None = None, token: str | None = None,
         headers["Authorization"] = "Bearer " + token
     if ua:
         headers["User-Agent"] = ua
+    if not _host_allowed(url):
+        return 0, {"_error": "拒绝访问非白名单域名: " + str(url)[:200]}
     req = urllib.request.Request(url, data=data, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read()
+            if not _host_allowed(resp.geturl()):
+                return 0, {"_error": "重定向到非白名单域名，已中止"}
+            raw = resp.read(mod_state.MAX_BODY_BYTES + 1)
+            if len(raw) > mod_state.MAX_BODY_BYTES:
+                return 0, {"_error": "响应体超过上限"}
             try:
                 return resp.status, json.loads(raw or b"{}")
             except json.JSONDecodeError:
                 return resp.status, {"_raw": raw[:2000].decode("utf-8", "replace")}
     except urllib.error.HTTPError as exc:
-        raw = exc.read()
+        raw = exc.read(mod_state.MAX_BODY_BYTES + 1)
         try:
             body = json.loads(raw or b"{}")
         except json.JSONDecodeError:

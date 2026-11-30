@@ -9,19 +9,20 @@ function renderDashboard() {
   const rec = st.recommend || {};
 
   // ---- 与 AM 一致：按「每个账号最优先的 Gemini / Claude 模型」取剩余比例 ----
-  function pickBars(a) {
-    const ms = a.models_flat || [];
-    const pick = re => ms.find(m => re.test(m.label || ''));
-    return {
-      g: pick(/Gemini.*(Neon|Argon)/i) || pick(/Gemini.*Pro/i) || pick(/^Gemini/i) || null,
-      c: pick(/Claude/i) || null,
-    };
-  }
   function pickPools(a) {
     const q = a.quota_flat || [];
     const g = q.find(b => /gemini/i.test(b.id || '') && !/weekly|周/.test(b.id || ''));
     const c = q.find(b => /(3p|claude)/i.test(b.id || '') && !/weekly|周/.test(b.id || ''));
-    return { g, c };
+    return { g: g || null, c: c || null };
+  }
+  function pickBars(a) {
+    const ms = a.models_flat || [];
+    const pick = re => ms.find(m => re.test(m.label || ''));
+    const pools = pickPools(a);
+    return {
+      g: pick(/Gemini.*(Neon|Argon)/i) || pick(/Gemini.*Pro/i) || pick(/^Gemini/i) || pools.g,
+      c: pick(/Claude/i) || pools.c,
+    };
   }
   const bestOf = key => usable.slice().sort((x, y) => {
     const bx = pickBars(x)[key], by = pickBars(y)[key];
@@ -31,8 +32,12 @@ function renderDashboard() {
   const recAcct = k => { const r = rec[k]; return r ? (usable.find(a => a.id === r.id) || null) : null; };
   const bestG = recAcct('gemini') || bestOf('g'), bestC = recAcct('claude') || bestOf('c');
   const bestOverall = recAcct('overall') || usable.slice().sort((x, y) => {
-    const ax = (pickBars(x).g || {}).remaining, ay = (pickBars(y).g || {}).remaining;
-    return (ay || 0) - (ax || 0);
+    const bx = pickBars(x), by = pickBars(y);
+    const score = b => {
+      const vals = [b.g, b.c].filter(Boolean).map(v => Number(v.remaining) || 0);
+      return vals.length ? Math.min.apply(null, vals) : -1;
+    };
+    return score(by) - score(bx);
   })[0] || null;
   const pct = v => v == null ? '—' : Math.round(v * 100) + '%';
   const pctNum = v => v == null ? 0 : Math.round(v * 100);
@@ -41,9 +46,12 @@ function renderDashboard() {
     : (liveAcct ? String(liveAcct.email || '').split('@')[0] : '用户');
 
   // ---- 生态健康（对齐 AM：可用/健康可用率/资产率/风控）----
-  const ecoCls = a => a.ineligible_reason ? 'bad'
+  const ecoCls = a => (a.agy_eligible === false || a.ineligible_reason) ? 'bad'
     : (a.disabled ? 'off'
-    : (Math.min.apply(null, (a.quota_flat || []).map(b => b.remaining).filter(v => v != null).concat([1])) < 0.2 ? 'warn' : 'ok'));
+    : (a.requires_reauth || a.expired) ? 'bad'
+    : ((a.quota_flat || []).some(b => b.remaining != null)
+      ? (Math.min.apply(null, (a.quota_flat || []).map(b => b.remaining).filter(v => v != null)) < 0.2 ? 'warn' : 'ok')
+      : 'off'));
   const ecoBuckets = { ok: 0, warn: 0, bad: 0, off: 0 };
   accs.forEach(a => { ecoBuckets[ecoCls(a)] += 1; });
   const ecoLegend = [['ok', '正常', 'var(--green)'], ['warn', '额度紧张 (&lt;20%)', 'var(--amber)'],
@@ -143,7 +151,9 @@ function renderDashboard() {
     bestRow(bestG, 'green', '用于 Gemini') +
     bestRow(bestC, 'blue', '用于 Claude') +
     '<button class="am-btn-primary" ' + (bestOverall ? 'data-id="' + esc(bestOverall.id) + '" onclick="switchTo(this.dataset.id, this)"' : 'disabled') +
-      '>一键切换最佳</button>' +
+      '>' + (UI_LANG === 'en' ? 'Switch to best overall' : '一键切换最佳') +
+      (bestOverall && bestOverall.email ? '<span class="muted" style="font-weight:400;margin-left:6px">' + esc(bestOverall.email) + '</span>' : '') +
+      '</button>' +
     (agyBlocked.length
       ? '<div class="muted" style="font-size:11px;margin-top:9px;line-height:1.5">' + (UI_LANG === 'en' ? 'Skipped ' : '已跳过 ') + agyBlocked.length +
         (UI_LANG === 'en' ? ' agy-ineligible accounts: ' : ' 个 agy 不可用账号：') + esc(agyBlocked.map(a => a.email).join('、')) + '</div>'

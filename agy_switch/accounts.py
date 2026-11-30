@@ -196,13 +196,22 @@ def store_txn():
 
 def secure_paths() -> None:
     """收紧数据目录/文件权限（兼容历史遗留的 0755/0644，防止同机其他用户读到邮箱）。"""
-    for path in (mod_state.CONFIG_DIR, mod_state.PROFILE_DIR, mod_state.BACKUP_DIR):
+    for path in (mod_state.CONFIG_DIR, mod_state.PROFILE_DIR, mod_state.BACKUP_DIR,
+                 mod_state.CACHE_DIR):
         try:
             path.mkdir(parents=True, exist_ok=True)
             os.chmod(path, 0o700)
         except OSError:
             pass
-    for path in (mod_state.STORE_PATH, mod_state.LOCK_PATH, mod_state.LOGIN_FLOWS_PATH, mod_state.QUOTA_HISTORY_PATH):
+    sensitive = (
+        mod_state.STORE_PATH,
+        mod_state.STORE_PATH.with_name(mod_state.STORE_PATH.name + ".bak"),
+        mod_state.LOCK_PATH,
+        mod_state.LOGIN_FLOWS_PATH,
+        mod_state.QUOTA_HISTORY_PATH,
+        mod_state._QUOTA_CACHE_FILE,
+    )
+    for path in sensitive:
         try:
             if path.exists():
                 os.chmod(path, 0o600)
@@ -810,7 +819,9 @@ def backup_live() -> None:
     mod_state.BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     try:
-        shutil.copy2(mod_state.LIVE_TOKEN, mod_state.BACKUP_DIR / f"antigravity-oauth-token.{stamp}")
+        target = mod_state.BACKUP_DIR / f"antigravity-oauth-token.{stamp}"
+        shutil.copy2(mod_state.LIVE_TOKEN, target)
+        os.chmod(target, 0o600)
     except OSError:
         pass
     backups = sorted(mod_state.BACKUP_DIR.glob("antigravity-oauth-token.*"))

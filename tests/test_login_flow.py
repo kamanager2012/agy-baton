@@ -82,6 +82,23 @@ def http_json(url: str, payload: dict | None = None, timeout: float = 5.0) -> tu
             exc.close()
 
 
+class OAuthRespondTest(unittest.TestCase):
+    def test_callback_html_is_escaped_and_has_csp(self):
+        class FakeConn:
+            def __init__(self):
+                self.sent = b""
+
+            def sendall(self, data):
+                self.sent += data
+
+        conn = FakeConn()
+        agy.LoginFlow._respond(conn, 400, "<bad>", "<script>alert(1)</script>")
+        text = conn.sent.decode("utf-8", "replace")
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", text)
+        self.assertNotIn("<script>", text)
+        self.assertIn("Content-Security-Policy:", text)
+
+
 class LoginFlowTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -191,6 +208,14 @@ class LoginFlowTest(unittest.TestCase):
         status, err = http_json(base + "/api/add/complete", {
             "flow": flow_id,
             "url": "http://127.0.0.1:1234/oauth-callback?state=other&code=x",
+        })
+        self.assertEqual(status, 400)
+        self.assertIn("state", err.get("error", ""))
+
+        # 没有 state：也必须拒绝（不能因为缺参数就跳过校验）
+        status, err = http_json(base + "/api/add/complete", {
+            "flow": flow_id,
+            "url": "http://127.0.0.1:1234/oauth-callback?code=x",
         })
         self.assertEqual(status, 400)
         self.assertIn("state", err.get("error", ""))

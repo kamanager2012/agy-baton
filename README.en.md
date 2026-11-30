@@ -7,7 +7,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/kamanager2012/agy-switch?color=blue&label=release)](https://github.com/kamanager2012/agy-switch/releases)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 326](https://img.shields.io/badge/tests-326%20passing-brightgreen.svg)](#development--tests)
+[![Tests: 342](https://img.shields.io/badge/tests-342%20passing-brightgreen.svg)](#development--tests)
 [![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#compatibility--limits)
 
 [Why it is safe](#why-risk-is-low) · [Quick start](#quick-start) · [Features](#features) · [Screenshots](#screenshots) · [FAQ](#faq) · [Common commands](#common-commands) · [中文](README.md) · [Changelog](CHANGELOG.md)
@@ -258,7 +258,7 @@ agy-switch serve --open        # or just open a browser tab
 
 | Page | Contents |
 | --- | --- |
-| Dashboard | Account health ring, quota family cards, best-account picks, 7-day calls, token ledger summary, conversation resume |
+| Dashboard | Account health ring, quota family cards, best-account picks (Gemini / Claude / balanced), current-account quota, conversation resume |
 | Accounts | Groups / tags / filters, card or list view, switching, details (masked token, reveal/copy) |
 | Request Logs | Per-request ledger (Request Logs / Providers / Models tabs): time / app / provider / model / cost / new input / output / cache hit / cache write / hit rate / speed / TTFT / duration / status code; filter by model, window and status, paginated, click a row for request details and a link back to the conversation, toggle columns |
 | Usage | Trends, 24-hour distribution, model share, per-model throughput, cost, project ranking, quota snapshots |
@@ -280,11 +280,12 @@ systemctl --user restart agy-switch-ui.service
 `agy-switch watch` (or the Web UI settings) triggers on two signals:
 
 - 429s / quota-exhausted errors in the agy log;
-- 5-hour quota exhausted while weekly quota remains (`auto_switch_quota`).
+- any model family's 5-hour quota below the threshold (`auto_switch_quota`, fallback when the log has no 429 yet).
 
-It then picks a candidate by strategy (`best` / `priority` / `round_robin`), constrained by cooldown,
-hop limit, idle guard, and weekly-quota reserve. Every action is written to the audit log;
-`--dry-run` rehearses without touching credentials.
+It picks a candidate by strategy (`best` / `priority` / `round_robin`). For a logged 429, `Individual`
+vs `Third-party` selects the Gemini vs Claude family, and the target is scored on that family.
+Switching respects cooldown, hop limit, idle guard, and the target account's weekly-quota reserve.
+Every action is written to the audit log; `--dry-run` rehearses without touching credentials.
 
 ## Data and file layout
 
@@ -399,7 +400,7 @@ page, and updates may be needed.
 
 ```bash
 ./check.sh        # local gate: compileall + bash -n + web JS node --check + ruff + unittest
-python3 -m unittest discover -s tests -v    # 326 tests
+python3 -m unittest discover -s tests -v    # 342 tests
 ```
 
 - Package layout: `agy_switch/` (modules split by responsibility + `web/` assets), launcher `bin/agy-switch`, tests in `tests/`.

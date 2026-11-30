@@ -85,6 +85,40 @@ class ProductionCase(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
 
+class NetAllowlistTest(unittest.TestCase):
+    def test_non_https_or_unknown_host_is_rejected_before_network(self):
+        import agy_switch.net as net
+        status, body = net.http_json("http://127.0.0.1:9/never")
+        self.assertEqual(status, 0)
+        self.assertIn("白名单", body.get("_error", ""))
+        status, body = net.http_json("https://evil.example/never")
+        self.assertEqual(status, 0)
+        self.assertIn("白名单", body.get("_error", ""))
+
+
+class SecurePathsTest(ProductionCase):
+    def test_cache_and_backup_files_are_private(self):
+        from unittest import mock
+        cache = self.tmp / "cache"
+        quota_cache = self.tmp / "quota_cache.json"
+        quota_cache.write_text("{}", "utf-8")
+        os.chmod(quota_cache, 0o644)
+        mod_state_paths = mock.patch.multiple(
+            agy, CACHE_DIR=cache, _QUOTA_CACHE_FILE=quota_cache)
+        with mod_state_paths:
+            agy.secure_paths()
+        self.assertEqual(cache.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(quota_cache.stat().st_mode & 0o777, 0o600)
+
+    def test_backup_live_sets_private_mode(self):
+        agy.LIVE_TOKEN.write_text("{}", "utf-8")
+        os.chmod(agy.LIVE_TOKEN, 0o644)
+        agy.backup_live()
+        backups = list(agy.BACKUP_DIR.glob("antigravity-oauth-token.*"))
+        self.assertTrue(backups)
+        self.assertEqual(backups[0].stat().st_mode & 0o777, 0o600)
+
+
 class SecurityGuardTest(ProductionCase):
     def test_host_allowlist_blocks_rebinding(self):
         for host in ("127.0.0.1:3799", "localhost:3799", "[::1]:3799",
@@ -302,6 +336,25 @@ class HttpAuthTest(ProductionCase):
             return resp.status, data
         finally:
             conn.close()
+
+    def test_invalid_content_length_returns_400(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            conn.putrequest("POST", "/api/settings")
+            conn.putheader(agy.TOKEN_HEADER, TOKEN)
+            conn.putheader("Content-Type", "application/json")
+            conn.putheader("Content-Length", "not-a-number")
+            conn.endheaders()
+            resp = conn.getresponse()
+            self.assertEqual(resp.status, 400)
+            resp.read()
+        finally:
+            conn.close()
+
+    def test_head_is_supported_without_body(self):
+        status, data = self.request("HEAD", "/healthz", headers={agy.TOKEN_HEADER: ""})
+        self.assertEqual(status, 200)
+        self.assertEqual(data, {})
 
     def test_healthz_public_but_host_checked(self):
         status, data = self.request("GET", "/healthz", headers={agy.TOKEN_HEADER: ""})

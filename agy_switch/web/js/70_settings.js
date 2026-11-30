@@ -97,8 +97,8 @@ function renderSettings() {
         row('检查更新', 'GitHub Releases 最新版本（不自动升级）',
             '<button class="am-btn-ghost" onclick="checkUpdate(this)">检查</button>' +
             '<span id="updStatus" class="upd-status"></span>') +
-        row('项目地址', 'GitHub（开源仓库）', '<a class="am-btn-ghost" href="https://github.com/kamanager2012/agy-switch" target="_blank" rel="noopener">打开</a>') +
-        row('开源协议', 'CC BY-NC-SA 4.0', '<span>非商业 · 署名 · 相同方式共享</span>') +
+        row('项目地址', 'GitHub（公开仓库）', '<a class="am-btn-ghost" href="https://github.com/kamanager2012/agy-switch" target="_blank" rel="noopener">打开</a>') +
+        row('许可协议', 'CC BY-NC-SA 4.0（非 OSI 开源许可）', '<span>非商业 · 署名 · 相同方式共享</span>') +
       '</div>';
   }
 

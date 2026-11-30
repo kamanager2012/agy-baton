@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -375,8 +377,11 @@ def cmd_tmux(args) -> int:
     if not shutil.which("tmux"):
         raise SystemExit("没装 tmux：sudo apt install tmux")
     resume = ["--conversation", args.conversation] if args.conversation else ["--continue"]
-    session = args.session or "agy"
-    cmd = "exec " + mod_conversations.agy_binary() + " " + " ".join(resume)
+    session = str(args.session or "agy")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", session):
+        raise SystemExit("tmux 会话名只能包含字母、数字、点、下划线、连字符")
+    cmd = "exec " + shlex.quote(mod_conversations.agy_binary()) + " " + " ".join(
+        shlex.quote(str(item)) for item in resume)
     has = subprocess.call(["tmux", "has-session", "-t", session],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
     if has:
@@ -444,8 +449,8 @@ def cmd_doctor(_args) -> int:
     print(f"  额度接口          {mod_state.API_BASE}:retrieveUserQuotaSummary")
     print(f"  UA                {mod_quota.user_agent()}")
     print(f"  agy 进程          {len(mod_switch.agy_running())} 个")
-    keyring = shutil.which("secret-tool")
-    print(f"  系统钥匙串        {keyring or '不可用（WSL/无 libsecret 时 agy 本就用文件凭据，不影响）'}")
+    keyring = mod_credentials.keyring_tool()
+    print(f"  钥匙串工具        {keyring or '不可用（WSL/无 agycred 时 agy 本就用文件凭据，不影响）'}")
     try:
         usage = mod_usage_hours.agy_token_usage(7)
         stats = dict(mod_state._LAST_USAGE_STATS)

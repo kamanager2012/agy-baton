@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html
 import json
 import secrets
 import socket
@@ -257,17 +258,22 @@ class LoginFlow:
 
     @staticmethod
     def _respond(conn: socket.socket, status: int, title: str, detail: str):
-        html = (
-            "<!doctype html><meta charset='utf-8'><title>" + title + "</title>"
+        safe_title = html.escape(str(title or ""), quote=True)
+        safe_detail = html.escape(str(detail or ""), quote=True)
+        body = (
+            "<!doctype html><meta charset='utf-8'><title>" + safe_title + "</title>"
             "<body style='background:#0b0e14;color:#e6e6e6;font-family:system-ui;"
             "display:flex;align-items:center;justify-content:center;height:100vh'>"
-            "<div style='text-align:center'><h2>" + title + "</h2><p style='color:#9aa4b2'>"
-            + detail + "</p></div></body>"
+            "<div style='text-align:center'><h2>" + safe_title + "</h2><p style='color:#9aa4b2'>"
+            + safe_detail + "</p></div></body>"
         ).encode("utf-8")
         reason = {200: "OK", 400: "Bad Request", 404: "Not Found", 500: "Internal Server Error"}.get(status, "OK")
         conn.sendall(
             f"HTTP/1.1 {status} {reason}\r\nContent-Type: text/html; charset=utf-8\r\n"
-            f"Content-Length: {len(html)}\r\nConnection: close\r\n\r\n".encode() + html)
+            "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; "
+            "base-uri 'none'; frame-ancestors 'none'\r\n"
+            "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
+            f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
 
     def poll(self) -> tuple[str, dict | None]:
         if self.result is not None:

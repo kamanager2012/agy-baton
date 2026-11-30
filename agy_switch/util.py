@@ -208,14 +208,6 @@ def _fmt_tokens(n) -> str:
 
 
 
-def _fmt_tokens(n: int) -> str:
-    if n >= 1_000_000:
-        return "%.1fM" % (n / 1e6)
-    if n >= 1_000:
-        return "%.1fk" % (n / 1e3)
-    return str(n)
-
-
 def self_command() -> list[str]:
     """重新启动本工具的 argv：优先安装后的 ``agy-switch``，否则 ``python -m agy_switch``。"""
     exe = shutil.which("agy-switch")

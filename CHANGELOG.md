@@ -10,7 +10,12 @@ early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/ar
 - 修复 `agy_version()` 缓存失效只检查 `~/.local/bin/agy` 启动器 mtime 的问题：现在会解析启动器的 `exec` 实体（如 `~/.local/libexec/agy/agy`）并纳入 mtime 检查；只更新实体二进制时也会立即刷新版本缓存，不再等 6 小时 TTL。
 - 安全默认：`/api/export` 默认只导出元数据（`creds=0`），显式 `creds=1` 才导出登录凭据；Web UI 的“导出账号库 / 导出所选”仍按确认框显式请求凭据，避免分享排障文件时误泄露。
 - 账号 ID 校验下沉到统一写入边界：`upsert_live`、旧版导入、备份恢复和 `save_store` 都做校验；历史库中的不安全 ID 自动迁移为稳定安全 ID，并同步 `active`、`switch_log`、`last_switch`，迁移不会覆盖合法键或清空合法账号。
-- 测试：新增启动器实体 mtime、导出默认、ID 迁移/碰撞/孤儿引用等回归，共 326 个。
+- 修复状态事务 `store_txn()` 异常时未回滚进程内缓存的问题：中途失败不再把未落盘的脏账号库留在缓存里；`/api/state` 改为锁内快照后渲染，避免并发写事务与读接口交错。
+- 自动切号改为模型族感知：429 日志里的 `Individual` / `Third-party` 分别映射 Gemini / Claude，目标账号按对应族余量评分；双族额度兜底改为「任一模型族 5H 见底」触发，`overall` 推荐改为双族最短板排序，不再让单族 100%、另一族 0% 的偏科账号胜出。
+- P1 安全/一致性：OAuth 回调页 HTML 转义并加 CSP；手动回调强制校验 `state`；tmux 的 pane / session 做格式校验、命令参数用 `shlex.quote`；修复仪表盘健康环把不可用账号算成正常、空模型明细显示 0%、导出取消仍下载等问题；i18n 不再用单字键替换用户正文，Antigravity-Manager 许可文案改为 CC BY-NC-SA 4.0。
+- 终端打开增加 Linux 桌面回退（x-terminal-emulator / gnome-terminal / konsole / xfce4-terminal / xterm / alacritty / kitty / wezterm）；`file://` workspace URI 补 `unquote`。
+- 测试：新增事务异常、模型族触发、OAuth 转义/state、tmux 引用、仪表盘/导出/i18n 契约、Linux 终端回退等回归，共 342 个。
+- 安全纵深：HTTP 客户端只允许 Google 官方 HTTPS 域名并限制响应体大小；`/proc` 扫描只看当前 UID；`/api` 支持 HEAD 且拒绝非法 Content-Length；缓存/额度缓存/`.bak`/live 凭据备份统一收紧到 0600；外链只允许 HTTPS 并带 `noopener`。
 
 ### 1.3.6（安全审计跟进）
 

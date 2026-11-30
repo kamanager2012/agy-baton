@@ -60,6 +60,39 @@ class FrontendEscapeContractTest(unittest.TestCase):
             self.assertNotRegex(src, r"onchange=.*esc\(")
 
 
+class AuditP1ContractTest(unittest.TestCase):
+    def test_dashboard_health_and_export_contracts(self):
+        dash = (ROOT / "agy_switch/web/js/40_dashboard.js").read_text("utf-8")
+        utils = (ROOT / "agy_switch/web/js/10_utils.js").read_text("utf-8")
+        # 健康环不能再把 agy 不可用 / 需重登 / 过期 / 无额度数据算成 ok。
+        eco = dash.split("const ecoCls", 1)[1].split("const ecoBuckets", 1)[0]
+        self.assertIn("agy_eligible === false", eco)
+        self.assertIn("requires_reauth", eco)
+        self.assertIn("a.expired", eco)
+        self.assertIn("'off'", eco)
+        # 选号必须优先用后端族级推荐；没有模型明细时回退到额度池，而不是显示 0%。
+        self.assertIn("pickPools(a)", dash)
+        self.assertIn("bestOverall", dash)
+        # 外链只允许 HTTPS，且新窗口必须 noopener。
+        self.assertIn("/^https:\\/\\//i.test(url)", utils)
+        actions = (ROOT / "agy_switch/web/js/80_actions.js").read_text("utf-8")
+        self.assertIn("noopener", actions)
+        # 导出三态：取消不下载；仅元数据和含凭据都是显式按钮。
+        self.assertIn("function exportAccounts", utils)
+        self.assertIn("exportDownload(false)", utils)
+        self.assertIn("exportDownload(true)", utils)
+        self.assertNotIn("confirm('导出完整账号库", utils)
+
+    def test_i18n_license_and_short_key_guard(self):
+        utils = (ROOT / "agy_switch/web/js/10_utils.js").read_text("utf-8")
+        self.assertIn("Antigravity-Manager (CC BY-NC-SA 4.0)", utils)
+        self.assertNotIn("Antigravity-Manager (MIT)", utils)
+        self.assertIn("key.length < 2 && text !== key", utils)
+        # 重复定义 _fmt_tokens 会让「看起来有的格式化」实际被后者覆盖，必须只有一个。
+        util_py = (ROOT / "agy_switch/util.py").read_text("utf-8")
+        self.assertEqual(util_py.count("def _fmt_tokens("), 1)
+
+
 class RequestLogPrefilterTest(unittest.TestCase):
     def test_old_transcripts_are_not_parsed(self):
         import tempfile as _tempfile

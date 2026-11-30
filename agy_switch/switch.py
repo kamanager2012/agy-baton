@@ -240,6 +240,8 @@ def agy_running() -> list[str]:
             if not entry.isdigit():
                 continue
             try:
+                if Path(f"/proc/{entry}").stat().st_uid != os.getuid():
+                    continue
                 raw = Path(f"/proc/{entry}/cmdline").read_bytes()
             except OSError:
                 continue

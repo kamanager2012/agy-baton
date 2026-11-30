@@ -111,7 +111,13 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
             pass
 
     def _body(self) -> dict:
-        length = int(self.headers.get("Content-Length") or 0)
+        raw_len = self.headers.get("Content-Length") or "0"
+        try:
+            length = int(raw_len)
+        except (TypeError, ValueError) as exc:
+            raise mod_net.BadRequest("Content-Length 不合法") from exc
+        if length < 0:
+            raise mod_net.BadRequest("Content-Length 不能为负数")
         if length <= 0:
             return {}
         if length > mod_state.MAX_BODY_BYTES:
@@ -126,6 +132,14 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             raise mod_net.BadRequest("请求体必须是 JSON 对象")
         return data
+
+    def do_HEAD(self):
+        # 无响应体，仅供健康检查/探活；不暴露任何账号或额度。
+        self._t0 = time.perf_counter()
+        path = urllib.parse.urlsplit(self.path)
+        if not self._guard(api=path.path.startswith("/api/")):
+            return
+        self._send(200, b"", "text/plain; charset=utf-8")
 
     def do_GET(self):
         self._t0 = time.perf_counter()
@@ -728,7 +742,8 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                 if not flow:
                     return self._json({"error": "登录流程不存在或已超时，请重新点「登录新账号」再试"}, 404)
                 params = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
-                if params.get("state") and params.get("state") != flow.state:
+                state = params.get("state") or ""
+                if not state or state != flow.state:
                     return self._json({"error": "state 不匹配：这条回调地址不属于当前登录流程"}, 400)
                 code = params.get("code") or ""
                 if not code:

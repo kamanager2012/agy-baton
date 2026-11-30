@@ -7,7 +7,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/kamanager2012/agy-switch?color=blue&label=release)](https://github.com/kamanager2012/agy-switch/releases)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 326](https://img.shields.io/badge/tests-326%20passing-brightgreen.svg)](#开发与测试)
+[![Tests: 342](https://img.shields.io/badge/tests-342%20passing-brightgreen.svg)](#开发与测试)
 [![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#兼容性与限制)
 
 [为什么安全](#为什么风险低) · [快速开始](#快速开始) · [功能特性](#功能特性) · [界面预览](#界面预览) · [常见问题](#常见问题) · [全部命令](#常用命令) · [English](README.en.md) · [更新日志](CHANGELOG.md)
@@ -226,7 +226,7 @@ agy-switch serve --open        # 或者只开浏览器标签页
 
 | 页面 | 内容 |
 | --- | --- |
-| 仪表盘 | 账号健康环、额度族卡、最佳账号推荐、7 日调用、token 账本摘要、对话续接 |
+| 仪表盘 | 账号健康环、额度族卡、最佳账号推荐（Gemini / Claude / 均衡）、当前账号额度、对话续接 |
 | 账号 | 分组 / 标签 / 筛选、卡片或列表、切换、详情（token 掩码，可展开/复制） |
 | 请求日志 | 逐请求账本（请求日志 / 供应商 / 模型三个页签）：时间 / 应用 / 供应商 / 模型 / 成本 / 新增输入 / 输出 / 缓存命中 / 缓存写入 / 命中率 / 速度 / 首字 / 总耗时 / 状态码；按模型、时间、状态码筛选，分页，点行看请求详情并回会话，列可开关 |
 | 用量统计 | 趋势、24 小时分布、模型占比、分模型吞吐、成本、项目排行、额度快照 |
@@ -247,10 +247,12 @@ systemctl --user restart agy-switch-ui.service
 `agy-switch watch`（或 Web UI 设置）在两种信号下触发：
 
 - agy 日志出现 429 / 额度耗尽错误；
-- 5 小时额度见底而周额度仍有剩余（`auto_switch_quota`）。
+- 任一模型族的 5 小时额度低于阈值（`auto_switch_quota`，日志没等到 429 时兜底）。
 
-触发后按策略（`best` / `priority` / `round_robin`）挑选候选，并受冷却时间、连切次数上限、
-空闲保护与周额度保留约束。所有动作写入审计日志；`--dry-run` 可先演练。
+触发后按策略（`best` / `priority` / `round_robin`）挑选候选；有 429 日志时按
+`Individual` / `Third-party` 识别 Gemini / Claude 族，优先选该族余量高的账号。
+切换受冷却时间、连切次数上限、空闲保护与目标账号周额度保留约束。所有动作写入审计日志；
+`--dry-run` 可先演练。
 
 ## 数据与文件布局
 
@@ -351,7 +353,7 @@ token / 延迟来自 agy 本地会话日志，成本按公开 API 单价估算�
 
 ```bash
 ./check.sh        # 本地门禁：compileall + bash -n + Web JS node --check + ruff + unittest
-python3 -m unittest discover -s tests -v    # 单独跑测试（326 个）
+python3 -m unittest discover -s tests -v    # 单独跑测试（342 个）
 ```
 
 - 包结构：`agy_switch/`（按职责拆分的 Python 模块 + `web/` 静态资源），启动器 `bin/agy-switch`，测试在 `tests/`。
