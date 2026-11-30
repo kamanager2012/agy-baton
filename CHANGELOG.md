@@ -5,6 +5,12 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.3.9（开源发布梳理与用量页布局微调）
+
+- 用量统计布局与可读性：收紧「分模型 Token 吞吐」与柱状图间距（`clamp(2px,.35vw,5px)`）、补齐左右 `8px` 安全内边距、统一横轴刻度为 `10px` 常规字重，并为 `.legend-row` 补充自动换行与省略截断，消除 24 小时 / 近 30 天视图下的横向滚动条（Playwright 95 个卡片视图实测横向溢出为 0）。
+- 英文界面细节补齐：补齐顶栏 `Antigravity Account Switcher` 标题、账号页 `Current` / `agy unavailable` 徽章、用量页时间区间按钮（`7d`～`360d`）与统计副标题、设置页会话/日志计数的英文本地化，并新增英文关键文案与防滚动条回归用例。
+- 开源发布与社区治理：新增 `.github/ISSUE_TEMPLATE/`（防用户误贴 OAuth 凭据/真实邮箱，引导安全漏洞走私密报告），升级 `tools/social_preview.py` 同时生成中英双版 `1280×640` 社交预览卡，全面同步 `docs/launch/*`、`README*.md` CI 徽章与 `cc-switch` 致谢，并修复历史归档文档断链；测试增至 355 个。
+
 ### 1.3.8（二审收敛与细节优化）
 
 - 状态事务与并发快照隔离：`store_txn()` 改为在文件锁内加载独立副本，仅在提交时通过 `save_store()` 落盘并发布进程内缓存，防止并发读线程看到未提交修改；`/api/state`、`/api/usage`、`/api/requests`、`/api/settings`、`/api/account/token`、`/api/export` 统一在锁内深拷贝快照后再处理。

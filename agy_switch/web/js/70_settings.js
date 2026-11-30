@@ -31,8 +31,8 @@ function renderSettings() {
         row('凭据存储', 'agy 的登录凭据所在位置', '<span>' + trText('文件') + (UI_LANG === 'en' ? ' (' : '（') + esc(st.storage || trText('WSL 检测')) + (UI_LANG === 'en' ? ')' : '）') + '</span>') +
         row('当前登录', 'agy 正在使用的账号', '<span>' + esc(live.email || '未登录') + '<span class="muted"> · ' + esc(live.expires_text || '') + '</span></span>') +
         row('access token', '当前凭据的令牌指纹', '<span class="mono">' + esc(live.token_hint || '—') + '</span>') +
-        row('运行中会话', '进程内缓存旧凭据，切换后需重启', '<b>' + (st.running_count || 0) + '</b> 个') +
-        row('调用日志', '解析自 agy 运行日志', (st.calls ? st.calls.files : 0) + ' 份 · 最近 ' + esc((st.calls || {}).last_text || '无')) +
+        row('运行中会话', '进程内缓存旧凭据，切换后需重启', UI_LANG === 'en' ? '<b>' + (st.running_count || 0) + '</b>' : '<b>' + (st.running_count || 0) + '</b> 个') +
+        row('调用日志', '解析自 agy 运行日志', UI_LANG === 'en' ? (st.calls ? st.calls.files : 0) + ' files · Last ' + esc((st.calls || {}).last_text || 'None') : (st.calls ? st.calls.files : 0) + ' 份 · 最近 ' + esc((st.calls || {}).last_text || '无')) +
       '</div>' +
       '<div class="am-panel" style="margin-top:12px"><div class="am-panel-h">' + icon('terminal') + '<span>维护操作</span></div>' +
         row('刷新全部额度', '重新向 Google 拉取 5h / 周配额', '<button class="am-btn-ghost" onclick="refreshQuota(this)">立即刷新</button>') +
@@ -63,7 +63,7 @@ function renderSettings() {
         row('空闲判定窗口', '最近多少秒没有 agy 日志输出才算空闲（秒）', '<input type="number" min="10" max="1800" step="10" value="' + (cfg.auto_switch_idle_seconds || 120) + '" onchange="saveSetting(\'auto_switch_idle_seconds\', Number(this.value), this)">') +
       '</div>' +
       '<div class="am-panel" style="margin-top:12px"><div class="am-panel-h">' + icon('swap') + '<span>账号库</span></div>' +
-        row('账号数量', '已收进本地账号库的账号', '<b>' + ((st.accounts || []).length) + '</b> 个') +
+        row('账号数量', '已收进本地账号库的账号', UI_LANG === 'en' ? '<b>' + ((st.accounts || []).length) + '</b>' : '<b>' + ((st.accounts || []).length) + '</b> 个') +
         row('当前活跃账号', '切换/登录时记录的活跃账号', '<span>' + esc((st.active && (st.accounts || []).find(a => a.id === st.active) || {}).email || live.email || '—') + '</span>') +
         row('导出账号库', '导出 JSON（可选是否含登录凭据）', '<button class="am-btn-ghost" onclick="exportAccounts()">导出</button>') +
       '</div>';
@@ -73,7 +73,7 @@ function renderSettings() {
         '<span class="sub-inline">agy 的账号缓存 / 重启边界</span></div>' +
         row('remote-control 守护进程', 'systemd <span class="mono">' + esc(daemon.unit_state || 'inactive') + '</span> · 检查于 ' + esc(daemon.checked_text || '—'),
             (daemon.active ? '<b style="color:var(--amber)">运行中</b>' : '<span class="muted">未运行</span>')) +
-        row('当前 agy 会话', '每个会话在进程内缓存旧账号', (st.running_count || 0) + ' 个') +
+        row('当前 agy 会话', '每个会话在进程内缓存旧账号', UI_LANG === 'en' ? String(st.running_count || 0) : (st.running_count || 0) + ' 个') +
         row('重启 agy 后台守护进程', 'stop + start remote-control daemon，让它重新读取当前凭据', '<button class="am-btn-ghost warn" onclick="restartDaemon(this)"' +
             (daemon.active ? '' : ' disabled title="守护进程未运行"') + '>' + (daemon.active ? '重启守护进程' : '未运行') + '</button>') +
         row('一条命令切换并续接', '切号 → 当前终端直接续接最近对话（不再结束任何会话）', '<button class="am-btn-ghost" onclick="copyCmd(\'agy-switch use &lt;序号|邮箱&gt;\')">复制命令</button>') +

@@ -5,9 +5,10 @@
 **不反代、不改请求的 Antigravity CLI 换号器：只换本机登录态（与手动换号等价），切号 + 续接对话一个动作，额度和用量只读可见。**
 
 [![GitHub release](https://img.shields.io/github/v/release/kamanager2012/agy-switch?color=blue&label=release)](https://github.com/kamanager2012/agy-switch/releases)
+[![CI](https://github.com/kamanager2012/agy-switch/actions/workflows/ci.yml/badge.svg)](https://github.com/kamanager2012/agy-switch/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 353](https://img.shields.io/badge/tests-353%20passing-brightgreen.svg)](#开发与测试)
+[![Tests: 355](https://img.shields.io/badge/tests-355%20passing-brightgreen.svg)](#开发与测试)
 [![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#兼容性与限制)
 
 [为什么安全](#为什么风险低) · [快速开始](#快速开始) · [功能特性](#功能特性) · [界面预览](#界面预览) · [常见问题](#常见问题) · [全部命令](#常用命令) · [English](README.en.md) · [更新日志](CHANGELOG.md)
@@ -353,7 +354,7 @@ token / 延迟来自 agy 本地会话日志，成本按公开 API 单价估算�
 
 ```bash
 ./check.sh        # 本地门禁：compileall + bash -n + Web JS node --check + ruff + unittest
-python3 -m unittest discover -s tests -v    # 单独跑测试（353 个）
+python3 -m unittest discover -s tests -v    # 单独跑测试（355 个）
 ```
 
 - 包结构：`agy_switch/`（按职责拆分的 Python 模块 + `web/` 静态资源），启动器 `bin/agy-switch`，测试在 `tests/`。
@@ -380,7 +381,7 @@ python3 -m unittest discover -s tests -v    # 单独跑测试（353 个）
 
 - 本项目以 **CC BY-NC-SA 4.0** 发布，仅限个人非商业使用，需署名并以相同方式共享。
 - 界面与切换行为参考 [Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)
-  （CC BY-NC-SA 4.0）；token 账本思路来自作者本人的 TokDash 项目（经作者同意再许可）。
+  （CC BY-NC-SA 4.0）；请求日志会话解析参考 [cc-switch]（MIT）；token 账本思路来自作者本人的 TokDash 项目（经作者同意再许可）。
 - 图标来自 lucide（MIT）。
 - 与 Google 无关联；"Antigravity" 是 Google LLC 的商标。
 

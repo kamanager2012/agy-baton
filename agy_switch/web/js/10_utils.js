@@ -206,6 +206,10 @@ const EN_TEXT = {
     'Visual design and information architecture reference Antigravity-Manager (CC BY-NC-SA 4.0); this tool is released under CC BY-NC-SA 4.0 for non-commercial use. Request Logs and Usage use local agy logs, the conversation store and quota snapshots instead; the statistics cover per-call audit, the token ledger, and quota consumption.',
   '精简版': 'Lite', 'GitHub（公开仓库）': 'GitHub (public repository)',
   '序号|邮箱': 'index|email',
+  'agy 不可用': 'agy unavailable', '当前': 'Current',
+  '近 7 天': '7d', '近 14 天': '14d', '近 30 天': '30d',
+  '近 90 天': '90d', '近 180 天': '180d', '近 360 天': '360d',
+  '按月 token': 'Monthly tokens', '按小时 token': 'Hourly tokens', '按日 token': 'Daily tokens',
   '语言': 'Language', '中文': '中文', 'English': 'English'
 };
 const EN_KEYS = Object.keys(EN_TEXT).sort((a, b) => b.length - a.length);

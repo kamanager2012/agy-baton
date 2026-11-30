@@ -201,7 +201,7 @@ agy-switch list       # 查看账号与额度
 * 点「切换」或直接点卡片 = 一键切换；「＋ 添加账号」= 浏览器 OAuth；
 * 每 30s 自动刷新，额度缓存 120s。
 
-![UI](docs/ui.png)
+![UI](../screenshots/zh/dashboard.png)
 
 ---
 
@@ -390,7 +390,7 @@ agy-bridge install    # 重装/修复 systemd 服务
 agy-bridge uninstall  # 不用时停掉
 ```
 
-它只在本机搬同一份登录凭据，不联网。详见 [agy-bridge/README.md](../agy-bridge/README.md)。
+它只在本机搬同一份登录凭据，不联网。详见 `~/agy-bridge/README.md`。
 
 ## 十、日常使用（不依赖 cc-switch）
 
@@ -426,7 +426,7 @@ agy-switch serve --open                   # 已有实例会直接打开浏览器
 ## 十二、精简版：只保留 Antigravity-Manager 的切号模块
 
 对照 `lbjlaq/Antigravity-Manager` v5.0.4 的源码（本地克隆 `~/am-research/am`）拆出切号逻辑，
-反代模块整体去掉。详细源码对照见 [docs/am-port.md](docs/am-port.md)。
+反代模块整体去掉。详细源码对照见 [docs/design/am-port.md](../design/am-port.md)。
 
 AM 的 agy 切号实际做四件事，精简版全部对齐：
 
@@ -472,7 +472,7 @@ agy-switch switch <账号> --no-keyring # 不写系统钥匙串
 
 ## 十三、0.2.0：按 REA 逆向结果重做的五页 UI（精简版 AM）
 
-对照 `Antigravity-Manager v5.0.4` 的源码做了 REA 取证（报告：[docs/am-rea.md](docs/am-rea.md)），
+对照 `Antigravity-Manager v5.0.4` 的源码做了 REA 取证（报告：[docs/design/am-rea.md](../design/am-rea.md)），
 按「保留 仪表盘 / 账号 / 调用记录 / 用量统计 / 设置，砍掉反代家族」重建了 WebUI：`http://127.0.0.1:3799/`。
 
 | 页面 | 内容 | 数据源 |

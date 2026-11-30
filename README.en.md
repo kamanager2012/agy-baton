@@ -5,9 +5,10 @@
 **A no-proxy Antigravity CLI account switcher: it only swaps the local login state (≈ how you would switch accounts yourself), then switches and resumes the conversation in one action, with quota and usage visible read-only.**
 
 [![GitHub release](https://img.shields.io/github/v/release/kamanager2012/agy-switch?color=blue&label=release)](https://github.com/kamanager2012/agy-switch/releases)
+[![CI](https://github.com/kamanager2012/agy-switch/actions/workflows/ci.yml/badge.svg)](https://github.com/kamanager2012/agy-switch/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 353](https://img.shields.io/badge/tests-353%20passing-brightgreen.svg)](#development--tests)
+[![Tests: 355](https://img.shields.io/badge/tests-355%20passing-brightgreen.svg)](#development--tests)
 [![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#compatibility--limits)
 
 [Why it is safe](#why-risk-is-low) · [Quick start](#quick-start) · [Features](#features) · [Screenshots](#screenshots) · [FAQ](#faq) · [Common commands](#common-commands) · [中文](README.md) · [Changelog](CHANGELOG.md)
@@ -400,7 +401,7 @@ page, and updates may be needed.
 
 ```bash
 ./check.sh        # local gate: compileall + bash -n + web JS node --check + ruff + unittest
-python3 -m unittest discover -s tests -v    # 353 tests
+python3 -m unittest discover -s tests -v    # 355 tests
 ```
 
 - Package layout: `agy_switch/` (modules split by responsibility + `web/` assets), launcher `bin/agy-switch`, tests in `tests/`.
@@ -421,6 +422,7 @@ python3 -m unittest discover -s tests -v    # 353 tests
 | [CHANGELOG.md](CHANGELOG.md) | Version history |
 | [docs/](docs/README.md) | Design, audit, and screenshot index |
 | [docs/design/](docs/design/) | Reverse-engineering notes: credentials, quota API, competitor comparison |
+| [tools/](tools/) | Synthetic demo data and screenshot generators |
 | [docs/audit/](docs/audit/) | Production-readiness audits |
 | [NOTICE.md](NOTICE.md) | Third-party attribution and license boundaries |
 
@@ -428,7 +430,8 @@ python3 -m unittest discover -s tests -v    # 353 tests
 
 - Released under **CC BY-NC-SA 4.0** — non-commercial use only, attribution required, share-alike.
 - UI patterns and switching behaviour reference
-  [Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager) (CC BY-NC-SA 4.0); the
+  [Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager) (CC BY-NC-SA 4.0);
+  session-log parsing for the request log references [cc-switch] (MIT); the
   token-ledger approach comes from the author's own TokDash project (relicensed with consent).
 - Icons: lucide (MIT).
 - Not affiliated with Google. "Antigravity" is a trademark of Google LLC.

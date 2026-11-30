@@ -20,7 +20,7 @@ The documentation is split into usage, design, and audit layers. The main user-f
 
 | 文档 | 内容 |
 | --- | --- |
-| [docs/launch/](launch/README.md) | v1.2.0 发布清单；公告与社区帖按语言分文档（中文主文档 + `.en.md` 独立英文文档） |
+| [docs/launch/](launch/README.md) | `v1.3.9` 公开发布清单、X 实操建议；[中文公告](launch/announcement.md) · [English announcement](launch/announcement.en.md) · [中文社媒文案](launch/social-posts.md) · [English social posts](launch/social-posts.en.md) |
 
 ## 截图 / Screenshots
 

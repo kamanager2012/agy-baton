@@ -145,8 +145,10 @@ function renderUsage() {
   const today = hoursMode
     ? (tk.today || { in: 0, cached: 0, out: 0, thoughts: 0, cost: 0 })
     : (tdays[todayKey] || {});
-  const rangeName = hoursMode ? '近 24 小时'
-    : (tk.all ? '全部' : (USAGE.days === 1 ? '今日' : '近 ' + USAGE.days + ' 天'));
+  const rangeName = UI_LANG === 'en'
+    ? (hoursMode ? 'Last 24 hours' : (tk.all ? 'All time' : (USAGE.days === 1 ? 'Today' : 'Last ' + USAGE.days + ' days')))
+    : (hoursMode ? '近 24 小时'
+      : (tk.all ? '全部' : (USAGE.days === 1 ? '今日' : '近 ' + USAGE.days + ' 天')));
 
   // ---- 趋势桶：31 天以上按月聚合，保留每日活跃点阵
   const monthlyChart = !hoursMode && labels.length > 30;
@@ -400,10 +402,10 @@ function renderUsage() {
       usageStat('gauge', 'cyan', fmtTokens(todayOnly
           ? (today.in || 0) + (today.cached || 0) + (today.out || 0) + (today.thoughts || 0)
           : tk.total_tokens),
-        todayOnly ? '今日 Token' : (tk.all ? '全部' : rangeName) + ' Token',
-        '输入 ' + fmtTokens(todayOnly ? today.in : tt.in) +
-        ' · 缓存 ' + fmtTokens(todayOnly ? today.cached : tt.cached) +
-        ' · 输出 ' + fmtTokens(todayOnly ? today.out : tt.out)) +
+        todayOnly ? '今日 Token' : (UI_LANG === 'en' ? (tk.all ? 'All-time Tokens' : rangeName + ' Tokens') : (tk.all ? '全部' : rangeName) + ' Token'),
+        (UI_LANG === 'en' ? 'Input ' : '输入 ') + fmtTokens(todayOnly ? today.in : tt.in) +
+        (UI_LANG === 'en' ? ' · Cached ' : ' · 缓存 ') + fmtTokens(todayOnly ? today.cached : tt.cached) +
+        (UI_LANG === 'en' ? ' · Output ' : ' · 输出 ') + fmtTokens(todayOnly ? today.out : tt.out)) +
       usageStat('sparkles', (hitRate && hitRate >= 80) ? 'green' : 'amber',
         hitRate === null || hitRate === undefined ? '—' : hitRate.toFixed(1) + '%',
         '缓存命中率', '缓存读 ' + fmtTokens(tt.cached) + ' / 输入 ' + fmtTokens(tt.in), hitRate >= 80) +
@@ -411,7 +413,9 @@ function renderUsage() {
     (USAGE_TAB === 'overview' ? (
     ((USAGE.days === 1 && !hoursMode) ? '' : '<div class="grid two" style="margin-top:14px">' +
       '<div class="card"><h2>' + (monthlyChart ? '按月 token' : hoursMode ? '按小时 token' : '按日 token') + ' <span class="sub">' +
-        (hoursMode ? '近 24 小时 · ' + labels.length + ' 个小时' : (tk.all ? '全部 ' + labels.length + ' 天' : '近 ' + (tk.days || USAGE.days) + ' 天')) + '</span></h2>' +
+        (UI_LANG === 'en'
+          ? (hoursMode ? 'Last 24 hours · ' + labels.length + ' hours' : (tk.all ? 'All ' + labels.length + ' days' : 'Last ' + (tk.days || USAGE.days) + ' days'))
+          : (hoursMode ? '近 24 小时 · ' + labels.length + ' 个小时' : (tk.all ? '全部 ' + labels.length + ' 天' : '近 ' + (tk.days || USAGE.days) + ' 天'))) + '</span></h2>' +
         '<div class="chart-shell"><div class="chart-y"><span>' + fmtTokens(maxDayTok) + '</span><span>' + fmtTokens(maxDayTok / 2) + '</span><span>0</span></div>' +
         '<div class="chart-plot"><div class="chart-grid"><i></i><i></i><i></i></div>' +
         '<div class="' + chartClass + '"><div class="tokbars">' + (tokBars || '<div class="empty">暂无数据</div>') + '</div></div></div></div>' +
@@ -425,7 +429,9 @@ function renderUsage() {
         '<div class="' + chartClass + '"><div class="bars">' + (costBars || '<div class="empty">暂无数据</div>') + '</div></div></div></div>' +
         '<div class="legend-row"><span class="muted">峰值 $' + maxCost.toFixed(2) + '</span>' +
         '<span class="muted" style="margin-left:auto">' +
-        (tk.all ? '全部' : (hoursMode ? '24 小时' : USAGE.days + ' 天')) + '合计 $' +
+        (UI_LANG === 'en'
+          ? (tk.all ? 'All-time total $' : (hoursMode ? '24h total $' : USAGE.days + 'd total $'))
+          : (tk.all ? '全部' : (hoursMode ? '24 小时' : USAGE.days + ' 天')) + '合计 $') +
         costVals.reduce((a, b) => a + b, 0).toFixed(2) + '</span></div></div>') +
     '</div>' +
     (hoursMode ? '' : '<div class="grid" style="margin-top:14px"><div class="card">' +

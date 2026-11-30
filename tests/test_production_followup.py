@@ -440,6 +440,16 @@ class FrontendContractTest(unittest.TestCase):
         self.assertNotIn('class="heat"', self.src)
         self.assert_contains("const tickEvery = Math.max(1, Math.ceil(chartRows.length / 12));")
 
+    def test_usage_model_throughput_fits_without_scrollbar(self):
+        self.assert_contains(".tokbars{display:flex;align-items:flex-end;gap:clamp(2px,.35vw,5px);height:124px;padding:6px 8px 0;width:100%;min-width:0}")
+        self.assert_contains(".tokbars .col b{font-size:10px;color:var(--muted);font-weight:400;white-space:nowrap}")
+        self.assert_contains(".legend-row{display:flex;flex-wrap:wrap;gap:6px 12px;")
+
+    def test_english_i18n_keys_for_accounts_and_usage(self):
+        self.assert_contains("<span>Antigravity 账号切换</span>")
+        self.assert_contains("'agy 不可用': 'agy unavailable'")
+        self.assert_contains("'近 7 天': '7d'")
+
     def test_wide_tables_and_usage_stats_are_responsive(self):
         self.assert_contains(".table-wrap{width:100%;overflow-x:auto")
         self.assert_contains(".am-stat-row.cols-5")

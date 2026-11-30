@@ -1,46 +1,45 @@
 [中文](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.md) | [English](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.en.md)
 
-# agy-switch v1.2.0 — 不反代的安全 agy 换号器，公开正式发布
+# agy-switch v1.3.9 — 不反代的安全 agy 换号器
 
 > **不反代、不改请求的安全 agy 换号器**：只换本机登录态（与手动换号等价），
 > 切号 + 续接对话一个动作，套餐额度和 token 用量只读可见。
 
-这是 v1.1.x 之后的**公开正式发布**。运行代码与 v1.1.3 一致，主要变化是把项目按
-「低风险 / 安全 / 不反代」重新定位，并把 README 中英双语重排：新增「为什么风险低」、
-能力概览表、界面预览、安装方式表和常见问题。
+基于 **v1.3.9**（[Release](https://github.com/kamanager2012/agy-switch/releases/tag/v1.3.9)）：自 v1.2.0 公开定位重构以来，项目已完成多文件标准库包架构拆解（`agy_switch/` + 零第三方运行时依赖）、原子升级/回滚、模型族感知的 Gemini/Claude 双池自动切号与均衡兜底、`herdr`/`tmux`/裸终端会话接续重启、24 小时柱状与趋势用量分析，以及 355 个全量回归测试。
 
 ## 为什么值得用
 
 - **风险低**：不反代、不转发、不截获 agy 的模型请求。唯一改变的是本机
   `~/.gemini/antigravity-cli/antigravity-oauth-token`，下一个 agy 进程按正常启动流程读取它 ——
   和你手动退出、在浏览器里重新登录**完全等价**。没有账号共享，也没有中转站。
-- **安全**：凭据只在本机与 Google OAuth 端点之间流动；无遥测、无云端；本地 Web UI 仅监听回环地址 +
-  每进程会话令牌；凭据文件 `0600`；升级失败自动回滚。
+- **安全**：凭据只在本机与 Google OAuth 端点之间流动（域名白名单 + 拒绝 3xx 重定向）；无遥测、无云端；
+  本地 Web UI 仅监听 `127.0.0.1` + 每进程会话令牌 + `Host` / `Origin` 校验；凭据与缓存文件 `0600`；
+  默认导出仅含元数据（需显式请求才导出凭据）；`install.sh --upgrade` 失败自动回滚。
 - **省事**：`agy-switch use 2` 切号后直接 `exec agy --continue`，续接同一段对话；
-  已经开着的窗口不用杀，需要立即生效时用 `--restart` 抢占。
-- **看得见**：5 小时 / 周额度、模型级额度、逐请求日志、token 用量与成本估算，
-  全部在本机只读展示，不上传、不回写服务端。
+  已经开着的窗口不用杀，需要立即生效时支持 `--restart` 抢占，也支持 Web UI 里针对 `herdr` / `tmux` / 裸终端一键重启。
+- **看得见**：5 小时 + 周双池配额、模型族加权与明细、逐请求账本、token 与 24 小时分布/趋势图表、
+  公开 API 单价成本估算，全部在本机只读展示，不上传、不回写服务端。
 
 ## 功能一览
 
 | 能力 | 说明 |
 | --- | --- |
-| 切号 + 续接 | `use` 切号后直接 `exec agy --continue`；`--conversation <ID>` 指定对话；`--restart` 抢占旧窗口 |
-| 账号库 | 收录当前登录 / 浏览器 OAuth 添加 / 从 cc-switch、Antigravity-Manager 导入 / 分组标签 / 导出恢复 |
-| 额度与资格 | 5 小时 + 周额度池、模型级额度、重置倒计时、账号资格预检 |
-| 账本与监控 | 逐请求日志、token 用量、成本估算、用量统计、单行状态 `statusline` |
-| 自动化 | 429 / 额度见底自动切号（冷却、连切上限、空闲保护、周额度保留）、MCP、并行实例 |
-| 客户端 | 本地 Web UI、桌面客户端窗口（Windows 桌面 / 开始菜单快捷方式）、中英双语 |
+| 切号 + 续接 | `use` 切号后直接 `exec agy --continue`；`--conversation <ID>` 指定对话；`--restart` 抢占旧窗口并续接 |
+| 账号库 | 收录当前登录 / 浏览器 OAuth 添加 / 导入旧账号 / 分组标签 / 元数据与凭据导出恢复 |
+| 额度与资格 | Gemini / Claude 双模型族 5H + 周额度 4 进度条、重置倒计时、账号资格预检 |
+| 账本与监控 | 逐请求日志、token 用量（24 小时柱状图 + 趋势图 + 缓存命中率）、成本估算（≈）、`statusline` |
+| 自动化 | 429 / 额度见底模型族感知自动切号（双族均衡兜底 + 族级优先级、冷却、连切上限、周额度保留）、MCP、并行实例 |
+| 客户端与工程 | 本地 Web UI / 桌面窗口（中英双语 + 深浅色），纯 Python 标准库多文件包、零第三方依赖、355 项测试 |
 
 ## 界面预览
 
-| 账号 | 请求日志 |
+| 仪表盘 | 账号（4 池视图） |
 | --- | --- |
-| ![账号页](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/accounts.png) | ![请求日志](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/requests.png) |
+| ![仪表盘](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/dashboard.png) | ![账号页](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/accounts.png) |
 
-| 用量统计 | 设置 |
+| 请求日志 | 用量统计 |
 | --- | --- |
-| ![用量统计](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/usage.png) | ![设置](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/settings.png) |
+| ![请求日志](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/requests.png) | ![用量统计](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/usage.png) |
 
 ## 安装（Linux / WSL，Python 3.9+）
 

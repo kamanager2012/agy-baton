@@ -1,42 +1,149 @@
-# 社区发布文案（中文）
+# 社区与 X 发布文案（中文）
 
-配套发布页：<https://github.com/kamanager2012/agy-switch/releases/tag/v1.2.0>
-截图用 `docs/screenshots/zh/*.png`；发布前确认没有真实邮箱 / token。
+配套发布页：<https://github.com/kamanager2012/agy-switch/releases/latest>（当前 **v1.3.9**）
+配图目录：`docs/launch/social-preview.png` 及 `docs/screenshots/zh/*.png`（均使用合成数据，发布前无需再脱敏）。
 
 **统一口径**
 
 - 定位一句话：不反代的安全 agy 换号器，只换本机登录态（与手动换号等价），切号顺便续接对话，额度和用量只读可见。
-- 可以写：低风险、安全、不反代、不共享、无遥测、只读展示、开源免费。
-- 不要写：官方产品 / 保证不封号 / 代理 / 中转 / 真实实测数据 / 与 Google 有关联。
+- 可以写：低风险、安全、不反代、不共享、无遥测、只读展示、开源免费、纯 Python 标准库多文件包（零第三方依赖）。
+- 不要写：官方产品 / 保证不封号 / 代理 / 中转 / 真实实测数据 / 与 Google 有关联 / 单个标准库文件。
 - 边界必须带一句：多账号本身仍受 Google 条款与风控约束，风险与手动换号同一量级。
+
+---
+
+## X / Twitter（中文）
+
+> 发帖技巧：X 会降低首条含外链推文的曝光。建议**主帖附 4 张截图**（不放链接），紧接着在**二楼自评回复**放 GitHub 仓库与安装命令。
+
+### 版式一：单条精炼主帖 + 二楼放链接（推荐主力发帖）
+
+**主帖正文**：
+
+```text
+Antigravity CLI（agy）一次只能登一个 Google 账号，几个号切换写代码每天要退出重登、对话还经常断掉。
+
+做了个开源工具 agy-switch，坚持一个原则：绝对不碰反代和中转。
+
+它只做一件事的自动化：
+• 原子替换本机 agy 凭据文件（和手动退出重登完全等价）
+• 切号 + exec agy --continue 合成一条命令，对话无缝续接
+• Gemini / Claude 双池 5H+周额度、逐请求账本、24h 用量全在本地只读解析
+
+纯 Python 标准库多文件包，零第三方依赖、无遥测、Web UI 仅监听 127.0.0.1。
+355 项测试全绿，目前 v1.3.9。
+
+仓库地址和一键安装命令放二楼 👇
+（多账号仍受 Google 条款约束，仅去除反代/共享引入的额外风险）
+```
+
+**二楼自评回复（放链接 + 快速安装）**：
+
+```text
+开源地址（CC BY-NC-SA 4.0，Linux / WSL）：
+https://github.com/kamanager2012/agy-switch
+
+Release v1.3.9：
+https://github.com/kamanager2012/agy-switch/releases/latest
+
+4 条命令跑起来：
+git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
+./install.sh --all
+agy-switch doctor && agy-switch import
+agy-switch use 2
+```
+
+**配图选择**：
+- 4 图完整展示：`docs/screenshots/zh/dashboard.png`、`docs/screenshots/zh/accounts.png`、`docs/screenshots/zh/requests.png`、`docs/screenshots/zh/usage.png`
+- 或者单卡海报：`docs/launch/social-preview.png`
+
+---
+
+### 版式二：4 条叙事 Thread（适合深度技术号召力）
+
+**1/4（痛点 + 亮产品）**：
+
+```text
+在 WSL/Linux 上同时用多个 Antigravity CLI（agy）账号的人应该都烦透了：
+一次只能登一个号，切换要退出浏览器重登，跑了一半的对话也跟着断。
+
+我开源了一个纯本地工具 agy-switch（v1.3.9）：不反代、不中转，一条命令切号并原对话续接 👇
+```
+（配图：`docs/launch/social-preview.png` 或 `docs/screenshots/zh/dashboard.png`）
+
+**2/4（第一性原理：为什么坚决不做反代）**：
+
+```text
+为什么坚持不写反代 / 中转？
+
+反代要拦截请求、改协议甚至共享号池，指纹和风控风险直接拉满。
+agy 每次启动只读本机 `~/.gemini/antigravity-cli/antigravity-oauth-token`。
+
+agy-switch 只用 flock + os.replace 原子替换这份文件并读回核对，等价于官方「退出→重登」，凭据只走 Google 官方 HTTPS。
+```
+
+**3/4（每天真正在用的体验细节）**：
+
+```text
+切完号还能怎么无缝接上？
+• CLI：`agy-switch use 2` 切号后直接 `exec agy --continue`
+• 自动切号：按 Gemini / Claude 模型族感知 429 与 5H/周额度，双族通用时选均衡账号
+• 会话重启：支持 herdr / tmux 原窗口无缝接续重启
+• 只读账本：本地解析会话库出 5H/周池进度、逐请求 tokens 与 ≈ 估算成本
+```
+（配图：`docs/screenshots/zh/accounts.png` + `docs/screenshots/zh/requests.png` + `docs/screenshots/zh/usage.png`）
+
+**4/4（工程质量 + 边界 + 地址）**：
+
+```text
+工程洁癖向设计：
+• 纯 Python 3.9+ 标准库多文件包，0 第三方运行时依赖
+• 本地 Web UI 只绑 127.0.0.1 + 每进程令牌 + 0600 凭据保护
+• 升级支持原子备份与失败自动回滚
+• 355 项单元测试 + ruff + GitHub Actions 双版本 CI 全绿
+
+CC BY-NC-SA 4.0（与 Google 无关，多账号风险与手动换号同级）
+GitHub：https://github.com/kamanager2012/agy-switch
+```
+
+---
+
+### 评论区高频问题统一回复（备用）
+
+- **Q：会封号吗？**
+  > 本工具不做代理、不截获请求、不改 agy 二进制、不共享账号，只是自动化本机「退出→重新登录」，消除了反代/中转带来的额外风险；但多账号本身仍受 Google 服务条款与风控约束，不承诺绝对不封号。
+- **Q：和反代/多合一聚合工具比优势在哪？**
+  > 模型请求全程直连 Google，不会因为服务端改接口挂掉，也不用把 OAuth token 交给中转脚本或第三方。代价是只负责「选号 + 切号 + 只读观测」，不做 API 转发。
+- **Q：支持 macOS / 原生 Windows 吗？**
+  > 目前主力面向 Linux 和 WSL（含一键生成 Windows 桌面/开始菜单快捷方式拉起本地桌面窗口）；原生 Windows 终端和 macOS 钥匙串还没完整适配，欢迎提 issue / PR。
 
 ---
 
 ## V2EX（中文）
 
-**标题**：分享一个 agy 多账号换号工具：不反代、切号顺便续接对话（开源）
+**标题**：分享一个 agy 多账号换号工具：不反代、切号顺便续接对话（开源 v1.3.9）
 
 **正文**：
 
-最近在同时用好几个 Antigravity 账号（一个 Pro、一个 Ultra、还有团队的），agy 一次只能登录一个，
+最近在同时用好几个 Antigravity 账号（Pro、Ultra 混着用），agy 一次只能登录一个，
 换号要退出、浏览器重新登录、还丢掉当前会话，一天下来很烦。
 
-写了个小工具 agy-switch：它不碰模型请求，只替换本机 agy 的凭据文件，相当于把「退出 → 重新登录」
+写了个开源工具 agy-switch：它不碰模型请求，只替换本机 agy 的凭据文件，相当于把「退出 → 重新登录」
 这个动作自动化，然后把切号和续接对话合成一个命令：
 
 ```bash
-agy-switch use 2      # 切到第 2 个号，并在当前终端 agy --continue
+agy-switch use 2      # 切到第 2 个号，并在当前终端 exec agy --continue
 ```
 
 为什么说它风险低：不反代、不转发、不截获请求，没有账号共享和中转；凭据只在本机与 Google OAuth
-之间流动，无遥测，本地 Web UI 只监听 127.0.0.1。当然多账号本身还是受 Google 条款和风控约束，
-这点得说清楚，它只是把风险降到和手动换号同一量级。
+官方域名之间流动，无遥测，本地 Web UI 只监听 127.0.0.1 并带每进程会话令牌。当然多账号本身还是受
+Google 条款和风控约束，这点得说清楚，它只是把风险降到和手动换号同一量级。
 
-除了切号，它还能只读地看：5 小时 / 周额度、模型级额度、逐请求日志、token 用量和成本估算
-（成本是公开价目表估算，不是代理实测，界面里标 ≈）；另外有自动切号、单行状态、MCP、
-并行实例（同时跑两个账号互不影响）和中英双语 Web UI。
+除了切号，它还能只读地看：Gemini / Claude 双池 5 小时与周额度、模型级额度、逐请求日志、
+24 小时 token 分布与趋势、公开单价成本估算（界面带 ≈ 标记）；另外支持模型族感知自动切号、
+`herdr`/`tmux` 原窗口重启、单行状态 `statusline`、MCP、并行实例和桌面客户端窗口。
 
-Linux / WSL，Python 3.9+，单个标准库文件，没有任何第三方运行时依赖：
+Linux / WSL，Python 3.9+，纯标准库多文件包，没有任何第三方运行时依赖（带 355 项回归测试与 `--upgrade` 自动回滚）：
 
 ```bash
 git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
@@ -45,9 +152,9 @@ agy-switch doctor && agy-switch import
 ```
 
 GitHub：https://github.com/kamanager2012/agy-switch
-（CC BY-NC-SA 4.0，非商业项目，和 Google 无关）
+（CC BY-NC-SA 4.0，非商业项目，与 Google 无关）
 
-用了一段时间，欢迎拍砖，尤其是 WSL 下多窗口和 systemd 服务的边角情况。
+用了一段时间，目前 v1.3.9，欢迎拍砖，尤其是 WSL 多窗口、`herdr` 与 systemd 服务的边角情况。
 
 ---
 
@@ -60,12 +167,12 @@ GitHub：https://github.com/kamanager2012/agy-switch
 agy-switch 的做法很「保守」：不反代、不转发、不改请求，只替你把本机凭据换掉——等于官方的
 「退出→重新登录」自动化，风险跟手动换号一个量级；然后把切号和续接对话合成一条命令。
 
-还能只读看：5 小时 / 周额度、模型额度、逐请求日志、token 用量和成本估算（≈ 估算值）。
+还能只读看：Gemini / Claude 双池 5 小时与周额度、逐请求账本、24h 用量分布和成本估算（≈ 估算值）。
 自动切号、状态栏、MCP、并行实例、本地 Web UI 和桌面窗口都有。
 
-Linux / WSL，多文件 Python 包（无第三方依赖），开源免费：
+Linux / WSL，纯标准库 Python 包（零第三方依赖），开源免费（v1.3.9）：
 github.com/kamanager2012/agy-switch
 
 （多账号仍受 Google 条款与风控约束，本工具不承诺不被风控。）
 
-配图建议：账号页 + 请求日志页两张截图。
+配图建议：`docs/screenshots/zh/dashboard.png`、`docs/screenshots/zh/accounts.png`、`docs/screenshots/zh/requests.png`、`docs/screenshots/zh/usage.png`。
