@@ -122,11 +122,13 @@ restart_service() {
       fi
     done
   fi
-  if [ "$OS_NAME" = "Darwin" ] && [ -f "$PLIST" ]; then
-    launchctl kickstart -k "gui/$(id -u)/com.agykeep.ui" 2>/dev/null || {
-      launchctl unload "$PLIST" 2>/dev/null || true
-      launchctl load -w "$PLIST" 2>/dev/null || true
-    }
+  if [ "$OS_NAME" = "Darwin" ]; then
+    for plist in "$PLIST" "${LEGACY_PLISTS[@]}"; do
+      [ -f "$plist" ] || continue
+      launchctl unload "$plist" 2>/dev/null || true
+      launchctl load -w "$plist" 2>/dev/null || true
+      return 0
+    done
   elif have_systemd; then
     systemctl --user daemon-reload
     for unit in "$SERVICE" "${LEGACY_SERVICES[@]}"; do
@@ -276,13 +278,19 @@ EOF
 }
 
 finalize_install() {
-  local compat
+  local compat legacy_unit legacy_plist
   # 同品牌升级已有新版备份时，旧品牌的兼容启动器备份不再需要；
   # 保留下来会让之后的 --rollback 把别名误恢复成旧品牌，故清理。
   # 首次跨品牌升级没有新版备份，保留旧别名备份以支持回滚。
   if [ -f "$BIN_BAK" ] || [ -d "$APP_BAK" ]; then
     for compat in "${COMPAT_BINS[@]}"; do
       rm -f "${compat}.bak"
+    done
+    for legacy_unit in "${LEGACY_UNITS[@]}"; do
+      rm -f "${legacy_unit}.bak"
+    done
+    for legacy_plist in "${LEGACY_PLISTS[@]}"; do
+      rm -f "${legacy_plist}.bak"
     done
   fi
 }
