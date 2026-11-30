@@ -33,7 +33,7 @@ It just automates the boring manual step:
 • Switches account + `exec`s `agy --continue` in one command
 • Shows 5h/weekly quotas, per-request token ledger, and 24h usage charts read-only
 
-Zero-dependency Python 3.9+ stdlib package, loopback-only UI, no telemetry. Runs on macOS / Linux / WSL with `uv tool install`, `--mini` quick switcher & 372 tests passing — now a local v2.0.0 candidate (not pushed yet; auto-migrates legacy configs).
+Zero-dependency Python 3.9+ stdlib package, loopback-only UI, no telemetry. Runs on macOS / Linux / WSL with `uv tool install`, `--mini` quick switcher & 372 tests passing — now v2.0.0 (auto-migrates legacy configs).
 
 Repo + install in reply 👇
 (Still subject to Google ToS — same risk level as switching by hand, just without proxy risk.)
@@ -100,7 +100,7 @@ Engineering constraints:
 • Zero-dependency Python 3.9+ stdlib package (`uv tool` / `pipx` / `./install.sh`)
 • Loopback-only (`127.0.0.1`) UI with per-process session token & `0600` creds (`agykeep service` for systemd / launchd)
 • Atomic upgrades + auto-rollback (`./install.sh --upgrade`, auto-migrates `~/.config/agy-switch` & keeps `agy-switch` CLI alias)
-• 372 local tests passing; GitHub Actions CI runs after push
+• 372 tests passing; GitHub Actions Ubuntu & macOS CI green
 
 Open source (CC BY-NC-SA 4.0), not affiliated with Google.
 Still subject to Google's ToS/risk checks — no ban-proof claim.
@@ -148,7 +148,7 @@ compact quick-switcher, account sorting & pagination, and isolated parallel prof
 
 Zero-dependency Python 3.9+ stdlib package (`uv tool install` / `pipx` / `./install.sh`) for
 macOS, Linux, and WSL (`agykeep service` manages `launchd` and `systemd --user`), no telemetry,
-loopback-only Web UI, 372 local automated tests passing; CI matrix runs after push, atomic `--upgrade`/`--rollback`,
+loopback-only Web UI, 372 automated tests + green GitHub Actions Ubuntu & macOS CI, atomic `--upgrade`/`--rollback`,
 and seamless migration from `~/.config/agy-switch`.
 License: CC BY-NC-SA 4.0 (non-commercial).
 

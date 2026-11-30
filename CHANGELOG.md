@@ -20,7 +20,7 @@ early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/ar
   - 账号库迁移改为选择较新的旧库、先写临时目录再原子落位；新目录存在但没有 `accounts.json` 时自动留档并重试，运行时空新目录不再遮住旧账号库。
   - 跨品牌首次升级保留旧启动器/旧服务备份，`--rollback` 可恢复旧品牌启动器与服务并移除 agykeep 新应用；同品牌升级则清理旧别名备份，避免回滚后别名错指旧品牌。
   - 服务健康检查增加版本校验，避免旧服务仍占用端口时被误判为升级成功；符号链接启动器（uv tool / pipx）会被拒绝覆盖并提示正确升级方式。
-- **验证范围**：本地 `./check.sh` 全量门禁（372 项测试）与隔离安装/升级/回滚、真实本机 `./install.sh --upgrade` 冒烟；未推送、未创建 GitHub Release。
+- **验证范围**：本地 `./check.sh` 全量门禁（372 项测试）与隔离安装/升级/回滚、真实本机 `./install.sh --upgrade` 冒烟；已推送 `master` 并发布 `v2.0.0` GitHub Release。
 
 ### 1.5.0（品牌升级 `agy-baton`、无感迁移与六图首页展示）
 
