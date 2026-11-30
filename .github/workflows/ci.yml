@@ -33,11 +33,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Syntax check (Python package + launcher)
         run: |
-          python -m compileall -q agy_baton tests
+          python -m compileall -q agykeep tests
           python - <<'PY'
           import pathlib
-          src = pathlib.Path("bin/agy-baton").read_text(encoding="utf-8")
-          compile(src, "bin/agy-baton", "exec")
+          src = pathlib.Path("bin/agykeep").read_text(encoding="utf-8")
+          compile(src, "bin/agykeep", "exec")
           PY
       - name: Syntax check (install.sh)
         run: bash -n install.sh
@@ -48,7 +48,7 @@ jobs:
           AGY_CHECK_TMP="$TMP_JS_DIR" python - <<'PY'
           import os, pathlib, re
           tmp = pathlib.Path(os.environ["AGY_CHECK_TMP"])
-          web = pathlib.Path("agy_baton/web")
+          web = pathlib.Path("agykeep/web")
           js = "\n".join(p.read_text(encoding="utf-8")
                          for p in sorted((web / "js").glob("*.js")))
           (tmp / "page.js").write_text(js, encoding="utf-8")
@@ -61,9 +61,9 @@ jobs:
       - name: Lint (Pyflakes + syntax errors)
         run: |
           python -m pip install --quiet ruff==0.16.3
-          ruff check --select F,E9 agy_baton tests tools bin/agy-baton
+          ruff check --select F,E9 agykeep tests tools bin/agykeep
       - name: Import smoke test
-        run: python -c "import agy_baton; print(agy_baton.VERSION)"
+        run: python -c "import agykeep; print(agykeep.VERSION)"
       - name: Unit tests
         run: AGYCRED=none python -m unittest discover -s tests -v
       - name: Isolated install / service / launcher / uninstall smoke test
@@ -71,10 +71,10 @@ jobs:
           FAKE_HOME="$(mktemp -d "${TMPDIR:-/tmp}/agy-ci-home.XXXXXX")"
           trap 'rm -rf "$FAKE_HOME"' EXIT
           HOME="$FAKE_HOME" AGYCRED=none bash ./install.sh --no-service
-          HOME="$FAKE_HOME" AGYCRED=none "$FAKE_HOME/.local/bin/agy-baton" --version
+          HOME="$FAKE_HOME" AGYCRED=none "$FAKE_HOME/.local/bin/agykeep" --version
           HOME="$FAKE_HOME" AGYCRED=none "$FAKE_HOME/.local/bin/agy-switch" --version
-          HOME="$FAKE_HOME" AGYCRED=none "$FAKE_HOME/.local/bin/agy-baton" service status --json
-          HOME="$FAKE_HOME" AGYCRED=none "$FAKE_HOME/.local/bin/agy-baton" app --install
+          HOME="$FAKE_HOME" AGYCRED=none "$FAKE_HOME/.local/bin/agykeep" service status --json
+          HOME="$FAKE_HOME" AGYCRED=none "$FAKE_HOME/.local/bin/agykeep" app --install
           HOME="$FAKE_HOME" AGYCRED=none bash ./install.sh --no-service --upgrade
           HOME="$FAKE_HOME" AGYCRED=none bash ./install.sh --no-service --rollback
           HOME="$FAKE_HOME" AGYCRED=none bash ./install.sh --no-service --uninstall

@@ -1,6 +1,6 @@
 # NOTICE — 致谢与许可边界
 
-## 本项目 (agy-baton，原名 agy-switch)
+## 本项目 (agykeep，原 agy-baton / agy-switch)
 
 多账号一键切换 Antigravity CLI（agy）的本地工具：账号库、凭据写入（对齐 Antigravity-Manager 的
 keyring + 文件凭据四步链）、额度监控、请求日志（解析 agy 本地会话库）、原窗口 tmux 重启切换。
@@ -65,7 +65,7 @@ Antigravity、Google 及相关标识归 Google 所有；本项目与 Google 无�
 
 ## English summary / 英文摘要
 
-This project (`agy-baton`, formerly `agy-switch`) is a local, non-commercial tool under **CC BY-NC-SA 4.0**. It keeps a
+This project (`agykeep`, formerly `agy-switch`) is a local, non-commercial tool under **CC BY-NC-SA 4.0**. It keeps a
 local account library for Antigravity CLI, swaps the credential file atomically, and resumes the same
 conversation under the new account.
 

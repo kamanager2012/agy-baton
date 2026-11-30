@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_baton as agy  # noqa: E402
+import agykeep as agy  # noqa: E402
 
 PATH_NAMES = ("CONFIG_DIR", "STORE_PATH", "LOCK_PATH", "LIVE_TOKEN", "BACKUP_DIR",
               "PROFILE_DIR", "LOGIN_FLOWS_PATH", "QUOTA_HISTORY_PATH")
@@ -19,7 +19,7 @@ TOKEN = "test-token-usage-api"
 
 class UsageApiDaysTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-uapi-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agykeep-uapi-"))
         self._paths = {n: getattr(agy, n) for n in PATH_NAMES}
         agy.CONFIG_DIR = self.tmp
         agy.STORE_PATH = self.tmp / "accounts.json"

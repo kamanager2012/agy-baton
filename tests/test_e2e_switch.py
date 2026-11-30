@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_baton as agy  # noqa: E402
+import agykeep as agy  # noqa: E402
 
 FAKE_AGY = r'''#!/usr/bin/env python3
 import json, os, sys
@@ -36,7 +36,7 @@ def cred(rt: str, email: str) -> dict:
 
 class SwitchChainTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-e2e-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agykeep-e2e-"))
         self.saved = {n: getattr(agy, n) for n in
                       ("STORE_PATH", "LOCK_PATH", "LIVE_TOKEN", "BACKUP_DIR",
                        "PROFILE_DIR", "SHARED_CONFIG", "CLI_DIR")}

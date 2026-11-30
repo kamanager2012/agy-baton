@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# agy-baton 安装/升级/回滚脚本（Linux systemd + macOS launchd 生产运维入口）
+# agykeep 安装/升级/回滚脚本（Linux systemd + macOS launchd 生产运维入口）
 #
 # 用法：
 #   ./install.sh                     # 只装命令行工具
@@ -9,50 +9,49 @@
 #   ./install.sh --no-service        # 仅安装 CLI，跳过后台服务配置
 #   ./install.sh --upgrade           # 升级：备份旧版本 → 原子替换应用目录 → 重启服务 → 健康检查；失败自动回滚
 #   ./install.sh --rollback          # 回滚到上一个应用版本并重启服务
-#   ./install.sh --uninstall         # 卸载（保留账号库 ~/.config/agy-baton）
+#   ./install.sh --uninstall         # 卸载（保留账号库 ~/.config/agykeep）
 #   ./install.sh --uninstall --purge --yes   # 连数据一起删（不可恢复）
 #
 # 可选：
-#   --sha256 <hex>    校验 agy_baton/ 发行树摘要（python3 tools/release_digest.py）后再安装
+#   --sha256 <hex>    校验 agykeep/ 发行树摘要（python3 tools/release_digest.py）后再安装
 #   --port <n>        服务端口（默认 3799）
 #
-# 环境变量：AGY_BATON_PORT / AGY_BATON_HOME / AGY_BATON_NO_SERVICE=1（兼容 AGY_SWITCH_*）
+# 环境变量：AGYKEEP_PORT / AGYKEEP_HOME / AGYKEEP_NO_SERVICE=1（兼容 AGY_BATON_* / AGY_SWITCH_*）
 set -euo pipefail
 
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OS_NAME="$(uname -s)"
-PKG_SRC="$SRC_DIR/agy_baton"
-APP_ROOT="${XDG_DATA_HOME:-${HOME}/.local/share}/agy-baton"
-LEGACY_APP_ROOT="${XDG_DATA_HOME:-${HOME}/.local/share}/agy-switch"
+PKG_SRC="$SRC_DIR/agykeep"
+APP_ROOT="${XDG_DATA_HOME:-${HOME}/.local/share}/agykeep"
+LEGACY_APP_ROOTS=("${XDG_DATA_HOME:-${HOME}/.local/share}/agy-baton" "${XDG_DATA_HOME:-${HOME}/.local/share}/agy-switch")
 APP_DIR="$APP_ROOT/app"
 APP_BAK="$APP_ROOT/app.bak"
 APP_STAGE="$APP_ROOT/app.installing.$$"
 BIN_DIR="${HOME}/.local/bin"
-BIN="${BIN_DIR}/agy-baton"
+BIN="${BIN_DIR}/agykeep"
 BIN_BAK="${BIN}.bak"
-COMPAT_BIN="${BIN_DIR}/agy-switch"
-COMPAT_BIN_BAK="${COMPAT_BIN}.bak"
+COMPAT_BINS=("${BIN_DIR}/agy-baton" "${BIN_DIR}/agy-switch")
 UNIT_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/systemd/user"
-UNIT="${UNIT_DIR}/agy-baton-ui.service"
+UNIT="${UNIT_DIR}/agykeep-ui.service"
 UNIT_BAK="${UNIT}.bak"
-LEGACY_UNIT="${UNIT_DIR}/agy-switch-ui.service"
-LEGACY_SERVICE="agy-switch-ui.service"
+LEGACY_UNITS=("${UNIT_DIR}/agy-baton-ui.service" "${UNIT_DIR}/agy-switch-ui.service")
+LEGACY_SERVICES=("agy-baton-ui.service" "agy-switch-ui.service")
 PLIST_DIR="${HOME}/Library/LaunchAgents"
-PLIST="${PLIST_DIR}/com.agy-baton.ui.plist"
+PLIST="${PLIST_DIR}/com.agykeep.ui.plist"
 PLIST_BAK="${PLIST}.bak"
-LEGACY_PLIST="${PLIST_DIR}/com.agy-switch.ui.plist"
-SERVICE="agy-baton-ui.service"
-PORT="${AGY_BATON_PORT:-${AGY_SWITCH_PORT:-3799}}"
+LEGACY_PLISTS=("${PLIST_DIR}/com.agy-baton.ui.plist" "${PLIST_DIR}/com.agy-switch.ui.plist")
+SERVICE="agykeep-ui.service"
+PORT="${AGYKEEP_PORT:-${AGY_BATON_PORT:-${AGY_SWITCH_PORT:-3799}}}"
 EXPECT_SHA=""
 DO_SERVICE=0
-NO_SERVICE="${AGY_BATON_NO_SERVICE:-${AGY_SWITCH_NO_SERVICE:-0}}"
+NO_SERVICE="${AGYKEEP_NO_SERVICE:-${AGY_BATON_NO_SERVICE:-${AGY_SWITCH_NO_SERVICE:-0}}}"
 DO_DESKTOP=0
 DO_UNINSTALL=0
 DO_PURGE=0
 DO_UPGRADE=0
 DO_ROLLBACK=0
 ASSUME_YES=0
-LAUNCHER_MARKER="# generated-by: agy-baton install.sh"
+LAUNCHER_MARKER="# generated-by: agykeep install.sh"
 
 log()  { printf '%s\n' "$*"; }
 warn() { printf '警告: %s\n' "$*" >&2; }
@@ -95,13 +94,21 @@ have_service_mgr() {
 service_active() {
   if [ "$OS_NAME" = "Darwin" ]; then
     command -v launchctl >/dev/null 2>&1 || return 1
-    ( [ -f "$PLIST" ] && launchctl print "gui/$(id -u)/com.agy-baton.ui" >/dev/null 2>&1 ) \
-      || ( [ -f "$LEGACY_PLIST" ] && launchctl print "gui/$(id -u)/com.agy-switch.ui" >/dev/null 2>&1 )
-  else
-    have_systemd || return 1
-    systemctl --user is-active --quiet "$SERVICE" \
-      || systemctl --user is-active --quiet "$LEGACY_SERVICE"
+    for label in com.agykeep.ui com.agy-baton.ui com.agy-switch.ui; do
+      plist="$PLIST_DIR/${label}.plist"
+      if [ -f "$plist" ] && launchctl print "gui/$(id -u)/${label}" >/dev/null 2>&1; then
+        return 0
+      fi
+    done
+    return 1
   fi
+  have_systemd || return 1
+  for unit in "$SERVICE" "${LEGACY_SERVICES[@]}"; do
+    if systemctl --user is-active --quiet "$unit"; then
+      return 0
+    fi
+  done
+  return 1
 }
 
 restart_service() {
@@ -110,7 +117,7 @@ restart_service() {
     "$BIN" service restart --port "$PORT" >/dev/null 2>&1 && return 0
   fi
   if [ "$OS_NAME" = "Darwin" ] && [ -f "$PLIST" ]; then
-    launchctl kickstart -k "gui/$(id -u)/com.agy-baton.ui" 2>/dev/null || {
+    launchctl kickstart -k "gui/$(id -u)/com.agykeep.ui" 2>/dev/null || {
       launchctl unload "$PLIST" 2>/dev/null || true
       launchctl load -w "$PLIST" 2>/dev/null || true
     }
@@ -190,14 +197,14 @@ PY
 
 verify_source() {
   [ -d "$PKG_SRC" ] || die "找不到包目录 ${PKG_SRC}（请在仓库根目录运行，或先 git pull）"
-  [ -f "$PKG_SRC/__init__.py" ] || die "$PKG_SRC 不是 agy-baton 包目录"
+  [ -f "$PKG_SRC/__init__.py" ] || die "$PKG_SRC 不是 agykeep 包目录"
   [ -f "$PKG_SRC/web/index.html" ] || die "缺少 Web UI 资源: $PKG_SRC/web/index.html"
-  [ -f "$SRC_DIR/bin/agy-baton" ] || die "缺少启动器源码: bin/agy-baton"
+  [ -f "$SRC_DIR/bin/agykeep" ] || die "缺少启动器源码: bin/agykeep"
   command -v python3 >/dev/null || die "需要 python3（3.9+）"
   python3 -c 'import sys; assert sys.version_info >= (3, 9)' \
     || die "Python 版本过低，需要 3.9+"
   python3 -m compileall -q "$PKG_SRC" \
-    || die "agy_baton/ 包无法编译"
+    || die "agykeep/ 包无法编译"
   if [ -n "$EXPECT_SHA" ]; then
     actual_line="$(tree_digest)"
     actual="${actual_line%% *}"
@@ -207,66 +214,79 @@ verify_source() {
 }
 
 is_legacy_install() {
-  # 1.3.0 之前的安装是单个 Python 文件，没有 LAUNCHER_MARKER
-  if [ -f "$BIN" ]; then
-    ! head -n 5 "$BIN" 2>/dev/null | grep -qF "$LAUNCHER_MARKER"
-    return $?
-  fi
-  if [ -f "$COMPAT_BIN" ] && [ ! -L "$COMPAT_BIN" ]; then
-    ! head -n 5 "$COMPAT_BIN" 2>/dev/null | grep -qE "generated-by: agy-(baton|switch) install\.sh"
-    return $?
-  fi
+  # 1.3.0 之前的安装是单个 Python 文件，没有 LAUNCHER_MARKER；agy-baton/agy-switch
+  # 的启动器带旧 marker，也按旧版处理，升级时统一重写为 agykeep。
+  for bin in "$BIN" "${COMPAT_BINS[@]}"; do
+    [ -f "$bin" ] || continue
+    if [ -L "$bin" ]; then
+      continue
+    fi
+    if ! head -n 5 "$bin" 2>/dev/null | grep -qF "$LAUNCHER_MARKER"; then
+      return 0
+    fi
+  done
   return 1
 }
 
 write_launcher() {
   mkdir -p "$BIN_DIR"
-  if [ -f "$BIN" ]; then
+  if [ -f "$BIN" ] && [ ! -L "$BIN" ]; then
     cp -p "$BIN" "$BIN_BAK"
     log "✓ 旧启动器已备份: $BIN_BAK"
   fi
-  if [ -f "$COMPAT_BIN" ] && [ ! -L "$COMPAT_BIN" ]; then
-    cp -p "$COMPAT_BIN" "$COMPAT_BIN_BAK"
-    log "✓ 旧 agy-switch 启动器已备份: $COMPAT_BIN_BAK"
-  fi
+  for compat in "${COMPAT_BINS[@]}"; do
+    if [ -f "$compat" ] && [ ! -L "$compat" ]; then
+      cp -p "$compat" "${compat}.bak"
+      log "✓ 旧兼容启动器已备份: ${compat}.bak"
+    fi
+  done
   cat > "$BIN" <<EOF
 #!/usr/bin/env python3
 $LAUNCHER_MARKER
-"""agy-baton 启动器：把 $APP_DIR 加入 sys.path 后调用 CLI。"""
+"""agykeep 启动器：把 $APP_DIR 加入 sys.path 后调用 CLI。"""
 import sys
 
 APP_DIR = r"$APP_DIR"
 if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 
-from agy_baton.cli_main import main  # noqa: E402
+from agykeep.cli_main import main  # noqa: E402
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
 EOF
   chmod 0755 "$BIN"
-  ln -sf "agy-baton" "$COMPAT_BIN"
+  for compat in "${COMPAT_BINS[@]}"; do
+    ln -sf "agykeep" "$compat"
+  done
 }
 
 migrate_legacy_config() {
-  local legacy_cfg="${HOME}/.config/agy-switch"
-  local new_cfg="${HOME}/.config/agy-baton"
-  if [ -d "$legacy_cfg" ] && [ ! -e "$new_cfg" ]; then
-    mkdir -p "${HOME}/.config"
-    cp -pR "$legacy_cfg" "$new_cfg"
-    chmod 0700 "$new_cfg" 2>/dev/null || true
-    log "✓ 已迁移旧账号库 ${legacy_cfg} -> ${new_cfg}（原目录保留为备份）"
-  fi
+  local new_cfg="${HOME}/.config/agykeep"
+  local legacy_cfg=""
+  local candidate
+  [ -e "$new_cfg" ] && return 0
+  for candidate in "${HOME}/.config/agy-baton" "${HOME}/.config/agy-switch"; do
+    if [ -d "$candidate" ]; then
+      legacy_cfg="$candidate"
+      break
+    fi
+  done
+  [ -n "$legacy_cfg" ] || return 0
+  mkdir -p "${HOME}/.config"
+  cp -pR "$legacy_cfg" "$new_cfg"
+  chmod 0700 "$new_cfg" 2>/dev/null || true
+  log "✓ 已迁移旧账号库 ${legacy_cfg} -> ${new_cfg}（原目录保留为备份）"
 }
 
 install_app() {
   mkdir -p "$APP_ROOT"
   rm -rf "$APP_STAGE"
   mkdir -p "$APP_STAGE"
-  cp -pR "$PKG_SRC" "$APP_STAGE/agy_baton"
+  cp -pR "$PKG_SRC" "$APP_STAGE/agykeep"
   find "$APP_STAGE" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
   # 在隔离目录里做一次导入冒烟，避免把坏包换上线
-  (cd "$APP_STAGE" && PYTHONDONTWRITEBYTECODE=1 python3 -c "import agy_baton; assert agy_baton.VERSION") \
+  (cd "$APP_STAGE" && PYTHONDONTWRITEBYTECODE=1 python3 -c "import agykeep; assert agykeep.VERSION") \
     || { rm -rf "$APP_STAGE"; die "暂存目录导入失败，已取消安装"; }
   find "$APP_STAGE" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
   if [ -d "$APP_DIR" ]; then
@@ -278,17 +298,22 @@ install_app() {
   log "✓ 已安装应用包: $APP_DIR"
   write_launcher
   version="$(PYTHONDONTWRITEBYTECODE=1 "$BIN" version 2>/dev/null || true)"
-  log "✓ 已安装 ${BIN}（${version}）及兼容命令 ${COMPAT_BIN}"
+  log "✓ 已安装 ${BIN}（${version}）及兼容命令 ${COMPAT_BINS[*]}"
 }
 
 data_backup() {
-  local runner=""
+  local runner="" compat
   if [ -x "$BIN" ]; then
     runner="$BIN"
-  elif [ -x "$COMPAT_BIN" ]; then
-    runner="$COMPAT_BIN"
+  else
+    for compat in "${COMPAT_BINS[@]}"; do
+      if [ -x "$compat" ]; then
+        runner="$compat"
+        break
+      fi
+    done
   fi
-  if [ -n "$runner" ] && { [ -d "${HOME}/.config/agy-baton" ] || [ -d "${HOME}/.config/agy-switch" ]; }; then
+  if [ -n "$runner" ] && { [ -d "${HOME}/.config/agykeep" ] || [ -d "${HOME}/.config/agy-baton" ] || [ -d "${HOME}/.config/agy-switch" ]; }; then
     if "$runner" backup >/dev/null 2>&1; then
       log "✓ 升级前数据已自动备份到 backups/"
     else
@@ -311,11 +336,13 @@ restore_app_backup() {
     chmod 0755 "$BIN"
     log "✓ 已恢复上一个启动器"
   fi
-  if [ -f "$COMPAT_BIN_BAK" ]; then
-    cp -p "$COMPAT_BIN_BAK" "$COMPAT_BIN"
-    chmod 0755 "$COMPAT_BIN"
-    log "✓ 已恢复上一个 agy-switch 启动器"
-  fi
+  for compat in "${COMPAT_BINS[@]}"; do
+    if [ -f "${compat}.bak" ]; then
+      cp -p "${compat}.bak" "$compat"
+      chmod 0755 "$compat"
+      log "✓ 已恢复上一个兼容启动器: $compat"
+    fi
+  done
   if [ -f "$UNIT_BAK" ]; then
     cp -p "$UNIT_BAK" "$UNIT"
     log "✓ 已恢复上一个 systemd 配置"
@@ -344,37 +371,53 @@ if [ "$DO_UNINSTALL" = 1 ]; then
     fi
     if have_systemd; then
       systemctl --user disable --now "$SERVICE" 2>/dev/null || true
-      systemctl --user disable --now "$LEGACY_SERVICE" 2>/dev/null || true
+      for legacy_service in "${LEGACY_SERVICES[@]}"; do
+        systemctl --user disable --now "$legacy_service" 2>/dev/null || true
+      done
       systemctl --user daemon-reload 2>/dev/null || true
     fi
     if [ "$OS_NAME" = "Darwin" ] && command -v launchctl >/dev/null 2>&1; then
+      launchctl bootout "gui/$(id -u)/com.agykeep.ui" 2>/dev/null || true
       launchctl bootout "gui/$(id -u)/com.agy-baton.ui" 2>/dev/null || true
       launchctl bootout "gui/$(id -u)/com.agy-switch.ui" 2>/dev/null || true
       [ -f "$PLIST" ] && launchctl unload -w "$PLIST" 2>/dev/null || true
-      [ -f "$LEGACY_PLIST" ] && launchctl unload -w "$LEGACY_PLIST" 2>/dev/null || true
+      for legacy_plist in "${LEGACY_PLISTS[@]}"; do
+        [ -f "$legacy_plist" ] && launchctl unload -w "$legacy_plist" 2>/dev/null || true
+      done
     fi
   fi
-  rm -f "$UNIT" "$UNIT_BAK" "$LEGACY_UNIT" "${LEGACY_UNIT}.bak" \
-        "$PLIST" "$PLIST_BAK" "$LEGACY_PLIST" "${LEGACY_PLIST}.bak" \
-        "$BIN" "$BIN_BAK" "$COMPAT_BIN" "$COMPAT_BIN_BAK"
-  rm -f "${HOME}/.local/share/applications/agy-baton.desktop" \
+  rm -f "$UNIT" "$UNIT_BAK" "$PLIST" "$PLIST_BAK" \
+        "$BIN" "$BIN_BAK"
+  for legacy_unit in "${LEGACY_UNITS[@]}"; do
+    rm -f "$legacy_unit" "${legacy_unit}.bak"
+  done
+  for legacy_plist in "${LEGACY_PLISTS[@]}"; do
+    rm -f "$legacy_plist" "${legacy_plist}.bak"
+  done
+  for compat in "${COMPAT_BINS[@]}"; do
+    rm -f "$compat" "${compat}.bak"
+  done
+  rm -f "${HOME}/.local/share/applications/agykeep.desktop" \
+        "${HOME}/.local/share/applications/agy-baton.desktop" \
         "${HOME}/.local/share/applications/agy-switch.desktop"
-  rm -rf "$APP_ROOT" "$LEGACY_APP_ROOT" \
-         "${HOME}/Applications/agy-baton.app" "${HOME}/Applications/agy-switch.app"
+  rm -rf "$APP_ROOT" "${LEGACY_APP_ROOTS[@]}" \
+         "${HOME}/Applications/agykeep.app" "${HOME}/Applications/agy-baton.app" \
+         "${HOME}/Applications/agy-switch.app"
   if [ "$DO_PURGE" = 1 ]; then
     [ "$ASSUME_YES" = 1 ] || die "删除账号库不可恢复；确认请加 --yes"
-    rm -rf "${HOME}/.config/agy-baton" "${HOME}/.cache/agy-baton" \
+    rm -rf "${HOME}/.config/agykeep" "${HOME}/.cache/agykeep" \
+           "${HOME}/.config/agy-baton" "${HOME}/.cache/agy-baton" \
            "${HOME}/.config/agy-switch" "${HOME}/.cache/agy-switch"
     log "✓ 已卸载并删除账号库/缓存"
   else
-    log "✓ 已卸载（账号库 ~/.config/agy-baton 保留；彻底删除用 --purge --yes）"
+    log "✓ 已卸载（账号库 ~/.config/agykeep 保留；彻底删除用 --purge --yes）"
   fi
   exit 0
 fi
 
 # ---------------------------------------------------------------- 回滚
 if [ "$DO_ROLLBACK" = 1 ]; then
-  if [ -d "$APP_BAK" ] || [ -f "$BIN_BAK" ] || [ -f "$COMPAT_BIN_BAK" ]; then
+  if [ -d "$APP_BAK" ] || [ -f "$BIN_BAK" ] || [ -f "${COMPAT_BINS[0]}.bak" ] || [ -f "${COMPAT_BINS[1]}.bak" ]; then
     restore_app_backup
     "$BIN" version || die "回滚后的启动器不可用，请人工检查"
     if have_service_mgr; then
@@ -393,7 +436,7 @@ verify_source
 
 LEGACY=0
 if [ "$DO_UPGRADE" = 1 ]; then
-  [ -f "$BIN" ] || [ -e "$COMPAT_BIN" ] || die "尚未安装过，--upgrade 不适用；直接 ./install.sh --service 安装"
+  [ -f "$BIN" ] || [ -e "${COMPAT_BINS[0]}" ] || [ -e "${COMPAT_BINS[1]}" ] || die "尚未安装过，--upgrade 不适用；直接 ./install.sh --service 安装"
   is_legacy_install && LEGACY=1
   [ "$LEGACY" = 1 ] && log "检测到旧版安装，将迁移到多文件包结构（保留账户数据与回滚备份）"
   data_backup
@@ -406,7 +449,7 @@ if [ "$DO_SERVICE" = 1 ]; then
   if [ "$NO_SERVICE" = "1" ]; then
     log "  （已跳过后台服务安装）"
   elif ! have_service_mgr; then
-    warn "当前环境没有可用的 systemd --user 或 launchd 会话，跳过服务安装（可手动运行 agy-baton serve）"
+    warn "当前环境没有可用的 systemd --user 或 launchd 会话，跳过服务安装（可手动运行 agykeep serve）"
   else
     if [ "$DO_UPGRADE" = 1 ] || service_active; then
       "$BIN" service install --port "$PORT" || true
@@ -414,7 +457,7 @@ if [ "$DO_SERVICE" = 1 ]; then
       log "✓ 服务已重启并通过健康检查: http://127.0.0.1:$PORT/"
     else
       "$BIN" service install --port "$PORT" || true
-      health_check || die "服务已启动但健康检查失败，请检查日志或运行 agy-baton service status"
+      health_check || die "服务已启动但健康检查失败，请检查日志或运行 agykeep service status"
       log "✓ UI 服务已启动: http://127.0.0.1:$PORT/（开机自启）"
     fi
   fi
@@ -426,23 +469,23 @@ fi
 
 LOG_HINT="journalctl --user -u $SERVICE -f"
 if [ "$OS_NAME" = "Darwin" ]; then
-  LOG_HINT="tail -f ~/.config/agy-baton/logs/ui.log"
+  LOG_HINT="tail -f ~/.config/agykeep/logs/ui.log"
 fi
 
 cat <<EOF
 
 下一步：
-  agy-baton doctor     # 环境自检（保留兼容别名 agy-switch）
-  agy-baton import     # 收录 agy 当前登录的账号
-  agy-baton list       # 查看账号与额度
-  agy-baton use <账号> # 一键接力切换
-  agy-baton backup     # 备份账号库（生产运维建议定期执行）
-  agy-baton restore <备份.tar.gz> --force  # 恢复
+  agykeep doctor     # 环境自检（保留兼容别名 agy-baton / agy-switch）
+  agykeep import     # 收录 agy 当前登录的账号
+  agykeep list       # 查看账号与额度
+  agykeep use <账号> # 一键切换
+  agykeep backup     # 备份账号库（生产运维建议定期执行）
+  agykeep restore <备份.tar.gz> --force  # 恢复
 
 生产运维：
   安装位置  $APP_DIR
   健康检查  curl -fsS http://127.0.0.1:$PORT/healthz
-  服务状态  agy-baton service status
+  服务状态  agykeep service status
   服务日志  $LOG_HINT
   升级      ./install.sh --upgrade
   回滚      ./install.sh --rollback

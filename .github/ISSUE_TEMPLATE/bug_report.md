@@ -11,7 +11,7 @@ labels: ["bug"]
 
 ## 环境信息 / Environment
 
-- `agy-baton version`:
+- `agykeep version`:
 - `agy --version`:
 - OS / WSL 版本（如 Ubuntu 24.04 on WSL2）:
 - Python 版本 (`python3 --version`):
@@ -30,5 +30,5 @@ labels: ["bug"]
 ## 自检输出（已脱敏）/ Redacted diagnostics
 
 ```text
-# 请先脱敏邮箱与本机用户名后再粘贴 `agy-baton doctor` 或 `journalctl --user -u agy-baton-ui` 片段
+# 请先脱敏邮箱与本机用户名后再粘贴 `agykeep doctor` 或 `journalctl --user -u agykeep-ui` 片段
 ```

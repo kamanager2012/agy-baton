@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_baton as agy  # noqa: E402
+import agykeep as agy  # noqa: E402
 
 # 固定在“今天中午”，避免 00:00 附近跑测试时 NOW-600 落到昨天，
 # 导致 stats["today"] 的断言在午夜前后随机失败。
@@ -90,7 +90,7 @@ def build_case(root: Path, conv: str, rows) -> None:
 
 class RequestLogTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-reqlog-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agykeep-reqlog-"))
         self.root = self.tmp / "antigravity-cli"
         self.conv_dir = self.root / "conversations"
         self.conv_dir.mkdir(parents=True)

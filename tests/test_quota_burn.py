@@ -8,12 +8,12 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_baton as agy  # noqa: E402
+import agykeep as agy  # noqa: E402
 
 
 class QuotaBurnTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-burn-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agykeep-burn-"))
         self.path = self.tmp / "quota_history.jsonl"
         self._orig = agy.QUOTA_HISTORY_PATH
         agy.QUOTA_HISTORY_PATH = self.path

@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_baton as agy  # noqa: E402
+import agykeep as agy  # noqa: E402
 
 
 def cred(rt: str, email: str) -> dict:
@@ -41,7 +41,7 @@ class HealthErrorTest(unittest.TestCase):
 
 class McpSwitchIdempotencyTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-mcp-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agykeep-mcp-"))
         self.saved = {n: getattr(agy, n) for n in
                       ("STORE_PATH", "LOCK_PATH", "LIVE_TOKEN", "BACKUP_DIR")}
         agy.STORE_PATH = self.tmp / "accounts.json"

@@ -8,12 +8,12 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_baton as agy  # noqa: E402
+import agykeep as agy  # noqa: E402
 
 
 class UsageCacheTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-usage-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agykeep-usage-"))
         (self.tmp / "conv.db").write_bytes(b"")
         self._orig = {"dirs": agy._agy_conv_dirs, "load": agy._load_agy_conv_usage,
                       "usage": agy.agy_token_usage, "cache": agy.USAGE_CACHE_FILE}

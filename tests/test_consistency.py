@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_baton as agy  # noqa: E402
+import agykeep as agy  # noqa: E402
 
 
 def cred(expiry: datetime, access="tok-old", refresh="rt-1") -> dict:
@@ -17,7 +17,7 @@ def cred(expiry: datetime, access="tok-old", refresh="rt-1") -> dict:
 
 class StoreMergeTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-consistency-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agykeep-consistency-"))
         self._store, self._lock = agy.STORE_PATH, agy.LOCK_PATH
         self._cache, self._mtime = agy._STORE_CACHE, agy._STORE_MTIME_NS
         agy.STORE_PATH = self.tmp / "accounts.json"
@@ -66,7 +66,7 @@ class StoreMergeTest(unittest.TestCase):
 
 class PrewarmTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-prewarm-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agykeep-prewarm-"))
         self._store, self._lock = agy.STORE_PATH, agy.LOCK_PATH
         self._cache, self._mtime = agy._STORE_CACHE, agy._STORE_MTIME_NS
         agy.STORE_PATH = self.tmp / "accounts.json"

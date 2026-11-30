@@ -2,7 +2,7 @@
 
 # Contributing
 
-Thanks for improving agy-baton (formerly agy-switch). The project is a **multi-file Python package with static Web UI assets**;
+Thanks for improving agykeep (formerly agy-baton / agy-switch). The project is a **multi-file Python package with static Web UI assets**;
 every change must pass the local gate `./check.sh`.
 
 ## Development environment
@@ -14,10 +14,10 @@ every change must pass the local gate `./check.sh`.
 
 ## Code boundaries
 
-- Backend lives in `agy_baton/*.py` (shared state in `state.py`, HTTP layer in `server.py`, CLI in
-  `cli*.py`); frontend in `agy_baton/web/` (`index.html` + `style.css` + `js/*.js`, concatenated in
+- Backend lives in `agykeep/*.py` (shared state in `state.py`, HTTP layer in `server.py`, CLI in
+  `cli*.py`); frontend in `agykeep/web/` (`index.html` + `style.css` + `js/*.js`, concatenated in
   filename order); tests in `tests/`; docs in `docs/`.
-  Compatibility: `import agy_baton as agy` still reads/writes flat attributes (forwarded to the owning
+  Compatibility: `import agykeep as agy` still reads/writes flat attributes (forwarded to the owning
   submodule); new code should use submodules directly.
 - Standard library only; avoid new runtime dependencies and anything that needs compilation.
 - **No reverse proxy, no interception/forwarding of agy request paths, no binary patching** — this is
@@ -40,13 +40,13 @@ every change must pass the local gate `./check.sh`.
 ## Commit and release workflow
 
 1. Develop on a branch; commit messages state what changed and why.
-2. Bump `VERSION` (in `agy_baton/state.py`) and the version notes in `README.md` / `README.en.md`; add a
+2. Bump `VERSION` (in `agykeep/state.py`) and the version notes in `README.md` / `README.en.md`; add a
    `CHANGELOG.md` entry.
 3. `./check.sh` is green.
 4. Commit and push; the pre-push hook runs `check.sh` again.
 5. Release: `./install.sh --upgrade` (backs up the old app dir/launcher, swaps atomically, restarts the service, health-checks,
    rolls back on failure), then verify `/healthz` and the UI.
-6. Tag: `git tag -a vX.Y.Z -m "agy-baton X.Y.Z" && git push --tags`.
+6. Tag: `git tag -a vX.Y.Z -m "agykeep X.Y.Z" && git push --tags`.
 
 ## Documentation screenshots
 

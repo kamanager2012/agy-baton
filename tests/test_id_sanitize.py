@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_baton as agy  # noqa: E402
+import agykeep as agy  # noqa: E402
 
 BAD = "x');window.__xss=1;//"
 
@@ -63,14 +63,14 @@ class StoreIdSanitizeTest(unittest.TestCase):
     def test_save_store_rejects_unsafe_id_from_any_caller(self):
         self.addCleanup(lambda: (setattr(agy, "_STORE_CACHE", None),
                                  setattr(agy, "_STORE_MTIME_NS", -1)))
-        with tempfile.TemporaryDirectory(prefix="agy-baton-id-save-") as td:
+        with tempfile.TemporaryDirectory(prefix="agykeep-id-save-") as td:
             root = Path(td)
             config = root / "config"
             config.mkdir()
             store_path = config / "accounts.json"
-            with mock.patch("agy_baton.state.CONFIG_DIR", config), \
-                 mock.patch("agy_baton.state.STORE_PATH", store_path), \
-                 mock.patch("agy_baton.state.LOCK_PATH", config / "agy-switch.lock"):
+            with mock.patch("agykeep.state.CONFIG_DIR", config), \
+                 mock.patch("agykeep.state.STORE_PATH", store_path), \
+                 mock.patch("agykeep.state.LOCK_PATH", config / "agy-switch.lock"):
                 store = {"version": 1, "active": BAD,
                          "accounts": {BAD: {"id": BAD, "email": "a@example.com"}}}
                 agy.save_store(store)

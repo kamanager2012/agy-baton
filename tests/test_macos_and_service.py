@@ -18,8 +18,8 @@ from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_baton as agy  # noqa: E402
-from agy_baton import (  # noqa: E402
+import agykeep as agy  # noqa: E402
+from agykeep import (  # noqa: E402
     conversations as mod_conversations,
     credentials as mod_credentials,
     desktop as mod_desktop,
@@ -287,22 +287,22 @@ class MacOSDesktopAndNotificationsTest(unittest.TestCase):
             home = Path(td)
             with mock.patch.dict(os.environ, {"HOME": str(home), "XDG_DATA_HOME": str(home / ".local/share")}), \
                  mock.patch.object(mod_desktop, "write_icon_assets", return_value={}):
-                app_dir = mod_desktop._install_macos_app_bundle("'/usr/local/bin/agy-baton'", {}, port=3811)
+                app_dir = mod_desktop._install_macos_app_bundle("'/usr/local/bin/agykeep'", {}, port=3811)
                 plist_path = Path(app_dir) / "Contents" / "Info.plist"
-                launcher_path = Path(app_dir) / "Contents" / "MacOS" / "agy-baton-app"
+                launcher_path = Path(app_dir) / "Contents" / "MacOS" / "agykeep-app"
                 self.assertTrue(plist_path.is_file())
                 self.assertTrue(launcher_path.is_file())
                 parsed = plistlib.loads(plist_path.read_bytes())
-                self.assertEqual(parsed["CFBundleIdentifier"], "com.agy-baton.app")
-                self.assertEqual(parsed["CFBundleExecutable"], "agy-baton-app")
+                self.assertEqual(parsed["CFBundleIdentifier"], "com.agykeep.app")
+                self.assertEqual(parsed["CFBundleExecutable"], "agykeep-app")
                 self.assertIn("app --port 3811", launcher_path.read_text("utf-8"))
 
                 with mock.patch.object(mod_util, "is_macos", return_value=False), \
                      mock.patch.object(mod_desktop, "on_wsl", return_value=False), \
-                     mock.patch("shutil.which", return_value=str(home / ".local/bin/agy-baton")):
+                     mock.patch("shutil.which", return_value=str(home / ".local/bin/agykeep")):
                     cnt = mod_desktop.install_launchers(3799)
                 self.assertEqual(cnt, 1)
-                desktop_text = (home / ".local/share/applications/agy-baton.desktop").read_text("utf-8")
+                desktop_text = (home / ".local/share/applications/agykeep.desktop").read_text("utf-8")
                 self.assertIn("Actions=Mini;", desktop_text)
                 self.assertIn("[Desktop Action Mini]", desktop_text)
                 self.assertIn("app --mini --port 3799", desktop_text)
@@ -321,19 +321,19 @@ class MacOSDesktopAndNotificationsTest(unittest.TestCase):
 
 class ServiceAndUpgradeHintTest(unittest.TestCase):
     def test_render_systemd_unit_and_launchd_plist(self):
-        unit = mod_service.render_systemd_unit(["/usr/local/bin/agy-baton"], port=3799, host="127.0.0.1")
-        self.assertIn("ExecStart=/usr/local/bin/agy-baton serve --port 3799 --host 127.0.0.1", unit)
+        unit = mod_service.render_systemd_unit(["/usr/local/bin/agykeep"], port=3799, host="127.0.0.1")
+        self.assertIn("ExecStart=/usr/local/bin/agykeep serve --port 3799 --host 127.0.0.1", unit)
         self.assertIn("NoNewPrivileges=yes", unit)
 
         raw_plist = mod_service.render_launchd_plist(
-            ["/usr/local/bin/agy-baton"], port=3799, host="127.0.0.1", log_dir="/tmp/agy-logs"
+            ["/usr/local/bin/agykeep"], port=3799, host="127.0.0.1", log_dir="/tmp/agy-logs"
         )
         plist = plistlib.loads(raw_plist)
-        self.assertEqual(plist["Label"], "com.agy-baton.ui")
+        self.assertEqual(plist["Label"], "com.agykeep.ui")
         self.assertTrue(plist["RunAtLoad"])
         self.assertTrue(plist["KeepAlive"])
         self.assertEqual(plist["ProgramArguments"], [
-            "/usr/local/bin/agy-baton", "serve", "--port", "3799", "--host", "127.0.0.1"
+            "/usr/local/bin/agykeep", "serve", "--port", "3799", "--host", "127.0.0.1"
         ])
 
     def test_service_status_cli_json_is_valid(self):
@@ -353,20 +353,20 @@ class ServiceAndUpgradeHintTest(unittest.TestCase):
 
     def test_detect_upgrade_hint_variants_and_legacy_config_fallback(self):
         self.assertEqual(
-            mod_update.detect_upgrade_hint("/home/u/.local/share/uv/tools/agy-baton"),
-            "uv tool upgrade agy-baton",
+            mod_update.detect_upgrade_hint("/home/u/.local/share/uv/tools/agykeep"),
+            "uv tool upgrade agykeep",
         )
         self.assertEqual(
-            mod_update.detect_upgrade_hint("/Users/u/.local/pipx/venvs/agy-baton"),
-            "pipx upgrade agy-baton",
+            mod_update.detect_upgrade_hint("/Users/u/.local/pipx/venvs/agykeep"),
+            "pipx upgrade agykeep",
         )
         self.assertEqual(
             mod_update.detect_upgrade_hint("/home/u/.local/share/uv/tools/agy-switch"),
-            "uv tool install agy-baton",
+            "uv tool install agykeep",
         )
         self.assertEqual(
             mod_update.detect_upgrade_hint("/Users/u/.local/pipx/venvs/agy-switch"),
-            "pipx install agy-baton",
+            "pipx install agykeep",
         )
         self.assertEqual(
             mod_update.detect_upgrade_hint("/usr"),
@@ -374,13 +374,18 @@ class ServiceAndUpgradeHintTest(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as td:
             home = Path(td)
-            env_clean = {k: v for k, v in os.environ.items() if k not in ("AGY_BATON_HOME", "AGY_SWITCH_HOME")}
+            env_clean = {k: v for k, v in os.environ.items() if k not in (
+                "AGYKEEP_HOME", "AGY_BATON_HOME", "AGY_SWITCH_HOME")}
             with mock.patch.dict(os.environ, env_clean, clear=True):
-                self.assertEqual(agy._resolve_config_dir(home), home / ".config" / "agy-baton")
+                self.assertEqual(agy._resolve_config_dir(home), home / ".config" / "agykeep")
                 (home / ".config" / "agy-switch").mkdir(parents=True)
                 self.assertEqual(agy._resolve_config_dir(home), home / ".config" / "agy-switch")
                 (home / ".config" / "agy-baton").mkdir(parents=True)
                 self.assertEqual(agy._resolve_config_dir(home), home / ".config" / "agy-baton")
+                (home / ".config" / "agykeep").mkdir(parents=True)
+                self.assertEqual(agy._resolve_config_dir(home), home / ".config" / "agykeep")
+            with mock.patch.dict(os.environ, {"AGY_BATON_HOME": str(home / "legacy-home")}, clear=True):
+                self.assertEqual(agy._resolve_config_dir(home), home / "legacy-home")
         root = Path(__file__).resolve().parent.parent
         for fn in ("install.sh", "check.sh"):
             content = (root / fn).read_text(encoding="utf-8")

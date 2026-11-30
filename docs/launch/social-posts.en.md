@@ -1,11 +1,11 @@
 # Social posts — English
 
-Release page: <https://github.com/kamanager2012/agy-baton/releases/latest> (currently **v1.5.0**)
+Release page: <https://github.com/kamanager2012/agykeep/releases/latest> (currently **v2.0.0**)
 Screenshots: use `docs/launch/social-preview.en.png` and `docs/screenshots/en/*.png` (all synthetic `@example.com` data).
 
 **Messaging rules**
 
-- One-liner: `agy-baton` (formerly `agy-switch`) is a safe, no-proxy account relay for Antigravity CLI — it only swaps the local login state
+- One-liner: `agykeep` (formerly `agy-baton` / `agy-switch`) is a safe, no-proxy account keeper for Antigravity CLI — it only swaps the local login state
   (equivalent to switching by hand), then switches + resumes the conversation, with quota and usage
   visible read-only.
 - Do say: low risk, safe, no proxy, no sharing, no telemetry, read-only, open source and free, zero-dependency Python stdlib package, seamless `agy-switch` config migration & CLI alias.
@@ -26,14 +26,14 @@ Screenshots: use `docs/launch/social-preview.en.png` and `docs/screenshots/en/*.
 ```text
 Antigravity CLI (`agy`) only holds one Google login at a time. Juggling multiple accounts means logging out, browser re-auth, and dropping your active session.
 
-I built `agy-baton` (renamed from `agy-switch`) — strictly NO reverse proxy, NO request interception.
+I built `agykeep` (renamed from `agy-switch`) — strictly NO reverse proxy, NO request interception.
 
 It just automates the boring manual step:
 • Atomically swaps the local credential file (~/.gemini/antigravity-cli/antigravity-oauth-token)
 • Switches account + `exec`s `agy --continue` in one command
 • Shows 5h/weekly quotas, per-request token ledger, and 24h usage charts read-only
 
-Zero-dependency Python 3.9+ stdlib package, loopback-only UI, no telemetry. Runs on macOS / Linux / WSL with `uv tool install`, `--mini` quick switcher & 371 tests passing — now v1.5.0 (auto-migrates legacy configs).
+Zero-dependency Python 3.9+ stdlib package, loopback-only UI, no telemetry. Runs on macOS / Linux / WSL with `uv tool install`, `--mini` quick switcher & 371 tests passing — now v2.0.0 (auto-migrates legacy configs).
 
 Repo + install in reply 👇
 (Still subject to Google ToS — same risk level as switching by hand, just without proxy risk.)
@@ -43,15 +43,15 @@ Repo + install in reply 👇
 
 ```text
 Source & install (CC BY-NC-SA 4.0, macOS / Linux / WSL):
-https://github.com/kamanager2012/agy-baton
+https://github.com/kamanager2012/agykeep
 
-Release v1.5.0:
-https://github.com/kamanager2012/agy-baton/releases/latest
+Release v2.0.0:
+https://github.com/kamanager2012/agykeep/releases/latest
 
-uv tool install git+https://github.com/kamanager2012/agy-baton && agy-baton service install
+uv tool install git+https://github.com/kamanager2012/agykeep && agykeep service install
 # or git clone ... && ./install.sh --all
-agy-baton doctor && agy-baton import
-agy-baton use 2
+agykeep doctor && agykeep import
+agykeep use 2
 ```
 
 **Recommended images**: `docs/launch/social-preview.en.png` (or 4-image grid: `docs/screenshots/en/dashboard.png`, `accounts.png`, `mini.png`, `requests.png`; `usage.png` & `settings.png` also available).
@@ -67,7 +67,7 @@ Antigravity CLI (`agy`) only stores one Google account at a time.
 
 Juggling Pro/Ultra/work accounts meant logging out, re-authing, and losing my active session multiple times a day.
 
-So I built `agy-baton` (formerly `agy-switch`, v1.5.0): a local, no-proxy account relay for macOS / Linux / WSL that resumes the exact conversation in 1 command 🧵👇
+So I built `agykeep` (formerly `agy-baton` / `agy-switch`, v2.0.0): a local, no-proxy account keeper for macOS / Linux / WSL that resumes the exact conversation in 1 command 🧵👇
 ```
 (Attach: `docs/launch/social-preview.en.png` or `docs/screenshots/en/dashboard.png`)
 
@@ -78,7 +78,7 @@ Why NO reverse proxy?
 
 Proxying means intercepting model traffic, rewriting headers, or sharing tokens — extra ban signals you don't need.
 
-`agy-baton` never touches model requests. It atomically swaps `~/.gemini/antigravity-cli/antigravity-oauth-token` (`flock` + `os.replace`) and reads it back to verify — literally "log out → log in" automated.
+`agykeep` never touches model requests. It atomically swaps `~/.gemini/antigravity-cli/antigravity-oauth-token` (`flock` + `os.replace`) and reads it back to verify — literally "log out → log in" automated.
 ```
 
 **Tweet 3**
@@ -86,7 +86,7 @@ Proxying means intercepting model traffic, rewriting headers, or sharing tokens 
 ```text
 What daily workflow looks like:
 
-• `agy-baton use 2` swaps creds & `exec`s `agy --continue`
+• `agykeep use 2` swaps creds & `exec`s `agy --continue`
 • Model-family-aware (Gemini / Claude) auto-switch & balanced fallback
 • In-place restart picker (`herdr` / `tmux` / bare terminals) + native macOS Terminal/iTerm2 & Keychain
 • `--mini` compact switcher (`380x540`), account sorting/pagination (`>12`), read-only 5h+weekly pools & 24h charts
@@ -98,14 +98,14 @@ What daily workflow looks like:
 ```text
 Engineering constraints:
 • Zero-dependency Python 3.9+ stdlib package (`uv tool` / `pipx` / `./install.sh`)
-• Loopback-only (`127.0.0.1`) UI with per-process session token & `0600` creds (`agy-baton service` for systemd / launchd)
+• Loopback-only (`127.0.0.1`) UI with per-process session token & `0600` creds (`agykeep service` for systemd / launchd)
 • Atomic upgrades + auto-rollback (`./install.sh --upgrade`, auto-migrates `~/.config/agy-switch` & keeps `agy-switch` CLI alias)
 • 371 tests green across Ubuntu & macOS CI
 
 Open source (CC BY-NC-SA 4.0), not affiliated with Google.
 Still subject to Google's ToS/risk checks — no ban-proof claim.
 
-https://github.com/kamanager2012/agy-baton
+https://github.com/kamanager2012/agykeep
 ```
 
 ---
@@ -113,15 +113,15 @@ https://github.com/kamanager2012/agy-baton
 ### Quick Reply Templates (for X comments)
 
 - **"Can this get my account banned?"**
-  > Multi-account usage always carries Google ToS/risk rules — nothing can promise "ban-proof". What `agy-baton` removes is the *extra* fingerprint/sharing risk from proxies and relays by keeping traffic 100% direct between `agy` and Google, equivalent to switching accounts by hand.
+  > Multi-account usage always carries Google ToS/risk rules — nothing can promise "ban-proof". What `agykeep` removes is the *extra* fingerprint/sharing risk from proxies and relays by keeping traffic 100% direct between `agy` and Google, equivalent to switching accounts by hand.
 - **"Why not just use a local OpenAI/Anthropic proxy?"**
-  > Proxies sit in the hot path, break when upstream CLI endpoints shift, and risk flaggable header/traffic mutations. `agy-baton` stays completely out of the model path.
+  > Proxies sit in the hot path, break when upstream CLI endpoints shift, and risk flaggable header/traffic mutations. `agykeep` stays completely out of the model path.
 
 ---
 
 ## Show HN
 
-**Title**: Show HN: agy-baton – a no-proxy account relay for Antigravity CLI
+**Title**: Show HN: agykeep – a no-proxy account keeper for Antigravity CLI
 
 **Text**:
 
@@ -130,7 +130,7 @@ Antigravity CLI (`agy`) stores exactly one Google login at a time in
 work/personal), switching means logging out, re-authenticating in a browser, and losing the running
 session.
 
-`agy-baton` (renamed in v1.5.0 from `agy-switch` to avoid colliding with unrelated reverse-proxy
+`agykeep` (renamed in v2.0.0 from `agy-switch` to avoid colliding with unrelated reverse-proxy
 projects) automates that exact step and nothing more: it atomically replaces the local credential
 file so the next `agy` process reads the new account through its normal startup path. There is no
 reverse proxy, no request interception, no protocol rewriting, and no account sharing/relay. In
@@ -147,12 +147,12 @@ per-request logs, token usage and cost estimates (marked `≈`), plus model-fami
 compact quick-switcher, account sorting & pagination, and isolated parallel profiles.
 
 Zero-dependency Python 3.9+ stdlib package (`uv tool install` / `pipx` / `./install.sh`) for
-macOS, Linux, and WSL (`agy-baton service` manages `launchd` and `systemd --user`), no telemetry,
+macOS, Linux, and WSL (`agykeep service` manages `launchd` and `systemd --user`), no telemetry,
 loopback-only Web UI, 371 automated tests across Ubuntu & macOS CI, atomic `--upgrade`/`--rollback`,
 and seamless migration from `~/.config/agy-switch`.
 License: CC BY-NC-SA 4.0 (non-commercial).
 
-Repo: https://github.com/kamanager2012/agy-baton
+Repo: https://github.com/kamanager2012/agykeep
 
 Happy to answer questions about the credential-swap locking, `herdr`/`tmux` handoff, or local session-log parsing.
 

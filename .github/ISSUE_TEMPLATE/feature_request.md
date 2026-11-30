@@ -6,8 +6,8 @@ labels: ["enhancement"]
 ---
 
 > 📌 **项目边界 / Project Boundaries**
-> `agy-baton` 坚持**不做反向代理、请求转发、请求拦截、协议改写或账号共享/云端同步**。
-> `agy-baton` will **not** add reverse-proxy/relay features, request interception, or account sharing/cloud sync.
+> `agykeep` 坚持**不做反向代理、请求转发、请求拦截、协议改写或账号共享/云端同步**。
+> `agykeep` will **not** add reverse-proxy/relay features, request interception, or account sharing/cloud sync.
 
 ## 使用场景 / Use case
 

@@ -61,12 +61,12 @@ class WatchRealSwitchE2ETest(unittest.TestCase):
         log.write_text("", encoding="utf-8")
 
         env = os.environ.copy()
-        env.update({"AGY_BATON_HOME": str(cfg), "AGY_GEMINI_DIR": str(gem),
-                    "AGY_LOG_DIR": str(logs), "AGY_BATON_LIVE": str(live),
+        env.update({"AGYKEEP_HOME": str(cfg), "AGY_GEMINI_DIR": str(gem),
+                    "AGY_LOG_DIR": str(logs), "AGYKEEP_LIVE": str(live),
                     "AGYCRED": "/bin/false", "NO_COLOR": "1", "PYTHONUNBUFFERED": "1"})
         proc = subprocess.Popen(
             ["unshare", "-r", "-fp", "--mount-proc",
-             sys.executable, "-m", "agy_baton", "watch", "--interval", "0.2"],
+             sys.executable, "-m", "agykeep", "watch", "--interval", "0.2"],
             cwd=str(REPO), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, bufsize=1, start_new_session=True)
         out = ""

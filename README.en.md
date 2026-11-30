@@ -1,11 +1,11 @@
 <div align="center">
 
-# agy-baton
+# agykeep
 
-**A no-proxy Antigravity CLI account relay (formerly `agy-switch`): it only swaps the local login state (≈ how you would switch accounts yourself), then switches and resumes the conversation in one action, with quota and usage visible read-only.**
+**A no-proxy Antigravity CLI account keeper (formerly `agy-baton` / `agy-switch`): it only swaps the local login state (≈ how you would switch accounts yourself), then switches and resumes the conversation in one action, with quota and usage visible read-only.**
 
-[![GitHub release](https://img.shields.io/github/v/release/kamanager2012/agy-baton?color=blue&label=release)](https://github.com/kamanager2012/agy-baton/releases)
-[![CI](https://github.com/kamanager2012/agy-baton/actions/workflows/ci.yml/badge.svg)](https://github.com/kamanager2012/agy-baton/actions/workflows/ci.yml)
+[![GitHub release](https://img.shields.io/github/v/release/kamanager2012/agykeep?color=blue&label=release)](https://github.com/kamanager2012/agykeep/releases)
+[![CI](https://github.com/kamanager2012/agykeep/actions/workflows/ci.yml/badge.svg)](https://github.com/kamanager2012/agykeep/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
 [![Tests: 371](https://img.shields.io/badge/tests-371%20passing-brightgreen.svg)](#development--tests)
@@ -48,7 +48,7 @@ All 6 screenshots below (hero dashboard above + Accounts, Request Logs, Usage, S
 <td align="center"><img src="docs/screenshots/en/settings.png" alt="Settings: language, auto-switch, parallel profiles, backup and self-check" width="430"><br>Settings &amp; ops</td>
 </tr>
 <tr>
-<td colspan="2" align="center"><img src="docs/screenshots/en/mini.png" alt="Quick-switcher mini window: compact 380×540 popup showing Gemini/Claude 5h bars, best-switch and session restart" width="300"><br>Quick-switcher mini window (<code>agy-baton app --mini</code> / <code>380×540</code>)</td>
+<td colspan="2" align="center"><img src="docs/screenshots/en/mini.png" alt="Quick-switcher mini window: compact 380×540 popup showing Gemini/Claude 5h bars, best-switch and session restart" width="300"><br>Quick-switcher mini window (<code>agykeep app --mini</code> / <code>380×540</code>)</td>
 </tr>
 </table>
 
@@ -59,7 +59,7 @@ Antigravity CLI stores exactly one Google login at a time, in a plain local file
 going through the browser again, and losing the running session — which happens many times a day
 when you juggle accounts or run out of quota.
 
-`agy-baton` makes these trade-offs:
+`agykeep` makes these trade-offs:
 
 1. Keep a local account library; replace the credential file atomically
    (`os.replace` + `flock` + backup) and read it back to verify.
@@ -81,7 +81,7 @@ startup path — **exactly equivalent** to logging out and logging in again by h
 What it explicitly does not do: forward or intercept model requests, modify request headers or the
 protocol, share or relay accounts, or upload data.
 
-| Dimension | agy-baton | Proxy / relay setups |
+| Dimension | agykeep | Proxy / relay setups |
 | --- | --- | --- |
 | Model request path | Does not pass through this tool; agy talks to Google directly | Forwarded through a local proxy, protocol / requests may be rewritten |
 | Credentials & accounts | Swaps the local login state only, no sharing | Often shared accounts, account pools, relay services |
@@ -108,11 +108,11 @@ service.
 | **Automation** | Auto-switch policies, MCP tools, parallel instances, desktop client window |
 | **Risk & security** | No proxy / no sharing / no telemetry, loopback-only listener + session token, backup / rollback, CN/EN UI |
 
-- **One-command switching** — CLI (`agy-baton use`), local Web UI, and desktop client window
+- **One-command switching** — CLI (`agykeep use`), local Web UI, and desktop client window
   (card / list views).
-- **Desktop client** — `agy-baton app` opens a standalone window via browser `--app` mode
-  (no address bar, taskbar icon, Alt-Tab); `agy-baton app --mini` (or the header "Mini" button)
-  opens a compact `380×540` quick-switcher. `agy-baton app --install` installs `~/Applications/agy-baton.app`
+- **Desktop client** — `agykeep app` opens a standalone window via browser `--app` mode
+  (no address bar, taskbar icon, Alt-Tab); `agykeep app --mini` (or the header "Mini" button)
+  opens a compact `380×540` quick-switcher. `agykeep app --install` installs `~/Applications/agykeep.app`
   on macOS, a `.desktop` launcher (with Mini action) on Linux, and Windows desktop / Start-Menu shortcuts on WSL.
 - **Account library** — import the current `agy` login, add accounts via browser OAuth,
   batch-import from [cc-switch] / Antigravity-Manager, paste credential JSON, full export/restore;
@@ -142,10 +142,10 @@ service.
   under the current account, instead of gambling on which conversation `agy -c` picks.
 - **Auto-switch** — on 429s in the log or exhausted 5-hour quota, switch to a better account with
   cooldown, hop limits, idle guard, weekly-quota reserve, and multiple selection strategies.
-- **Status line** — `agy-baton statusline` can feed agy's statusLine.
+- **Status line** — `agykeep statusline` can feed agy's statusLine.
 - **MCP** — expose account lookup / picking / switching to orchestrators such as Claude Code or
   Codex (not a proxy).
-- **Parallel instances** — `agy-baton run <account>` + `agy-baton profile` run another account in
+- **Parallel instances** — `agykeep run <account>` + `agykeep profile` run another account in
   an isolated `--gemini_dir`.
 - **Operations** — `doctor`, `backup` / `restore` (0600 tar.gz), `/healthz`, audit log, upgrade with
   automatic rollback; the Web UI auto-checks GitHub Releases (notice only, no self-update) and surfaces
@@ -163,30 +163,30 @@ service.
 
 ## Quick start
 
-> **Seamless upgrade from `agy-switch`**: In `v1.5.0` this project was renamed to **`agy-baton`**. Running `./install.sh --upgrade` or reinstalling automatically migrates `~/.config/agy-switch/` stores to `~/.config/agy-baton/`, replaces legacy `agy-switch-ui` / `com.agy-switch.ui` services with `agy-baton-ui`, and preserves `~/.local/bin/agy-switch` as a compatible CLI alias.
+> **Seamless upgrade from `agy-baton` / `agy-switch`**: `v2.0.0` settles on the **`agykeep`** name. Running `./install.sh --upgrade` or reinstalling automatically migrates `~/.config/agy-baton/` or `~/.config/agy-switch/` stores to `~/.config/agykeep/`, replaces legacy `agy-baton-ui` / `agy-switch-ui` and `com.agy-baton.ui` / `com.agy-switch.ui` services with `agykeep-ui`, and preserves `~/.local/bin/agy-baton` and `~/.local/bin/agy-switch` as compatible CLI aliases.
 
 **Requirements:** Linux, macOS, or WSL, Python 3.9+, `agy` installed and logged in at least once.
 
 Option 1 (`uv` / `pipx`, zero third-party dependencies):
 
 ```bash
-uv tool install git+https://github.com/kamanager2012/agy-baton
-# or: pipx install git+https://github.com/kamanager2012/agy-baton
-agy-baton doctor && agy-baton import
-agy-baton service install    # configures systemd --user (Linux/WSL) or launchd (macOS)
+uv tool install git+https://github.com/kamanager2012/agykeep
+# or: pipx install git+https://github.com/kamanager2012/agykeep
+agykeep doctor && agykeep import
+agykeep service install    # configures systemd --user (Linux/WSL) or launchd (macOS)
 ```
 
 Option 2 (git clone + installer, shortest path):
 
 ```bash
-git clone https://github.com/kamanager2012/agy-baton.git && cd agy-baton
+git clone https://github.com/kamanager2012/agykeep.git && cd agykeep
 ./install.sh --all
-agy-baton doctor && agy-baton import
+agykeep doctor && agykeep import
 ```
 
 | Install option | Command | What you get |
 | --- | --- | --- |
-| CLI only | `./install.sh` or `./install.sh --no-service` | `~/.local/bin/agy-baton` (`AGY_BATON_NO_SERVICE=1` skips service setup) |
+| CLI only | `./install.sh` or `./install.sh --no-service` | `~/.local/bin/agykeep` (`AGYKEEP_NO_SERVICE=1` skips service setup) |
 | CLI + Web UI service | `./install.sh --service` (`--systemd` alias) | `127.0.0.1:3799`, auto-start (`systemd --user` or macOS `launchd`) |
 | CLI + service + launcher | `./install.sh --desktop` / `--all` | Desktop / `.app` / Start-Menu icons |
 | Upgrade | `./install.sh --upgrade` | Backup old app dir/launcher → atomic swap → restart → health check; auto-rollback on failure (`uv tool upgrade` / `pipx upgrade` when installed that way) |
@@ -198,44 +198,44 @@ The installer supports `--sha256 <digest>`: get the release tree digest from `py
 First run:
 
 ```bash
-agy-baton doctor            # environment check (agy, credentials, logs, permissions, lock)
-agy-baton import            # adopt the current agy login
-agy-baton add               # add a second account via browser OAuth
-agy-baton list              # accounts + quota
-agy-baton use 2             # switch to account #2 and resume the latest conversation
+agykeep doctor            # environment check (agy, credentials, logs, permissions, lock)
+agykeep import            # adopt the current agy login
+agykeep add               # add a second account via browser OAuth
+agykeep list              # accounts + quota
+agykeep use 2             # switch to account #2 and resume the latest conversation
 ```
 
 ## Common commands
 
 | Command | Description |
 | --- | --- |
-| `agy-baton status` | Current account, quota, running agy sessions |
-| `agy-baton list` / `ls` | Accounts (quota, credential expiry, eligibility) |
-| `agy-baton use <index\|email\|id>` | Switch + resume the latest conversation (interactive default) |
-| `agy-baton use --best` | Pick the best account by combined remaining quota |
-| `agy-baton use 2 --conversation <ID>` | Switch and resume a specific conversation |
-| `agy-baton use 2 --switch-only` | Switch only, do not launch agy (scripts) |
-| `agy-baton use 2 --restart` | Take over: stop old sessions, restart and resume in place |
-| `agy-baton use 2 --verify` | Run `agy models` after switching |
-| `agy-baton conversations` | List local conversations (`conversation_summaries.db`) |
-| `agy-baton conv [ID]` | Read a conversation |
-| `agy-baton refresh [account]` | Refresh access tokens offline |
-| `agy-baton quota` / `models` | Quota pools / per-model quota |
-| `agy-baton usage --days 7` | Token ledger (`--md` exports Markdown) |
-| `agy-baton watch` | Watch logs and auto-switch (`--dry-run` to rehearse) |
-| `agy-baton statusline` | Single-line status (for agy statusLine) |
-| `agy-baton app` / `app --mini` / `app --install` | Desktop window / `380×540` mini switcher / install OS launcher (`.app` / `.desktop` / Win shortcuts) |
-| `agy-baton service status\|install\|restart\|uninstall` | Cross-platform background UI service (`systemd --user` or macOS `launchd`) |
-| `agy-baton serve --open` | Open the local Web UI (browser tab) |
-| `agy-baton mcp` | MCP stdio server (`--print-config` prints client config) |
-| `agy-baton run <account> -- <agy args>` | Run another account in an isolated config dir |
-| `agy-baton profile list\|start\|stop\|clone-config` | Manage parallel instances |
-| `agy-baton backup` / `restore <tar.gz> --force` | Back up / restore library, login flow, quota history |
-| `agy-baton import-am` / `import-ccswitch` | Import accounts from AM / cc-switch |
-| `agy-baton dedupe` / `remove` | Merge duplicates / remove an account |
-| `agy-baton doctor` | Full self-check |
+| `agykeep status` | Current account, quota, running agy sessions |
+| `agykeep list` / `ls` | Accounts (quota, credential expiry, eligibility) |
+| `agykeep use <index\|email\|id>` | Switch + resume the latest conversation (interactive default) |
+| `agykeep use --best` | Pick the best account by combined remaining quota |
+| `agykeep use 2 --conversation <ID>` | Switch and resume a specific conversation |
+| `agykeep use 2 --switch-only` | Switch only, do not launch agy (scripts) |
+| `agykeep use 2 --restart` | Take over: stop old sessions, restart and resume in place |
+| `agykeep use 2 --verify` | Run `agy models` after switching |
+| `agykeep conversations` | List local conversations (`conversation_summaries.db`) |
+| `agykeep conv [ID]` | Read a conversation |
+| `agykeep refresh [account]` | Refresh access tokens offline |
+| `agykeep quota` / `models` | Quota pools / per-model quota |
+| `agykeep usage --days 7` | Token ledger (`--md` exports Markdown) |
+| `agykeep watch` | Watch logs and auto-switch (`--dry-run` to rehearse) |
+| `agykeep statusline` | Single-line status (for agy statusLine) |
+| `agykeep app` / `app --mini` / `app --install` | Desktop window / `380×540` mini switcher / install OS launcher (`.app` / `.desktop` / Win shortcuts) |
+| `agykeep service status\|install\|restart\|uninstall` | Cross-platform background UI service (`systemd --user` or macOS `launchd`) |
+| `agykeep serve --open` | Open the local Web UI (browser tab) |
+| `agykeep mcp` | MCP stdio server (`--print-config` prints client config) |
+| `agykeep run <account> -- <agy args>` | Run another account in an isolated config dir |
+| `agykeep profile list\|start\|stop\|clone-config` | Manage parallel instances |
+| `agykeep backup` / `restore <tar.gz> --force` | Back up / restore library, login flow, quota history |
+| `agykeep import-am` / `import-ccswitch` | Import accounts from AM / cc-switch |
+| `agykeep dedupe` / `remove` | Merge duplicates / remove an account |
+| `agykeep doctor` | Full self-check |
 
-See `agy-baton <command> --help` for every flag.
+See `agykeep <command> --help` for every flag.
 
 ## How switching and resuming work
 
@@ -251,24 +251,24 @@ Three common situations:
 | Symptom | Cause | Handling |
 | --- | --- | --- |
 | A new agy uses the new account | Normal | File written and verified |
-| An open window still uses the old account | In-memory credentials are not hot-swapped | Run `agy-baton use <account>` in a new terminal; exiting the old window is enough |
+| An open window still uses the old account | In-memory credentials are not hot-swapped | Run `agykeep use <account>` in a new terminal; exiting the old window is enough |
 | It reverts to the old account later | The old session wrote its credentials back | The UI flags "switch reverted"; use `--restart` for an immediate take-over |
 
 ## Desktop client & Web UI
 
-The Web UI is a local service (`agy-baton serve`, loopback only). The desktop client wraps the same
+The Web UI is a local service (`agykeep serve`, loopback only). The desktop client wraps the same
 interface in a standalone application window:
 
 ```bash
-agy-baton app                 # start the service and open the app window (browser --app mode)
-agy-baton app --mini          # open a compact 380×540 quick-switcher (/#/mini)
-agy-baton app --install       # install OS launchers (macOS .app / Linux .desktop / WSL Win shortcuts)
-agy-baton app --install --run # install, then open immediately
-agy-baton app --browser edge --size 1360,940   # pick browser / window size
-agy-baton serve --open        # or just open a browser tab
+agykeep app                 # start the service and open the app window (browser --app mode)
+agykeep app --mini          # open a compact 380×540 quick-switcher (/#/mini)
+agykeep app --install       # install OS launchers (macOS .app / Linux .desktop / WSL Win shortcuts)
+agykeep app --install --run # install, then open immediately
+agykeep app --browser edge --size 1360,940   # pick browser / window size
+agykeep serve --open        # or just open a browser tab
 ```
 
-- **macOS**: `app --install` builds `~/Applications/agy-baton.app` for Spotlight / Dock; natively supports Terminal.app / iTerm2, `security -i` Keychain, and Notification Center.
+- **macOS**: `app --install` builds `~/Applications/agykeep.app` for Spotlight / Dock; natively supports Terminal.app / iTerm2, `security -i` Keychain, and Notification Center.
 - **Windows (WSL)**: `app --install` creates desktop and Start-Menu shortcuts; double-click to open, with no console window, starting the WSL service on demand.
 - **Linux desktops**: installs a `.desktop` launcher into the application menu (including a Mini quick-switcher action).
 - The window is only a shell around the Web UI: the backend is still the `127.0.0.1:3799` local service, and the security model is unchanged. Use the header "Mini" button anytime to open `#/mini`.
@@ -283,19 +283,19 @@ agy-baton serve --open        # or just open a browser tab
 
 The header toggles light/dark theme, Chinese/English, and the Mini quick-switcher; when agy is running you can restart its sessions from the header.
 
-Service operations (cross-platform `agy-baton service`):
+Service operations (cross-platform `agykeep service`):
 
 ```bash
 curl -fsS http://127.0.0.1:3799/healthz                 # health (loopback, no auth)
-agy-baton service status                               # inspect platform service (systemd / launchd)
-agy-baton service restart                              # restart service (or install / uninstall)
-# Linux/WSL logs: journalctl --user -u agy-baton-ui.service -f
-# macOS LaunchAgent logs: ~/.config/agy-baton/logs/ui.log
+agykeep service status                               # inspect platform service (systemd / launchd)
+agykeep service restart                              # restart service (or install / uninstall)
+# Linux/WSL logs: journalctl --user -u agykeep-ui.service -f
+# macOS LaunchAgent logs: ~/.config/agykeep/logs/ui.log
 ```
 
 ## Auto-switch
 
-`agy-baton watch` (or the Web UI settings) triggers on two signals:
+`agykeep watch` (or the Web UI settings) triggers on two signals:
 
 - 429s / quota-exhausted errors in the agy log;
 - any model family's 5-hour quota below the threshold (`auto_switch_quota`, fallback when the log has no 429 yet).
@@ -309,19 +309,19 @@ Every action is written to the audit log; `--dry-run` rehearses without touching
 
 | Path | Contents |
 | --- | --- |
-| `~/.config/agy-baton/accounts.json` | Account library (credentials, groups/tags, settings, active account; `0600`) |
-| `~/.config/agy-baton/quota_cache.json` | Quota cache |
-| `~/.config/agy-baton/quota_history.jsonl` | Quota snapshots (usage trend) |
-| `~/.config/agy-baton/usage-cache.json` | Token-ledger disk cache |
-| `~/.config/agy-baton/backups/` | Manual / upgrade backups (newest 10 kept) |
-| `~/.config/agy-baton/profiles/` | Parallel-instance config directories |
+| `~/.config/agykeep/accounts.json` | Account library (credentials, groups/tags, settings, active account; `0600`) |
+| `~/.config/agykeep/quota_cache.json` | Quota cache |
+| `~/.config/agykeep/quota_history.jsonl` | Quota snapshots (usage trend) |
+| `~/.config/agykeep/usage-cache.json` | Token-ledger disk cache |
+| `~/.config/agykeep/backups/` | Manual / upgrade backups (newest 10 kept) |
+| `~/.config/agykeep/profiles/` | Parallel-instance config directories |
 | `~/.gemini/antigravity-cli/antigravity-oauth-token` | Current agy credential (atomically replaced) |
 | `~/.gemini/antigravity-cli/log/cli-*.log` | Call counts, account attribution and failure diagnostics for dashboard/settings |
 | `~/.gemini/antigravity-cli/conversations/*.db` | Conversations and token usage (read-only) |
 | `~/.gemini/antigravity-cli/conversation_summaries.db` | Conversation list (read-only) |
 
-Isolation overrides: `AGY_BATON_HOME`, `AGY_GEMINI_DIR`, `AGY_BATON_LIVE`, `AGY_LOG_DIR`,
-`AGY_CONVERSATIONS_DIR`, `AGY_CONVERSATION_DB`, `AGY_BATON_CACHE`.
+Isolation overrides: `AGYKEEP_HOME`, `AGY_GEMINI_DIR`, `AGYKEEP_LIVE`, `AGY_LOG_DIR`,
+`AGY_CONVERSATIONS_DIR`, `AGY_CONVERSATION_DB`, `AGYKEEP_CACHE`.
 
 ## Security model
 
@@ -341,7 +341,7 @@ See [SECURITY.en.md](SECURITY.en.md) for the threat model and vulnerability repo
 
 - Linux, macOS, and WSL; Python 3.9+ (standard library only; optional Pillow for icon export; macOS is verified on `macos-latest` CI and mocked unit tests rather than physical Mac GUI hardware).
 - agy changes over time: quota endpoints, log format, and credential structure are reverse-engineered.
-  Run `agy-baton doctor` after upgrading agy. A conversation file that fails to parse is skipped and
+  Run `agykeep doctor` after upgrading agy. A conversation file that fails to parse is skipped and
   counted (shown at the top of the request log and in `doctor`), so one bad file cannot break a page.
 - System keyring writes use stdin on macOS (`security -i`) and Linux (`secret-tool`) — never via `argv`, and `AGYCRED=none` disables them; keyring is unavailable under WSL, where agy itself falls back to file credentials so switching still works.
 - Already-running agy processes are never hot-swapped; use `--restart` when you need it immediately.
@@ -351,9 +351,9 @@ See [SECURITY.en.md](SECURITY.en.md) for the threat model and vulnerability repo
 
 | Symptom | Check |
 | --- | --- |
-| `agy-baton: command not found` | Is `~/.local/bin` on `PATH`? Re-run `./install.sh` |
-| New sessions still use the old account | `agy-baton list` shows "file changed by X"; use `--restart` |
-| Quota stuck at "unknown / refreshing" | `agy-baton doctor` for endpoint/network; `agy-baton refresh` |
+| `agykeep: command not found` | Is `~/.local/bin` on `PATH`? Re-run `./install.sh` |
+| New sessions still use the old account | `agykeep list` shows "file changed by X"; use `--restart` |
+| Quota stuck at "unknown / refreshing" | `agykeep doctor` for endpoint/network; `agykeep refresh` |
 | Web UI unreachable / 401 | Is the service running on port 3799? A restart invalidates the token — reload the page |
 | Empty request log | Correct `AGY_CONVERSATIONS_DIR`? Does the conversation store contain `gen_metadata` rows? |
 | Empty usage stats | Correct conversation-store path, or no generation records yet |
@@ -381,13 +381,13 @@ reverse proxying (third-party attribution in [NOTICE.md](NOTICE.md)).
 
 **Does switching lose the current conversation?**
 
-No. Conversation history is not bound to an account; in an interactive terminal `agy-baton use`
+No. Conversation history is not bound to an account; in an interactive terminal `agykeep use`
 directly `exec`s `agy --continue`, resuming the most recent conversation by default, and
 `--conversation <ID>` picks a specific one. Already-running windows keep their old account until restarted.
 
 **Windows / macOS?**
 
-Linux, macOS, and Windows (via WSL) are supported: macOS integrates natively with `security -i` Keychain, Notification Center, Terminal.app / iTerm2, `launchd`, and `~/Applications/agy-baton.app` (verified on GitHub Actions `macos-latest` CI); Windows runs through WSL with desktop and Start-Menu shortcuts.
+Linux, macOS, and Windows (via WSL) are supported: macOS integrates natively with `security -i` Keychain, Notification Center, Terminal.app / iTerm2, `launchd`, and `~/Applications/agykeep.app` (verified on GitHub Actions `macos-latest` CI); Windows runs through WSL with desktop and Start-Menu shortcuts.
 
 **Any data collection or upload?**
 
@@ -403,12 +403,12 @@ measurements — marked with ≈ in the UI.
 
 **Can I run several accounts at the same time?**
 
-Yes. `agy-baton run <account> -- <agy args>` together with `agy-baton profile` runs parallel
+Yes. `agykeep run <account> -- <agy args>` together with `agykeep profile` runs parallel
 instances in isolated `--gemini_dir`s; switching the default account does not affect them.
 
 **What if quota / logs stop working after an agy upgrade?**
 
-Quota APIs, log formats and the credential shape are reverse-engineered. Run `agy-baton doctor`
+Quota APIs, log formats and the credential shape are reverse-engineered. Run `agykeep doctor`
 after upgrading agy; unparseable conversation files are skipped and counted instead of breaking the
 page, and updates may be needed.
 
@@ -419,8 +419,8 @@ page, and updates may be needed.
 AGYCRED=none python3 -m unittest discover -s tests -v    # 371 tests
 ```
 
-- Package layout: `agy_baton/` (modules split by responsibility + `web/` assets), launcher `bin/agy-baton`, tests in `tests/`.
-- Install layout: app package in `~/.local/share/agy-baton/app`, launcher in `~/.local/bin/agy-baton`; upgrades swap the app
+- Package layout: `agykeep/` (modules split by responsibility + `web/` assets), launcher `bin/agykeep`, tests in `tests/`.
+- Install layout: app package in `~/.local/share/agykeep/app`, launcher in `~/.local/bin/agykeep`; upgrades swap the app
   directory atomically and keep `app.bak` for `--rollback`.
 - CI: GitHub Actions (`ubuntu-22.04` Python 3.9/3.12 + `macos-latest` Python 3.12, syntax checks, ruff, full test suite, and isolated install/service/app/uninstall smoke checks).
 - Documentation screenshots are reproducible: `python3 tools/screenshots.py` generates Chinese and

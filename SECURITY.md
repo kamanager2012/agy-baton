@@ -2,7 +2,7 @@
 
 # 安全策略
 
-agy-baton 是**本机工具**：不提供远程服务、不代理模型请求、不上传数据。下面的边界既是设计约束，
+agykeep 是**本机工具**：不提供远程服务、不代理模型请求、不上传数据。下面的边界既是设计约束，
 也是安全问题定级时的判断依据。
 
 ## 信任边界
@@ -10,10 +10,10 @@ agy-baton 是**本机工具**：不提供远程服务、不代理模型请求、
 | 资产 | 位置 | 保护 |
 | --- | --- | --- |
 | agy 登录凭据（access/refresh token、id_token） | `~/.gemini/antigravity-cli/antigravity-oauth-token`、账号库 | 文件 `0600`；写入走临时文件 + `os.replace`；备份 `0600` |
-| 账号库（多账号凭据） | `~/.config/agy-baton/accounts.json` | `0600`，目录 `0700`，跨进程 `flock` |
+| 账号库（多账号凭据） | `~/.config/agykeep/accounts.json` | `0600`，目录 `0700`，跨进程 `flock` |
 | 本地 Web UI / API | `127.0.0.1:3799`（仅回环） | 每进程会话令牌、`Host` 白名单、`Origin` / `Sec-Fetch-Site` 校验 |
-| 备份 | `~/.config/agy-baton/backups/` | `0700`，保留最近 10 份 |
-| 日志/审计 | journald（Linux/WSL `systemd`）/ `~/.config/agy-baton/logs/ui.log`（macOS `launchd`） | 动作写审计日志，不记录 token 明文 |
+| 备份 | `~/.config/agykeep/backups/` | `0700`，保留最近 10 份 |
+| 日志/审计 | journald（Linux/WSL `systemd`）/ `~/.config/agykeep/logs/ui.log`（macOS `launchd`） | 动作写审计日志，不记录 token 明文 |
 
 ## 设计约束（不视为漏洞）
 

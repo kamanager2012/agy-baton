@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_baton as agy  # noqa: E402
+import agykeep as agy  # noqa: E402
 
 NOW = time.time()
 CONV = "aaaaaaaa-1111-4111-8111-111111111111"
@@ -30,7 +30,7 @@ def fake_row(ts: float) -> dict:
 
 class RequestLogDegradeTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-compat-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agykeep-compat-"))
         self.conv_dir = self.tmp / "conversations"
         self.conv_dir.mkdir()
         (self.conv_dir / (CONV + ".db")).write_bytes(b"not a sqlite database")
@@ -87,7 +87,7 @@ class RequestLogDegradeTest(unittest.TestCase):
 
 class UsageDegradeTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-compat-usage-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agykeep-compat-usage-"))
         for name in (CONV + ".db", CONV2 + ".db"):
             (self.tmp / name).write_bytes(b"x")
         self._orig = (agy._agy_conv_dirs, agy._load_agy_conv_usage)

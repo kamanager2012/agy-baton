@@ -2,7 +2,7 @@
 
 # Security Policy
 
-agy-baton is a **local tool**: it exposes no remote service, proxies no model traffic, and uploads
+agykeep is a **local tool**: it exposes no remote service, proxies no model traffic, and uploads
 nothing. The boundaries below are both design constraints and the basis for severity triage.
 
 ## Trust boundaries
@@ -10,10 +10,10 @@ nothing. The boundaries below are both design constraints and the basis for seve
 | Asset | Location | Protection |
 | --- | --- | --- |
 | agy credentials (access/refresh token, id_token) | `~/.gemini/antigravity-cli/antigravity-oauth-token`, account library | `0600` files; temp-file + `os.replace` writes; `0600` backups |
-| Account library (multi-account credentials) | `~/.config/agy-baton/accounts.json` | `0600` file, `0700` dir, cross-process `flock` |
+| Account library (multi-account credentials) | `~/.config/agykeep/accounts.json` | `0600` file, `0700` dir, cross-process `flock` |
 | Local Web UI / API | `127.0.0.1:3799` (loopback only) | Per-process session token, `Host` allowlist, `Origin` / `Sec-Fetch-Site` checks |
-| Backups | `~/.config/agy-baton/backups/` | `0700`, newest 10 kept |
-| Logs / audit | journald (Linux/WSL `systemd`) / `~/.config/agy-baton/logs/ui.log` (macOS `launchd`) | Actions are audited; no plaintext tokens |
+| Backups | `~/.config/agykeep/backups/` | `0700`, newest 10 kept |
+| Logs / audit | journald (Linux/WSL `systemd`) / `~/.config/agykeep/logs/ui.log` (macOS `launchd`) | Actions are audited; no plaintext tokens |
 
 ## Design constraints (not vulnerabilities)
 

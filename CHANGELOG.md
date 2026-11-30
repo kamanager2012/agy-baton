@@ -1,9 +1,22 @@
 # 更新日志 / Changelog
 
-agy-baton（原名 agy-switch）自 0.24.x 起的版本记录（新版本在上）。完整历史见 [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md)。
+agykeep（原 agy-baton / agy-switch）自 0.24.x 起的版本记录（新版本在上）。完整历史见 [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md)。
 
-Version history of agy-baton (formerly agy-switch). Newest first. Historical narrative (reverse-engineering notes and
+Version history of agykeep (formerly agy-baton / agy-switch). Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
+
+### 2.0.0（品牌定名 `agykeep`、双旧名无感迁移）
+
+- **正式定名 `agykeep`（账号管家）**：
+  - 包名 `agykeep`、主命令 `agykeep`、`pyproject` 项目名与入口同步更新；`systemd` 单元 `agykeep-ui.service`、`launchd` 标签 `com.agykeep.ui`、桌面应用 `~/Applications/agykeep.app` / `agykeep.desktop`。
+  - 品牌文案从「账号接力」收敛为「账号管家」：不改变「只换本机登录态、不反代、不中转、不共享账号」的产品边界。
+- **同时兼容两代旧名**：
+  - 命令兼容：`agy-baton` 与 `agy-switch` 均保留为 `agykeep` 启动器软链；`pyproject` 同时提供三个 console script。
+  - 配置迁移：首次运行/升级优先使用 `~/.config/agykeep`，否则回退读取 `~/.config/agy-baton` 或 `~/.config/agy-switch`；`install.sh --upgrade` 会自动复制旧账号库到新目录并保留原目录。
+  - 服务与桌面迁移：安装/升级时自动停用并清理 `agy-baton-ui` / `agy-switch-ui`、`com.agy-baton.ui` / `com.agy-switch.ui` 旧服务，统一接管为 `agykeep-ui` / `com.agykeep.ui`。
+  - 环境变量与会话头：`AGYKEEP_*` 优先，回退 `AGY_BATON_*` / `AGY_SWITCH_*`；`X-Agykeep-Token` 优先，兼容 `X-Agy-Baton-Token` / `X-Agy-Switch-Token`。
+  - 导出/恢复格式：新导出写 `"format": "agykeep"`，继续接受 `"agy-baton"` 与 `"agy-switch"` 旧包。
+- **验证范围**：本地 `./check.sh` 全量门禁与隔离安装/升级冒烟；未推送、未创建 GitHub Release。
 
 ### 1.5.0（品牌升级 `agy-baton`、无感迁移与六图首页展示）
 

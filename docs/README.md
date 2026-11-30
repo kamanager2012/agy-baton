@@ -1,6 +1,6 @@
 # 文档索引 / Documentation Index
 
-agy-baton（原名 agy-switch）的文档分为「使用」「设计」「审计」三层。面向使用者的主文档是仓库根目录的
+agykeep（原 agy-baton / agy-switch）的文档分为「使用」「设计」「审计」三层。面向使用者的主文档是仓库根目录的
 [README.md](../README.md)（中文）与 [README.en.md](../README.en.md)（English）。
 
 The documentation is split into usage, design, and audit layers. The main user-facing documents are
@@ -20,7 +20,7 @@ The documentation is split into usage, design, and audit layers. The main user-f
 
 | 文档 | 内容 |
 | --- | --- |
-| [docs/launch/](launch/README.md) | `v1.5.0` 公开发布清单、X 实操建议；[中文公告](launch/announcement.md) · [English announcement](launch/announcement.en.md) · [中文社媒文案](launch/social-posts.md) · [English social posts](launch/social-posts.en.md) |
+| [docs/launch/](launch/README.md) | `v2.0.0` 公开发布清单、X 实操建议；[中文公告](launch/announcement.md) · [English announcement](launch/announcement.en.md) · [中文社媒文案](launch/social-posts.md) · [English social posts](launch/social-posts.en.md) |
 
 ## 截图 / Screenshots
 
