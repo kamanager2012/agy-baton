@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -102,25 +103,34 @@ def shoot(lang: str, port: int, root: Path, out: Path) -> list:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="重新生成 README 截图（假数据，中英双语）")
-    ap.add_argument("--root", default="/tmp/agy-switch-demo", help="演示数据目录")
+    ap.add_argument("--root", default=None, help="演示数据目录（默认使用临时目录并自动清理）")
     ap.add_argument("--port", type=int, default=3912)
     ap.add_argument("--out", default=str(REPO / "docs" / "screenshots"))
     args = ap.parse_args()
-    root, out = Path(args.root), Path(args.out)
-    if root.exists():
-        shutil.rmtree(root)
-    root.mkdir(parents=True)
-    subprocess.run([sys.executable, str(REPO / "tools" / "demo_env.py"), str(root)],
-                   check=True, stdout=subprocess.DEVNULL)
-    all_errors = []
-    for lang in ("zh", "en"):
-        print(f"[{lang}]")
-        all_errors += shoot(lang, args.port, root, out)
-    if all_errors:
-        print("页面错误 / page errors:", json.dumps(all_errors, ensure_ascii=False)[:800])
-        return 1
-    print("完成 / done:", out)
-    return 0
+    out = Path(args.out)
+    tmp_ctx = tempfile.TemporaryDirectory(prefix="agy-switch-demo-") if not args.root else None
+    try:
+        if tmp_ctx is not None:
+            root = Path(tmp_ctx.name)
+        else:
+            root = Path(args.root)
+            if root.exists():
+                shutil.rmtree(root)
+            root.mkdir(parents=True)
+        subprocess.run([sys.executable, str(REPO / "tools" / "demo_env.py"), str(root)],
+                       check=True, stdout=subprocess.DEVNULL)
+        all_errors = []
+        for lang in ("zh", "en"):
+            print(f"[{lang}]")
+            all_errors += shoot(lang, args.port, root, out)
+        if all_errors:
+            print("页面错误 / page errors:", json.dumps(all_errors, ensure_ascii=False)[:800])
+            return 1
+        print("完成 / done:", out)
+        return 0
+    finally:
+        if tmp_ctx is not None:
+            tmp_ctx.cleanup()
 
 
 if __name__ == "__main__":

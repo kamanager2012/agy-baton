@@ -18,7 +18,7 @@ import time
 
 from pathlib import Path
 
-VERSION = "1.3.7"
+VERSION = "1.3.8"
 
 STARTED_AT = time.time()
 
@@ -48,7 +48,7 @@ CLI_EN = {
         "tmux sessions restart and resume in place; for bare terminals, exit and run `agy -c` in the same window",
     "agy 新开一个会话即生效。": "The new account takes effect in a new agy session.",
     "未选择账号": "No account selected", "今日": "Today", "切号开": "Auto-switch on",
-    "切号关": "Auto-switch off", "已过期": "Expired", "刚刚": "Just now",
+    "切号关": "Auto-switch off", "刚刚": "Just now",
     "分钟": "m", "小时": "h", "分": "m", "天": "d", "分钟前": "m ago",
     "小时前": "h ago", "天前": "d ago", "已刷新": "Refreshed",
     "分钟后刷新": "m until refresh", "小时后刷新": "h until refresh", "天后刷新": "d until refresh",
@@ -56,7 +56,7 @@ CLI_EN = {
     "内部错误:": "Internal error:", "找不到": "Not found", "没有": "No",
     "一键切到第": "Switch directly to #", "看账号 + 额度": "Show accounts + quotas",
     "打开一键切换界面": "Open the switcher UI", "启动一键切换 Web UI": "Start the switcher Web UI",
-    "当前状态": "Current status", "一键切号": "Switch account", "一键切换账号": "Switch account", "切换账号": "Switch account", "个": "",
+    "一键切号": "Switch account", "一键切换账号": "Switch account", "切换账号": "Switch account", "个": "",
     "浏览器 OAuth 添加账号": "Add an account with browser OAuth", "收录 agy 当前登录": "Capture current agy login",
     "离线续期 refresh_token": "Refresh credentials offline", "单独查额度/套餐": "Fetch quota/plan",
     "查模型级额度": "Fetch model quotas", "删除账号": "Delete account", "启动后台 UI": "Start background UI",
@@ -69,7 +69,7 @@ CLI_EN = {
     "切换后续接对话": "Resume conversation after switching", "结束后重启 agy": "Restart agy afterwards",
     "指定会话": "Specific conversation", "只切号": "Switch only", "交互选择账号": "Choose an account interactively",
     "账号不存在": "Account not found", "找不到账号": "Account not found", "已切换": "Switched",
-    "切换完成": "Switch complete", "核对": "Verified", "凭据一致": "Credentials match",
+    "切换完成": "Switch complete", "核对": "Verified",
     "失败": "Failed", "成功": "OK", "跳过": "Skipped", "已启用": "Enabled", "已停用": "Disabled",
     "已删除": "Deleted", "已导入": "Imported", "已导出": "Exported", "已保存": "Saved",
     "正在": "In progress", "请": "Please", "确认": "Confirm", "取消": "Cancel",
@@ -129,7 +129,7 @@ CLI_EN = {
     "安装后立刻打开窗口": "Open the window immediately after installation",
     "用哪个浏览器开窗口（默认自动）": "Browser used for the app window (auto by default)",
     "窗口尺寸，如 1280,900": "Window size, e.g. 1280,900", "等待窗口关闭（默认后台）": "Wait for the window to close (background by default)",
-    "启动一键切换 Web UI": "Start the switcher Web UI", "自动打开浏览器": "Open the browser automatically",
+    "自动打开浏览器": "Open the browser automatically",
     "在 tmux 里启动 agy（之后切号可原窗口一键重启续接）": "Start agy in tmux (later switches can restart/resume in place)",
     "要续接的对话 ID（默认 --continue 最近对话）": "Conversation ID to resume (latest with --continue)",
     "tmux 会话名（默认 agy）": "tmux session name (default agy)", "不接管当前终端，后台启动": "Start in the background without taking over the terminal",

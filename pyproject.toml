@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agy-switch"
+dynamic = ["version"]
+description = "Local no-proxy multi-account switcher and quota dashboard for Antigravity CLI (agy)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENSE" }
+dependencies = []
+
+[project.scripts]
+agy-switch = "agy_switch.cli_main:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "agy_switch.state.VERSION" }
+
+[tool.setuptools.packages.find]
+include = ["agy_switch*"]
+
+[tool.setuptools.package-data]
+agy_switch = ["web/*.html", "web/*.css", "web/js/*.js"]
+
+[tool.ruff.lint]
+select = ["F", "E9"]

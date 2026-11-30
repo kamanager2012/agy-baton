@@ -2,6 +2,8 @@
 """重启 agy 会话的逻辑测试（全 mock，不真的杀进程/开窗口）。"""
 import os
 import sys
+import tempfile
+import threading
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -64,19 +66,43 @@ class RestartSessionsTest(unittest.TestCase):
         real = self._saved["open_terminal"]
         agy.open_terminal = real
         try:
-            with mock.patch.object(agy, "_wt_candidates", return_value=[]), \
+            with tempfile.TemporaryDirectory() as td, \
+                 mock.patch.object(agy, "_wt_candidates", return_value=[]), \
                  mock.patch.object(agy.shutil, "which",
                                    side_effect=lambda name: "/usr/bin/gnome-terminal" if name == "gnome-terminal" else None), \
                  mock.patch.object(agy.subprocess, "Popen") as popen, \
                  mock.patch.object(agy.time, "sleep"):
                 popen.return_value.poll.return_value = 0
-                result = agy.open_terminal("")
+                result = agy.open_terminal("", cwd=td)
         finally:
             agy.open_terminal = self._saved["open_terminal"]
         self.assertTrue(result["ok"])
+        self.assertEqual(result["cwd"], td)
         self.assertEqual(result["command"], "agy --continue")
         self.assertIn("--continue", popen.call_args.args[0][-1])
         self.assertTrue(popen.call_args.kwargs.get("start_new_session"))
+
+    def test_open_terminal_reaps_running_child_and_rejects_missing_cwd(self):
+        real = self._saved["open_terminal"]
+        agy.open_terminal = real
+        reaped = threading.Event()
+        try:
+            missing = agy.open_terminal("", cwd="/nonexistent-agy-switch-dir-test")
+            self.assertFalse(missing["ok"])
+            with tempfile.TemporaryDirectory() as td, \
+                 mock.patch.object(agy, "_wt_candidates", return_value=[]), \
+                 mock.patch.object(agy.shutil, "which",
+                                   side_effect=lambda name: "/usr/bin/gnome-terminal" if name == "gnome-terminal" else None), \
+                 mock.patch.object(agy.subprocess, "Popen") as popen, \
+                 mock.patch.object(agy.time, "sleep"):
+                popen.return_value.poll.return_value = None
+                popen.return_value.wait.side_effect = lambda: (reaped.set(), 0)[1]
+                result = agy.open_terminal("", cwd=td)
+                self.assertTrue(reaped.wait(timeout=2.0))
+        finally:
+            agy.open_terminal = self._saved["open_terminal"]
+        self.assertTrue(result["ok"])
+        self.assertEqual(popen.return_value.wait.call_count, 1)
 
     def test_bare_terminal_is_respawned_in_new_window(self):
         agy.agy_pids = lambda: [1234]

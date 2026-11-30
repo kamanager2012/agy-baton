@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """额度耗尽守夜：日志识别、选号（跳过当前号）、冷却与连切上限。"""
+import argparse
 import sys
 import tempfile
 import unittest
@@ -257,6 +258,81 @@ class AutoSwitchTest(unittest.TestCase):
             agy._coerce_setting("auto_switch_strategy", "random")
         with self.assertRaises(ValueError):
             agy._coerce_setting("auto_switch_threshold", 0.8)
+
+    def test_unknown_family_prefers_balanced_candidate_over_skewed(self):
+        self.store["accounts"]["a3"] = {"id": "a3", "email": "a3@example.com"}
+        quotas = {
+            "a1": quota(0.0),
+            "a2": {"groups": [
+                {"name": "Gemini", "family": "gemini", "buckets": [
+                    {"id": "gemini-5h", "remaining": 1.0},
+                    {"id": "gemini-weekly", "remaining": 1.0}]},
+                {"name": "Claude", "family": "claude", "buckets": [
+                    {"id": "3p-5h", "remaining": 0.0},
+                    {"id": "3p-weekly", "remaining": 0.0}]}]},
+            "a3": {"groups": [
+                {"name": "Gemini", "family": "gemini", "buckets": [
+                    {"id": "gemini-5h", "remaining": 0.85},
+                    {"id": "gemini-weekly", "remaining": 0.85}]},
+                {"name": "Claude", "family": "claude", "buckets": [
+                    {"id": "3p-5h", "remaining": 0.85},
+                    {"id": "3p-weekly", "remaining": 0.85}]}]},
+        }
+        self.assertEqual(agy.pick_auto_target(self.store, quotas, family=None)["id"], "a3")
+        quotas.pop("a3")
+        self.assertEqual(agy.pick_auto_target(self.store, quotas, family=None)["id"], "a2")
+
+    def test_family_specific_priority_is_honored(self):
+        self.store["accounts"]["a2"]["priority"] = 10
+        self.store["accounts"]["a3"] = {
+            "id": "a3", "email": "a3@example.com",
+            "priority": 90, "priority_claude": 1,
+        }
+        quotas = {
+            "a1": quota(0.0),
+            "a2": {"groups": [
+                {"name": "Gemini", "family": "gemini", "buckets": [
+                    {"id": "gemini-5h", "remaining": 0.9},
+                    {"id": "gemini-weekly", "remaining": 0.9}]},
+                {"name": "Claude", "family": "claude", "buckets": [
+                    {"id": "3p-5h", "remaining": 0.9},
+                    {"id": "3p-weekly", "remaining": 0.9}]}]},
+            "a3": {"groups": [
+                {"name": "Gemini", "family": "gemini", "buckets": [
+                    {"id": "gemini-5h", "remaining": 0.6},
+                    {"id": "gemini-weekly", "remaining": 0.6}]},
+                {"name": "Claude", "family": "claude", "buckets": [
+                    {"id": "3p-5h", "remaining": 0.6},
+                    {"id": "3p-weekly", "remaining": 0.6}]}]},
+        }
+        picked = agy.pick_auto_target(self.store, quotas, strategy="priority", family="claude")
+        self.assertEqual(picked["id"], "a3")
+
+    def test_cmd_watch_once_triggers_on_fresh_quota_exhaustion(self):
+        self.store["settings"] = {"auto_switch_quota": True, "auto_switch_threshold": 0.05}
+        fresh_quotas = {
+            "a1": {"_ts": agy.now(), **quota(0.02)},
+            "a2": {"_ts": agy.now(), **quota(0.9)},
+        }
+        stale_quotas = {
+            "a1": {"_ts": agy.now() - 9999, **quota(0.02)},
+            "a2": {"_ts": agy.now() - 9999, **quota(0.9)},
+        }
+        args = argparse.Namespace(interval=1.0, cooldown=0.0, max_hops=3,
+                                  refresh=False, dry_run=True, once=True)
+        calls = []
+        with mock.patch("agy_switch.calls._log_files", return_value=[]), \
+             mock.patch("agy_switch.accounts.get_store", return_value=self.store), \
+             mock.patch("agy_switch.watch.watch_log_tail", return_value=[]), \
+             mock.patch("agy_switch.watch.auto_switch_react",
+                        side_effect=lambda *a, **kw: (calls.append(kw), {"action": "would-switch"})[1]):
+            with mock.patch("agy_switch.quota.cached_quotas", return_value=stale_quotas):
+                self.assertEqual(agy.cmd_watch(args), 0)
+            self.assertEqual(calls, [])
+            with mock.patch("agy_switch.quota.cached_quotas", return_value=fresh_quotas):
+                self.assertEqual(agy.cmd_watch(args), 0)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(calls[0]["family"], "gemini")
 
 
 if __name__ == "__main__":

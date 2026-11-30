@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """审计跟进回归：导入 id XSS、缓存边界、版本缓存、审计日志与命令引用。"""
+import contextlib
+import io
 import os
 import sys
 import tempfile
 import time
 import unittest
+import urllib.error
+import warnings
 from pathlib import Path
 from unittest import mock
 
@@ -248,6 +252,53 @@ class AgyVersionCacheTest(unittest.TestCase):
                             return_value=mock.Mock(stdout="1.5.20\n", stderr="")):
                 self.assertEqual(agy.agy_version(), "1.5.20")
             self.assertEqual(static.read_text("utf-8").strip(), "1.5.20")
+
+
+class Round2HardeningTest(unittest.TestCase):
+    def test_http_json_closes_http_error_response(self):
+        fp = io.BytesIO(b'{"error": {"message": "bad"}}')
+        err = urllib.error.HTTPError(
+            "https://oauth2.googleapis.com/token", 400, "Bad Request", {}, fp)
+        with mock.patch.object(err, "close", wraps=err.close) as close_spy, \
+             mock.patch("agy_switch.net._OPENER.open", side_effect=err), \
+             warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            status, body = agy.http_json("https://oauth2.googleapis.com/token", {})
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["message"], "bad")
+        self.assertEqual(close_spy.call_count, 1)
+        self.assertFalse(any(issubclass(w.category, ResourceWarning) for w in caught))
+
+    def test_pyproject_and_cli_entry_point_match_version(self):
+        pyproject = ROOT / "pyproject.toml"
+        self.assertTrue(pyproject.is_file())
+        text = pyproject.read_text(encoding="utf-8")
+        self.assertIn('name = "agy-switch"', text)
+        self.assertIn("dependencies = []", text)
+        self.assertIn('agy-switch = "agy_switch.cli_main:main"', text)
+        self.assertIn('attr = "agy_switch.state.VERSION"', text)
+        buf = io.StringIO()
+        with mock.patch("agy_switch.accounts.secure_paths"), \
+             contextlib.redirect_stdout(buf):
+            self.assertEqual(agy._cli_main.main(["version"]), 0)
+        self.assertIn(agy.VERSION, buf.getvalue())
+
+    def test_web_ui_contrast_i18n_and_modal_a11y_contracts(self):
+        dash = (ROOT / "agy_switch" / "web" / "js" / "40_dashboard.js").read_text(encoding="utf-8")
+        utils = (ROOT / "agy_switch" / "web" / "js" / "10_utils.js").read_text(encoding="utf-8")
+        actions = (ROOT / "agy_switch" / "web" / "js" / "80_actions.js").read_text(encoding="utf-8")
+        modal = (ROOT / "agy_switch" / "web" / "js" / "90_modal.js").read_text(encoding="utf-8")
+        self.assertIn("Current is best overall", dash)
+        self.assertIn("当前已是综合最佳", dash)
+        btn_block = dash.split("const recPanel =")[1].split("</button>")[0]
+        self.assertNotIn('class="muted"', btn_block)
+        self.assertIn("c.steps + ' steps · session '", dash)
+        self.assertIn('<div class="t" data-no-i18n>', dash)
+        self.assertIn('<span data-no-i18n>\' + esc(greetingName)', dash)
+        self.assertIn('.mt,.mc,[data-no-i18n]', utils)
+        self.assertIn('<span class="t" data-no-i18n>', actions)
+        self.assertIn('aria-modal="true"', modal)
+        self.assertIn("e.key === 'Escape'", modal)
 
 
 if __name__ == "__main__":

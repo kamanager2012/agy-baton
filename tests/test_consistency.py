@@ -49,6 +49,13 @@ class StoreMergeTest(unittest.TestCase):
         self.assertEqual(agy.get_store()["accounts"]["a1"]["email"], "a1@example.com")
         self.assertEqual(agy.load_store()["accounts"]["a1"]["email"], "a1@example.com")
 
+    def test_store_txn_isolates_uncommitted_mutations_from_get_store(self):
+        with agy.store_txn() as tx:
+            tx["accounts"]["a1"]["email"] = "inflight@example.com"
+            self.assertEqual(agy.get_store()["accounts"]["a1"]["email"], "a1@example.com")
+        self.assertEqual(agy.get_store()["accounts"]["a1"]["email"], "inflight@example.com")
+        self.assertEqual(agy.load_store()["accounts"]["a1"]["email"], "inflight@example.com")
+
     def test_persist_false_does_not_touch_disk(self):
         stale = agy.get_store()
         agy._persist_quota_flags(stale, stale["accounts"]["a1"],

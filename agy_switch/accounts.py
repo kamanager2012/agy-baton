@@ -173,24 +173,22 @@ def get_store() -> dict:
 
 @contextmanager
 def store_txn():
-    """账号库写事务：文件锁内重新读盘 → 修改 → 原子写回。
+    """账号库写事务：文件锁内重新读盘 → 私有副本修改 → 原子写回再发布缓存。
 
-    修复跨进程「读-改-写」丢更新：不能拿进程内旧缓存覆盖别的进程刚写的账号。
+    修复跨进程「读-改-写」丢更新，同时隔离未提交的中间态，避免并发读线程看到半成品或脏回滚。
     """
     global _STORE_CACHE, _STORE_MTIME_NS
     mod_state.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     with mod_util.file_lock():
-        mod_state._STORE_CACHE = load_store()
-        mod_state._STORE_MTIME_NS = _store_mtime_ns()
+        working = load_store()
         try:
-            yield mod_state._STORE_CACHE
-            save_store(mod_state._STORE_CACHE)
+            yield working
+            save_store(working)
         except BaseException:
-            # 事务未提交：不能让未落盘的脏 dict 留在进程缓存里。
+            # 事务未提交：清理可能被中途写入污染的进程缓存。
             mod_state._STORE_CACHE = None
             mod_state._STORE_MTIME_NS = -1
             raise
-        mod_state._STORE_MTIME_NS = _store_mtime_ns()
 
 
 

@@ -5,6 +5,14 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.3.8（二审收敛与细节优化）
+
+- 状态事务与并发快照隔离：`store_txn()` 改为在文件锁内加载独立副本，仅在提交时通过 `save_store()` 落盘并发布进程内缓存，防止并发读线程看到未提交修改；`/api/state`、`/api/usage`、`/api/requests`、`/api/settings`、`/api/account/token`、`/api/export` 统一在锁内深拷贝快照后再处理。
+- 前台 `watch` 与自动选号补齐：`agy-switch watch` 补齐 `auto_switch_quota` 新鲜缓存 5H 额度阈值兜底（与 `serve` 内置守夜对齐）；无明确模型族（双族均低或通用 429）时优先挑选双族均衡账号而非偏科账号，并透传 `family` 使族级优先级（`priority_gemini` / `priority_claude`）生效。
+- Web UI 可读性、多语言保护与弹窗无障碍：当前账号已是综合最佳时仪表盘主推荐按钮禁用并显示「当前已是综合最佳 / Current is best overall」，移除按钮内低对比度的 `.muted` 样式；修正英文模式会话行 `steps · session` 本地化；为问候语姓名、会话标题、工作区路径、分组/标签及对话正文（`.mt`/`.mc`）补齐翻译豁免；所有弹窗补齐 `role="dialog" aria-modal="true"` 与 `Escape` 键关闭。
+- 进程卫生、打包标准与 CI 供应链加固：`open_terminal()` 显式解析 `agy` 路径并用守护线程回收终端子进程退出码，避免长驻 `serve` 产生僵尸进程；`http_json()` 在 `HTTPError` 分支显式 `close()` 消除 `ResourceWarning`；新增零依赖标准 `pyproject.toml` 并在 `NOTICE.md` 补注 `cc-switch` 的 MIT 许可；清理 6 处重复字典键（`F601`），将 `check.sh` 与 CI 的 `ruff` 规则扩展至 `--select F,E9`（固定 `ruff==0.16.3`、锁定 GitHub Actions 完整 commit SHA、临时目录全部改用 `mktemp` 自动清理）。
+- 测试增至 353 个：新增事务未提交隔离、均衡选号、族级优先级、`watch --once` 新鲜额度触发、无真实 `HOME` 沙盒终端启动与子进程回收、`HTTPError` 关闭及前端无障碍契约等 8 个回归用例。
+
 ### 1.3.7（稳定性优化）
 
 - 修复 `agy_version()` 缓存失效只检查 `~/.local/bin/agy` 启动器 mtime 的问题：现在会解析启动器的 `exec` 实体（如 `~/.local/libexec/agy/agy`）并纳入 mtime 检查；只更新实体二进制时也会立即刷新版本缓存，不再等 6 小时 TTL。

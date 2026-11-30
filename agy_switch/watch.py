@@ -100,18 +100,24 @@ def _auto_candidates(store: dict, quotas: dict, reserve: float = 0.0,
         if not scores:
             continue
         if family == "gemini":
+            min_s = avg_s = gemini
             picked_score = gemini
         elif family == "claude":
+            min_s = avg_s = claude
             picked_score = claude
         else:
-            picked_score = max(scores)
+            min_s = min(scores)
+            avg_s = sum(scores) / len(scores)
+            picked_score = min_s if min_s > 0 else avg_s
         if picked_score is None:
             continue
         candidates.append({
             "id": acct["id"], "email": mod_accounts.account_email(acct),
             "plan": quota.get("plan") or acct.get("plan") or "",
+            "min_score": round(min_s * 100, 1),
+            "avg_score": round(avg_s * 100, 1),
             "score": round(picked_score * 100, 1),
-            "priority": mod_quota_stats.account_priority(acct),
+            "priority": mod_quota_stats.account_priority(acct, family or ""),
             "gemini": gemini, "claude": claude, "family": family or "",
         })
     return candidates
@@ -125,7 +131,8 @@ def pick_auto_target(store: dict, quotas: dict, *, strategy: str = "best",
     active = str(store.get("active") or "")
     ordered = _auto_candidates(store, quotas, reserve, family=family)
     if strategy == "round_robin":
-        ordered.sort(key=lambda c: (c["priority"], -c["score"], c["email"]))
+        ordered.sort(key=lambda c: (c["priority"], -c.get("min_score", c["score"]),
+                                    -c.get("avg_score", c["score"]), c["email"]))
         last = str((state or {}).get("last_target") or "")
         if last:
             for i, cand in enumerate(ordered):
@@ -136,9 +143,12 @@ def pick_auto_target(store: dict, quotas: dict, *, strategy: str = "best",
     if not candidates:
         return None
     if strategy == "priority":
-        candidates.sort(key=lambda c: (c["priority"], -c["score"], c["email"]))
+        candidates.sort(key=lambda c: (c["priority"], -c.get("min_score", c["score"]),
+                                       -c.get("avg_score", c["score"]), c["email"]))
     elif strategy != "round_robin":
-        candidates.sort(key=lambda c: (-c["score"], c["priority"], c["email"]))
+        candidates.sort(key=lambda c: (-c.get("min_score", c["score"]),
+                                       -c.get("avg_score", c["score"]),
+                                       c["priority"], c["email"]))
     return candidates[0] if candidates and candidates[0]["score"] > 0 else None
 
 
@@ -358,14 +368,30 @@ def cmd_watch(args) -> int:
     hits_total = 0
     while True:
         store = mod_accounts.get_store()
+        settings = mod_notify.load_settings(store)
         hits = watch_log_tail(mod_calls._log_files(), offsets)
         reason = "日志 429" if hits else state.get("pending_reason")
+        family = _log_quota_family(hits) if hits else state.get("pending_family")
+        quotas = None
         if hits:
             hits_total += len(hits)
             print(mod_core.dim("  [%s] 额度耗尽 %d 条" % (time.strftime("%H:%M:%S"), len(hits))))
+        if not reason and settings.get("auto_switch_quota", True):
+            quotas = (mod_quota.quota_all(store, force=False)
+                      if args.refresh else mod_quota.cached_quotas(store))
+            active_q = quotas.get(str(store.get("active") or "")) or {}
+            ts = active_q.get("_ts")
+            fresh = args.refresh or (bool(active_q) and (ts is None or (mod_util.now() - float(ts or 0) < mod_state.QUOTA_TTL)))
+            if fresh:
+                exhausted, why = _active_quota_exhausted(
+                    store, quotas, threshold=settings["auto_switch_threshold"])
+                if exhausted:
+                    reason = why
+                    family = _active_quota_family(
+                        store, quotas, threshold=settings["auto_switch_threshold"])
         if reason:
-            quotas = mod_quota.quota_all(store, force=True) if args.refresh else mod_quota.cached_quotas(store)
-            family = _log_quota_family(hits) if hits else state.get("pending_family")
+            if quotas is None:
+                quotas = mod_quota.quota_all(store, force=True) if args.refresh else mod_quota.cached_quotas(store)
             result = auto_switch_react(store, dry_run=args.dry_run, state=state,
                                        quotas=quotas, cooldown=cooldown,
                                        max_hops=max_hops, reason=reason, family=family)
@@ -409,7 +435,7 @@ def cmd_tmux(args) -> int:
     print(mod_core.dim(f"  进入: tmux attach -t {session}"))
     print()
     print(mod_core.bold("  以后切换账号就是原窗口一键："))
-    print("    " + mod_core.cyan(f"agy-switch use <账号> --restart"))
+    print("    " + mod_core.cyan("agy-switch use <账号> --restart"))
     print(mod_core.dim("    （tmux 里的 agy 会在同一窗口用新账号重启并续接当前对话）"))
     return r
 

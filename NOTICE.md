@@ -7,7 +7,7 @@ keyring + 文件凭据四步链）、额度监控、请求日志（解析 agy �
 
 请求日志的 agy 会话解析口径（transcript 里的 token / 时间 + `steps`/`gen_metadata` 里的模型与
 毫秒级首字 / 流式耗时，以及速度 / 首字的展示与估算规则）参考了 **cc-switch**
-（上游 https://github.com/farion1231/cc-switch，作者 Jason Young；本机核对的是
+（上游 https://github.com/farion1231/cc-switch ，**MIT 许可**，作者 Jason Young；本机核对的是
 https://github.com/kamanager2012/cc-switch 这个 fork 的 v4.0.29）的 `session_usage_agy`
 实现，按本项目的零依赖约束用 Python 重写；只读本地会话文件，不做任何反代。
 Python 标准库实现（现为多文件包，无第三方运行时依赖），无 Rust/Tauri/反代。
@@ -75,7 +75,7 @@ Attribution and license boundaries:
   component patterns, switching behaviour, and keyring/file credential chain are referenced at the
   design level; no source code is copied (upstream is React + Rust, this project is a Python
   package with vanilla JS frontend assets).
-- **cc-switch** (upstream <https://github.com/farion1231/cc-switch> by Jason Young; the local
+- **cc-switch** (upstream <https://github.com/farion1231/cc-switch>, **MIT License**, by Jason Young; the local
   reference was the v4.0.29 fork at <https://github.com/kamanager2012/cc-switch>): the agy
   session-log parsing approach for the request log (tokens/timestamps from `transcript_full.jsonl`
   plus models and millisecond first-token/streaming durations from `steps`/`gen_metadata`, and the

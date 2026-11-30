@@ -187,7 +187,7 @@ function rpConvRows(filter) {
                                 String(c.id || '').toLowerCase().includes(q))
     .map(c =>
       '<div class="rp-crow"><button onclick="rpResume(' + jsArg(c.id) + ', this)">' +
-      '<span class="t">' + esc(c.title || '(无标题)') + '</span>' +
+      '<span class="t" data-no-i18n>' + esc(c.title || (UI_LANG === 'en' ? '(Untitled)' : '(无标题)')) + '</span>' +
       '<span class="d"><span class="mono">' + esc(c.short || '') + '</span> · ' +
       esc(c.modified_text || '') + ' · ' + (c.steps || 0) + ' steps</span></button></div>').join('');
   return rows || '<div class="rp-empty">' + L('没有匹配的历史会话', 'No matching conversations') + '</div>';
@@ -197,7 +197,7 @@ function rpRender(filter) {
   const running = d.running || [];
   const runRows = running.map(s => {
     const conv = s.conversation
-      ? (esc(s.title || '') + (s.title ? ' ' : '') +
+      ? ((s.title ? '<span data-no-i18n>' + esc(s.title) + '</span> ' : '') +
          '<span class="mono">' + esc(String(s.conversation).slice(0, 8)) + '</span>')
       : L('按目录自动匹配', 'auto-match by directory');
     return '<label class="rp-row"><input type="checkbox" class="rp-chk" checked ' +
@@ -213,7 +213,7 @@ function rpRender(filter) {
                                  'No running agy session. "Restart all" opens a new window to continue.') + '</div>';
   const html =
     '<div class="overlay" onclick="if(event.target===this)closeModal()">' +
-    '<div class="modal rp"><button class="close" onclick="closeModal()">✕</button>' +
+    '<div class="modal rp" role="dialog" aria-modal="true"><button class="close" onclick="closeModal()">✕</button>' +
     '<h3>' + L('重启 agy 会话', 'Restart agy sessions') + '</h3>' +
     '<div class="notice" style="margin-top:0">' +
       L('切换账号后，正在运行的 agy 仍缓存旧凭据；重启会用新账号继续原来的对话。未完成的回合会中断，历史保留。',

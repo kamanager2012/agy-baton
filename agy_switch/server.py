@@ -163,14 +163,14 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
             elif path.path == "/api/state":
                 force = "force=1" in (path.query or "")
                 with mod_util.file_lock():
-                    store = mod_accounts.get_store()
-                    before = copy.deepcopy(store)
-                    mod_credentials.capture_live(store)
-                    if store != before:          # live 无变化时不再每次轮询都重写账号库
-                        mod_accounts.save_store(store)
+                    before = copy.deepcopy(mod_accounts.get_store())
+                    working = copy.deepcopy(before)
+                    mod_credentials.capture_live(working)
+                    if working != before:          # live 无变化时不再每次轮询都重写账号库
+                        mod_accounts.save_store(working)
                     # state_payload 会遍历账号并触发额度/会话逻辑；锁外继续用共享 dict
                     # 会与并发写事务交错，改为锁内快照后再渲染。
-                    snapshot = copy.deepcopy(store)
+                    snapshot = copy.deepcopy(working)
                 payload = mod_conversations.state_payload(snapshot, force_quota=force)
                 payload["app_version"] = mod_state.VERSION
                 self._json(payload)
@@ -199,7 +199,7 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                 except ValueError:
                     status = 0
                 with mod_util.file_lock():
-                    store = mod_accounts.get_store()
+                    store = copy.deepcopy(mod_accounts.get_store())
                 timeline = mod_update.request_account_timeline(store)
                 self._json(mod_request_log.agy_request_log(days=days, page=page, size=size,
                                            model=(qs.get("model") or "").strip(), status=status,
@@ -217,18 +217,19 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                 except ValueError:
                     days, hours = 7, 0
                 with mod_util.file_lock():
-                    store = mod_accounts.get_store()
-                    before = copy.deepcopy(store)
-                    mod_credentials.capture_live(store)
-                    if store != before:
-                        mod_accounts.save_store(store)
+                    before = copy.deepcopy(mod_accounts.get_store())
+                    working = copy.deepcopy(before)
+                    mod_credentials.capture_live(working)
+                    if working != before:
+                        mod_accounts.save_store(working)
+                    store = copy.deepcopy(working)
                 quotas = mod_quota.cached_quotas(store)
                 if store["accounts"] and mod_quota.quota_stale_ids(store):
                     mod_quota.refresh_quota_in_background()
                 self._json(mod_usage_hours.usage_payload(store, quotas, days=days, hours=hours))
             elif path.path == "/api/settings":
                 with mod_util.file_lock():
-                    store = mod_accounts.get_store()
+                    store = copy.deepcopy(mod_accounts.get_store())
                 self._json({
                     "ok": True,
                     "settings": mod_notify.load_settings(store),
@@ -239,7 +240,7 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                 qs = dict(urllib.parse.parse_qsl(path.query or ""))
                 aid = qs.get("id") or ""
                 with mod_util.file_lock():
-                    store = mod_accounts.get_store()
+                    store = copy.deepcopy(mod_accounts.get_store())
                 acct = store["accounts"].get(aid)
                 if not acct:
                     return self._json({"error": "账号不存在"}, 404)
@@ -311,7 +312,7 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                 raw_creds = str(qs.get("creds", "0")).strip().lower()
                 with_creds = raw_creds in ("1", "true", "yes", "on")
                 with mod_util.file_lock():
-                    store = mod_accounts.get_store()
+                    store = copy.deepcopy(mod_accounts.get_store())
                 self._json(mod_accounts.export_store_payload(store, include_creds=with_creds))
             elif path.path == "/api/update/check":
                 qs = dict(urllib.parse.parse_qsl(path.query or ""))

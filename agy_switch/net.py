@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -77,12 +78,15 @@ def http_json(url: str, payload: dict | None = None, token: str | None = None,
             except json.JSONDecodeError:
                 return resp.status, {"_raw": raw[:2000].decode("utf-8", "replace")}
     except urllib.error.HTTPError as exc:
-        raw = exc.read(mod_state.MAX_BODY_BYTES + 1)
         try:
-            body = json.loads(raw or b"{}")
-        except json.JSONDecodeError:
-            body = {"_raw": raw[:2000].decode("utf-8", "replace")}
-        return exc.code, body
+            raw = exc.read(mod_state.MAX_BODY_BYTES + 1)
+            try:
+                body = json.loads(raw or b"{}")
+            except json.JSONDecodeError:
+                body = {"_raw": raw[:2000].decode("utf-8", "replace")}
+            return exc.code, body
+        finally:
+            exc.close()
     except Exception as exc:  # 网络层
         return 0, {"_error": str(exc)}
 

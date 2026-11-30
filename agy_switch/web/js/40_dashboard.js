@@ -146,13 +146,16 @@ function renderDashboard() {
       '<span class="mail">' + esc(b.email) + '</span>' +
       '<span class="chip">' + pctNum(bar ? bar.remaining : null) + '%</span></div>';
   };
+  const isBestLive = !!(bestOverall && liveAcct && bestOverall.id === liveAcct.id);
   const recPanel = '<div class="am-panel">' +
     '<div class="am-panel-h">' + ICO.swap + '<span>最佳账号推荐</span></div>' +
     bestRow(bestG, 'green', '用于 Gemini') +
     bestRow(bestC, 'blue', '用于 Claude') +
-    '<button class="am-btn-primary" ' + (bestOverall ? 'data-id="' + esc(bestOverall.id) + '" onclick="switchTo(this.dataset.id, this)"' : 'disabled') +
-      '>' + (UI_LANG === 'en' ? 'Switch to best overall' : '一键切换最佳') +
-      (bestOverall && bestOverall.email ? '<span class="muted" style="font-weight:400;margin-left:6px">· ' + esc(bestOverall.email) + '</span>' : '') +
+    '<button class="am-btn-primary" ' + ((bestOverall && !isBestLive) ? 'data-id="' + esc(bestOverall.id) + '" onclick="switchTo(this.dataset.id, this)"' : 'disabled') +
+      '>' + (isBestLive
+        ? (UI_LANG === 'en' ? 'Current is best overall' : '当前已是综合最佳')
+        : (UI_LANG === 'en' ? 'Switch to best overall' : '一键切换最佳')) +
+      (bestOverall && bestOverall.email ? '<span style="font-weight:400;margin-left:6px;opacity:.9">· ' + esc(bestOverall.email) + '</span>' : '') +
       '</button>' +
     (agyBlocked.length
       ? '<div class="muted" style="font-size:11px;margin-top:9px;line-height:1.5">' + (UI_LANG === 'en' ? 'Skipped ' : '已跳过 ') + agyBlocked.length +
@@ -177,7 +180,7 @@ function renderDashboard() {
 
   $('#page-dashboard').innerHTML = revertBanner +
     '<div class="am-dash-head">' +
-      '<h1 class="am-hello">你好，' + esc(greetingName) + '</h1>' +
+      '<h1 class="am-hello">' + (UI_LANG === 'en' ? 'Hello, ' : '你好，') + '<span data-no-i18n>' + esc(greetingName) + '</span></h1>' +
       '<div class="am-head-actions">' +
         '<button class="am-btn-ghost" onclick="addAccount()">＋ 添加账号</button>' +
         '<button class="am-btn-primary" onclick="refreshQuota(this)">刷新配额</button>' +
@@ -197,8 +200,9 @@ function dashConvSection() {
   const convs = st.conversations || [];
   if (!convs.length) return '';
   const rows = convs.slice(0, 3).map(c =>
-    '<div class="switch-row"><div><div class="t">' + esc(c.title || '(无标题)') + '</div>' +
-    '<div class="d">' + esc(c.modified_text) + ' · ' + c.steps + ' 步 · 会话 ' + esc(c.short) + '</div></div>' +
+    '<div class="switch-row"><div><div class="t" data-no-i18n>' + esc(c.title || (UI_LANG === 'en' ? '(Untitled)' : '(无标题)')) + '</div>' +
+    '<div class="d">' + esc(c.modified_text) + ' · ' +
+      (UI_LANG === 'en' ? (c.steps + ' steps · session ' + esc(c.short)) : (c.steps + ' 步 · 会话 ' + esc(c.short))) + '</div></div>' +
     '<div class="ctrl"><button onclick="openConversation(' + jsArg(c.id) + ')">阅读</button>' +
     '<button onclick="openTerminal(' + jsArg(c.id) + ', this)">开新会话</button>' +
     '<button onclick="copyCmd(' + jsArg('agy --conversation ' + shQuote(c.id)) + ')">复制命令</button></div></div>').join('');
@@ -257,8 +261,8 @@ function miniWindows(a) {
 }
 function orgBadges(a) {
   const out = [];
-  if (a.group) out.push('<span class="tag info">' + esc(a.group) + '</span>');
-  (a.tags || []).slice(0, 3).forEach(t => out.push('<span class="tag">' + esc(t) + '</span>'));
+  if (a.group) out.push('<span class="tag info" data-no-i18n>' + esc(a.group) + '</span>');
+  (a.tags || []).slice(0, 3).forEach(t => out.push('<span class="tag" data-no-i18n>' + esc(t) + '</span>'));
   return out.join('');
 }
 function acctChips(a) {
@@ -586,12 +590,12 @@ async function showConversations() {
   try {
     const r = await api('/api/conversations?limit=30');
     const rows = (r.conversations || []).map(c =>
-      '<tr><td class="mono">' + esc(c.short) + '</td><td>' + esc(c.title || '') + '</td><td>' + c.steps +
+      '<tr><td class="mono">' + esc(c.short) + '</td><td data-no-i18n>' + esc(c.title || '') + '</td><td>' + c.steps +
       '</td><td>' + esc(c.modified_text) + '</td><td><button onclick="openConversation(' + jsArg(c.id) + ')">阅读</button> ' +
       '<button onclick="openTerminal(' + jsArg(c.id) + ')">开新会话</button> ' +
       '<button onclick="copyCmd(' + jsArg('agy --conversation ' + shQuote(c.id)) + ')">复制命令</button></td></tr>').join('');
     $('#modal-root').innerHTML = '<div class="overlay" onclick="if(event.target===this)closeModal()">' +
-      '<div class="modal"><button class="close" onclick="closeModal()">✕</button>' +
+      '<div class="modal" role="dialog" aria-modal="true"><button class="close" onclick="closeModal()">✕</button>' +
       '<h3>agy 本地对话（' + (r.conversations || []).length + '）</h3>' +
       '<div class="notice" style="margin-top:0">历史保存在 <span class="mono">conversations/&lt;ID&gt;.db</span>，与账号无关；' +
       '切到新账号后运行复制的命令即可继续该对话（最近一次也可用 <span class="mono">agy -c</span>）。</div>' +
@@ -647,10 +651,13 @@ function renderConversation(keepScroll) {
       '</div>';
   }).join('');
   const head = '<div class="conv-head"><div style="min-width:0">' +
-    '<div class="t">' + esc(c.title) + '</div>' +
-    '<div class="d">' + esc(String(m.id || '').slice(0, 8)) + ' · ' + (m.steps_total || 0) + ' 步 · 当前显示 ' +
-      (c.messages || []).length + ' 条 · ' + esc(m.modified_text || '') +
-      (m.workspace ? ' · ' + esc(m.workspace) : '') + '</div></div>' +
+    '<div class="t" data-no-i18n>' + esc(c.title) + '</div>' +
+    '<div class="d">' + esc(String(m.id || '').slice(0, 8)) + ' · ' +
+      (UI_LANG === 'en'
+        ? ((m.steps_total || 0) + ' steps · showing ' + (c.messages || []).length)
+        : ((m.steps_total || 0) + ' 步 · 当前显示 ' + (c.messages || []).length + ' 条')) +
+      ' · ' + esc(m.modified_text || '') +
+      (m.workspace ? ' · <span data-no-i18n>' + esc(m.workspace) + '</span>' : '') + '</div></div>' +
     '<div class="conv-tools">' +
       '<button class="am-btn-ghost" onclick="openTerminal(' + jsArg(m.id || '') + ', this)">开新会话</button>' +
       '<button class="am-btn-ghost" onclick="copyCmd(' + jsArg('agy --conversation ' + shQuote(m.id || '')) + ')">复制续接命令</button>' +
@@ -661,7 +668,7 @@ function renderConversation(keepScroll) {
     ? '<div style="text-align:center;margin:2px 0 10px"><button class="am-btn-ghost" onclick="loadOlderConv(this)">加载更早的消息</button></div>'
     : '';
   $('#modal-root').innerHTML = '<div class="overlay" onclick="if(event.target===this)closeConv()">' +
-    '<div class="modal conv">' + head +
+    '<div class="modal conv" role="dialog" aria-modal="true">' + head +
     '<div class="conv-body" id="convBody">' + more +
     (rows || '<div class="empty">这个会话还没有可显示的文本消息</div>') + '</div></div></div>';
   const body = $('#convBody');

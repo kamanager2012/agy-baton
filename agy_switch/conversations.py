@@ -354,6 +354,13 @@ def _wt_candidates() -> list[str]:
 
 
 
+def _reap_async(proc: subprocess.Popen) -> None:
+    """后台等待子进程退出，避免长期运行 serve 时关闭的终端留下僵尸进程 (<defunct>)。"""
+    if proc.poll() is None:
+        threading.Thread(target=proc.wait, daemon=True).start()
+
+
+
 def open_terminal(conversation: str = "", cwd: str = "") -> dict:
     """弹一个真终端跑 `agy -c / --conversation <ID>`。
 
@@ -369,7 +376,9 @@ def open_terminal(conversation: str = "", cwd: str = "") -> dict:
     workdir = cwd or str(mod_state.HOME)
     if not os.path.isdir(workdir):
         return {"ok": False, "error": f"目录不存在: {workdir}", "fallback": "agy " + " ".join(resume)}
-    script = "cd " + shlex.quote(workdir) + " && exec agy " + " ".join(resume)
+    agy_exe = shlex.quote(agy_binary())
+    script = "cd " + shlex.quote(workdir) + " && exec " + agy_exe + " " + " ".join(
+        shlex.quote(part) for part in resume)
     bash_args = ["bash", "-lc", script]
     last_err = ""
     for wt in _wt_candidates():
@@ -381,10 +390,13 @@ def open_terminal(conversation: str = "", cwd: str = "") -> dict:
             try:
                 proc = subprocess.Popen([wt] + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 time.sleep(0.8)
-                if proc.poll() is None or proc.poll() == 0:
+                rc = proc.poll()
+                if rc is None or rc == 0:
+                    if rc is None:
+                        _reap_async(proc)
                     return {"ok": True, "wt": wt,
                             "command": "agy " + " ".join(resume), "cwd": workdir}
-                last_err = f"wt.exe 退出码 {proc.returncode}"
+                last_err = f"wt.exe 退出码 {rc}"
             except OSError as exc:
                 last_err = str(exc)
     # WSLg/无 Windows Terminal：继续尝试 Linux 桌面终端
@@ -396,10 +408,13 @@ def open_terminal(conversation: str = "", cwd: str = "") -> dict:
             proc = subprocess.Popen([exe] + argv, stdout=subprocess.DEVNULL,
                                     stderr=subprocess.DEVNULL, start_new_session=True)
             time.sleep(0.8)
-            if proc.poll() is None or proc.poll() == 0:
+            rc = proc.poll()
+            if rc is None or rc == 0:
+                if rc is None:
+                    _reap_async(proc)
                 return {"ok": True, "terminal": exe,
                         "command": "agy " + " ".join(resume), "cwd": workdir}
-            last_err = f"{exe_name} 退出码 {proc.returncode}"
+            last_err = f"{exe_name} 退出码 {rc}"
         except OSError as exc:
             last_err = str(exc)
     return {"ok": False, "error": last_err or "找不到可用的终端（Windows Terminal / x-terminal-emulator / gnome-terminal / konsole / xterm）",

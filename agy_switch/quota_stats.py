@@ -220,8 +220,6 @@ def _flat_buckets(quota: dict) -> list:
                 "order": b.get("order", 99),
                 "disabled": bool(b.get("disabled")),
                 "disabled_reason": b.get("disabled_reason") or "",
-                "group_description": group.get("description") or "",
-                "models": group.get("models") or [],
             })
     out.sort(key=lambda b: (b["family_order"], b["order"], b["label"]))
     return out

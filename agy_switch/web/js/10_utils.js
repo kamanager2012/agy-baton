@@ -227,18 +227,18 @@ function trText(value) {
 }
 function trElement(el) {
   if (!el || el.nodeType !== 1) return;
-  if (el.matches('script,style,code,pre,.mono,.em,[data-no-i18n]')) return;
+  if (el.matches('script,style,code,pre,.mono,.em,.mt,.mc,[data-no-i18n]')) return;
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   let node;
   while ((node = walker.nextNode())) {
-    if (node.parentElement && node.parentElement.closest('script,style,code,pre,.mono,.em,[data-no-i18n]')) continue;
+    if (node.parentElement && node.parentElement.closest('script,style,code,pre,.mono,.em,.mt,.mc,[data-no-i18n]')) continue;
     if (!ORIGINAL_TEXT.has(node)) ORIGINAL_TEXT.set(node, node.nodeValue);
     const original = ORIGINAL_TEXT.get(node);
     const translated = UI_LANG === 'en' ? trText(original) : original;
     if (translated !== node.nodeValue) node.nodeValue = translated;
   }
   for (const target of [el, ...Array.from(el.querySelectorAll('*'))]) {
-    if (target.matches('script,style,code,pre,.mono,.em,[data-no-i18n]')) continue;
+    if (target.matches('script,style,code,pre,.mono,.em,.mt,.mc,[data-no-i18n]')) continue;
     let attrs = ORIGINAL_ATTRS.get(target);
     if (!attrs) { attrs = {}; ORIGINAL_ATTRS.set(target, attrs); }
     for (const attr of ['placeholder', 'title', 'aria-label', 'alt']) {
