@@ -14,13 +14,34 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
+import platform
 
 from . import core as mod_core
 from . import state as mod_state
 
 
 
-# ---------------------------------------------------------------- 小工具
+# ---------------------------------------------------------------- 平台识别与通用小工具
+
+def is_macos() -> bool:
+    """是否为 macOS（Darwin）宿主环境。"""
+    return sys.platform == "darwin"
+
+
+def on_wsl() -> bool:
+    """是否为 WSL 环境。"""
+    try:
+        return "microsoft" in platform.release().lower()
+    except Exception:
+        return False
+
+
+def platform_tag() -> str:
+    """返回当前运行平台标签：'macos' / 'wsl' / 'linux'。"""
+    if is_macos():
+        return "macos"
+    return "wsl" if on_wsl() else "linux"
+
 
 def now() -> float:
     return time.time()

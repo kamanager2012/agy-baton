@@ -31,6 +31,7 @@ try {
     <a href="#/settings" data-page="settings">设置</a>
   </nav>
   <div class="head-actions">
+    <button class="ghost" id="miniBtn" onclick="openMiniWindow()" title="打开轻量速切小窗">速切小窗</button>
     <button class="ghost" id="themeBtn" onclick="toggleTheme()" title="切换明暗主题">浅色</button>
     <button class="ghost hidden" id="restartBtn" onclick="openRestartPicker(this)">重启 agy 会话</button>
   </div>
@@ -41,6 +42,7 @@ try {
   <section class="page" id="page-requests"></section>
   <section class="page" id="page-usage"></section>
   <section class="page" id="page-settings"></section>
+  <section class="page" id="page-mini"></section>
 </main></div>
 <div class="toast" id="toast"></div>
 <div class="conn-banner hide" id="connBanner">

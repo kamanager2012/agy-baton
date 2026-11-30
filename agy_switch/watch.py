@@ -487,7 +487,8 @@ def cmd_doctor(_args) -> int:
     print(f"  UA                {mod_quota.user_agent()}")
     print(f"  agy 进程          {len(mod_switch.agy_running())} 个")
     keyring = mod_credentials.keyring_tool()
-    print(f"  钥匙串工具        {keyring or '不可用（WSL/无 agycred 时 agy 本就用文件凭据，不影响）'}")
+    print(f"  平台              {mod_util.platform_tag()}")
+    print(f"  钥匙串工具        {keyring or '不可用（无可用钥匙串工具时 agy 仍使用文件凭据）'}")
     try:
         usage = mod_usage_hours.agy_token_usage(7)
         stats = dict(mod_state._LAST_USAGE_STATS)

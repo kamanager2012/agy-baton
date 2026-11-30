@@ -210,7 +210,24 @@ const EN_TEXT = {
   '近 7 天': '7d', '近 14 天': '14d', '近 30 天': '30d',
   '近 90 天': '90d', '近 180 天': '180d', '近 360 天': '360d',
   '按月 token': 'Monthly tokens', '按小时 token': 'Hourly tokens', '按日 token': 'Daily tokens',
-  '语言': 'Language', '中文': '中文', 'English': 'English'
+  '语言': 'Language', '中文': '中文', 'English': 'English',
+  '速切小窗': 'Mini switcher', '打开轻量速切小窗': 'Open compact quick-switcher',
+  '完整面板': 'Full panel', '返回完整面板': 'Return to full panel',
+  '排序：手动顺序': 'Sort: Manual order', '排序：综合余量': 'Sort: Overall quota',
+  '排序：Gemini 余量': 'Sort: Gemini quota', '排序：Claude 余量': 'Sort: Claude quota',
+  '排序：最近使用': 'Sort: Last used', '排序：邮箱 A-Z': 'Sort: Email A-Z',
+  '手动顺序': 'Manual order', '综合余量': 'Overall quota',
+  'Gemini 余量': 'Gemini quota', 'Claude 余量': 'Claude quota',
+  '邮箱 A-Z': 'Email A-Z', '最后使用': 'Last used', '操作': 'Actions',
+  '邮箱': 'Email', '从未使用': 'Never used', '恢复默认顺序': 'Reset sort',
+  '显示全部': 'Show all', '分页显示': 'Paginate',
+  '手动排序需先恢复默认顺序': 'Switch back to manual order to reorder',
+  '点击按此列排序': 'Click to sort by this column',
+  '当前排序：': 'Sorted by: ',
+  '系统通知（Windows Toast / macOS 通知中心 / Linux notify-send）':
+    'Desktop notifications (Windows Toast / macOS Notification Center / Linux notify-send)',
+  '与 Antigravity-Manager 行为一致（macOS Keychain / Linux 钥匙串；WSL 下 agy 读文件）':
+    'Matches Antigravity-Manager (macOS Keychain / Linux keyring; agy reads files under WSL)'
 };
 const EN_KEYS = Object.keys(EN_TEXT).sort((a, b) => b.length - a.length);
 const ORIGINAL_TEXT = new WeakMap();
@@ -733,6 +750,19 @@ const STATE = { data: null, calls: null, usage: null };
 let ROUTE = 'dashboard';
 let accountFilter = 'all';
 let accountView = 'grid';
+let accountSort = 'default';
+let accountSortAsc = false;
+let accountPage = 1;
+let accountShowAll = false;
+const ACCOUNT_PAGE_SIZE = 12;
 try { accountView = localStorage.getItem('agy_accounts_view') || 'grid'; } catch (e) {}
+try {
+  const savedSort = localStorage.getItem('agy_accounts_sort') || 'default';
+  if (['default', 'overall', 'gemini', 'claude', 'recent', 'email'].indexOf(savedSort) >= 0) {
+    accountSort = savedSort;
+    const savedAsc = localStorage.getItem('agy_accounts_sort_asc');
+    accountSortAsc = savedAsc !== null ? savedAsc === '1' : (savedSort === 'email');
+  }
+} catch (e) {}
 function setView(v) { accountView = v; try { localStorage.setItem('agy_accounts_view', v); } catch (e) {} renderAccounts(); }
 

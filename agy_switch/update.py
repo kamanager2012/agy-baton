@@ -5,6 +5,7 @@ import bisect
 import json
 import re
 import subprocess
+import sys
 import urllib.request
 from pathlib import Path
 
@@ -149,6 +150,16 @@ def _update_git_tags(src: Path) -> tuple[str, str]:
 
 
 
+def detect_upgrade_hint(prefix: str | None = None) -> str:
+    """按当前安装方式给出升级命令（uv tool / pipx / git 源码安装）。"""
+    norm = (prefix if prefix is not None else sys.prefix).replace("\\", "/").lower()
+    if "/uv/tools/agy-switch" in norm or norm.endswith("/uv/tools/agy-switch"):
+        return "uv tool upgrade agy-switch"
+    if "/pipx/venvs/agy-switch" in norm or norm.endswith("/pipx/venvs/agy-switch"):
+        return "pipx upgrade agy-switch"
+    return "git pull && ./install.sh --upgrade"
+
+
 def check_update(repo: Path | None = None, force: bool = False) -> dict:
     """检查最新版本：默认走 GitHub Releases API（6 小时缓存），失败回退 git tag。
 
@@ -190,7 +201,7 @@ def check_update(repo: Path | None = None, force: bool = False) -> dict:
         "name": name,
         "published_at": published,
         "source": source,
-        "upgrade_hint": "git pull && ./install.sh --upgrade",
+        "upgrade_hint": detect_upgrade_hint(),
         "error": error,
         "checked_at": int(mod_util.now()),
         "cached": False,

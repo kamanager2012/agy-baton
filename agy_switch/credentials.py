@@ -1,6 +1,7 @@
 """agy 凭据写入层：钥匙串、IDE 同步、会话重启。"""
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -10,6 +11,7 @@ import signal
 import sqlite3
 import subprocess
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -24,12 +26,33 @@ from . import util as mod_util
 
 
 
+_GO_KEYRING_PREFIX = "go-keyring-base64:"
+
+
 def keyring_tool() -> str | None:
-    candidate = os.environ.get("AGYCRED") or shutil.which("agycred")
-    if candidate and Path(candidate).is_file():
-        return candidate
+    """选择可用的系统钥匙串后端（AGYCRED=none 可显式禁用）。"""
+    env = os.environ.get("AGYCRED")
+    if env is not None:
+        raw_env = env.strip()
+        if raw_env.lower() in ("", "0", "false", "none", "off"):
+            return None
+        if Path(raw_env).is_file():
+            return raw_env
+    which_agycred = shutil.which("agycred")
+    if which_agycred and Path(which_agycred).is_file():
+        return which_agycred
     local = mod_state.HOME / ".local" / "bin" / "agycred"
-    return str(local) if local.is_file() else None
+    if local.is_file():
+        return str(local)
+    if mod_util.is_macos():
+        sec = shutil.which("security")
+        if sec:
+            return sec
+    if not mod_util.on_wsl() and os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        stool = shutil.which("secret-tool")
+        if stool:
+            return stool
+    return None
 
 
 
@@ -54,14 +77,56 @@ def _keyring_payload(cred: dict) -> dict:
     return payload
 
 
+def _encode_go_keyring(payload_json: str) -> str:
+    return _GO_KEYRING_PREFIX + base64.b64encode(payload_json.encode("utf-8")).decode("ascii")
+
+
+def _decode_keyring_secret(raw: str) -> dict | None:
+    text = (raw or "").strip()
+    if not text:
+        return None
+    if text.startswith(_GO_KEYRING_PREFIX):
+        try:
+            text = base64.b64decode(text[len(_GO_KEYRING_PREFIX):]).decode("utf-8")
+        except Exception:
+            return None
+    try:
+        data = json.loads(text)
+    except Exception:
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("token"), dict) else None
+
+
 
 def keyring_write(cred: dict) -> str:
     """写系统钥匙串；返回 'ok' / 'skipped: ...' / '失败: ...'，任何情况都不阻断切换。"""
     tool = keyring_tool()
     if not tool:
-        return "skipped: 没装 agycred"
+        return "skipped: 无可用钥匙串工具"
+    payload_json = mod_util.json_dumps(_keyring_payload(cred)).decode("utf-8")
+    base = os.path.basename(tool)
     try:
-        proc = subprocess.run([tool, "write"], input=mod_util.json_dumps(_keyring_payload(cred)).decode("utf-8"),
+        if base == "security":
+            encoded = _encode_go_keyring(payload_json)
+            # 先尽力删旧条目，再通过 security -i 的 stdin 写入，绝不把 secret 暴露到进程 argv
+            subprocess.run(
+                [tool, "delete-generic-password", "-s", "gemini", "-a", "antigravity"],
+                capture_output=True, text=True, timeout=10)
+            cmd_in = f'add-generic-password -U -s gemini -a antigravity -A -w "{encoded}"\n'
+            proc = subprocess.run([tool, "-i"], input=cmd_in, capture_output=True, text=True, timeout=20)
+            err = (proc.stderr or "").strip()
+            failed = proc.returncode != 0 or any(
+                tok in err.lower() for tok in ("error:", "seckeychain", "could not"))
+            return "ok" if not failed else "失败: " + (err or f"exit {proc.returncode}")[-120:]
+        if base == "secret-tool":
+            encoded = _encode_go_keyring(payload_json)
+            proc = subprocess.run(
+                [tool, "store", "--label=Antigravity CLI",
+                 "service", "gemini", "username", "antigravity",
+                 "xdg:schema", "org.freedesktop.Secret.Generic"],
+                input=encoded, capture_output=True, text=True, timeout=20)
+            return "ok" if proc.returncode == 0 else "失败: " + (proc.stderr or "").strip()[-120:]
+        proc = subprocess.run([tool, "write"], input=payload_json,
                               capture_output=True, text=True, timeout=20)
     except Exception as exc:
         return f"失败: {exc}"
@@ -73,17 +138,23 @@ def keyring_read() -> dict | None:
     tool = keyring_tool()
     if not tool:
         return None
+    base = os.path.basename(tool)
     try:
-        proc = subprocess.run([tool, "read"], capture_output=True, text=True, timeout=20)
+        if base == "security":
+            proc = subprocess.run(
+                [tool, "find-generic-password", "-s", "gemini", "-a", "antigravity", "-w"],
+                capture_output=True, text=True, timeout=20)
+        elif base == "secret-tool":
+            proc = subprocess.run(
+                [tool, "lookup", "service", "gemini", "username", "antigravity"],
+                capture_output=True, text=True, timeout=20)
+        else:
+            proc = subprocess.run([tool, "read"], capture_output=True, text=True, timeout=20)
     except Exception:
         return None
     if proc.returncode != 0:
         return None
-    try:
-        data = json.loads(proc.stdout)
-    except Exception:
-        return None
-    return data if isinstance(data, dict) and isinstance(data.get("token"), dict) else None
+    return _decode_keyring_secret(proc.stdout)
 
 
 
@@ -146,10 +217,54 @@ def agy_pids() -> list[int]:
 
 
 
+def _tmux_panes_via_ps(target_pids: list[int]) -> dict[int, str]:
+    """无 /proc 时（macOS）通过 tmux list-panes + ps 进程树归属运行中的 agy。"""
+    out: dict[int, str] = {}
+    tmux_bin = shutil.which("tmux")
+    if not tmux_bin or not target_pids:
+        return out
+    try:
+        tp = subprocess.run([tmux_bin, "list-panes", "-a", "-F", "#{pane_id}\t#{pane_pid}"],
+                            capture_output=True, text=True, timeout=5)
+        pr = subprocess.run(["ps", "-u", str(os.getuid()), "-o", "pid=,ppid="],
+                            capture_output=True, text=True, timeout=5)
+    except Exception:
+        return out
+    if tp.returncode != 0 or pr.returncode != 0:
+        return out
+    children: dict[int, list[int]] = {}
+    for line in (pr.stdout or "").splitlines():
+        parts = line.strip().split()
+        if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+            children.setdefault(int(parts[1]), []).append(int(parts[0]))
+    wanted = set(target_pids)
+    for line in (tp.stdout or "").splitlines():
+        parts = line.strip().split("\t")
+        if len(parts) != 2 or not parts[1].isdigit():
+            continue
+        pane_id, root_pid = parts[0], int(parts[1])
+        queue = [root_pid]
+        seen = set()
+        while queue:
+            cur = queue.pop(0)
+            if cur in seen:
+                continue
+            seen.add(cur)
+            if cur in wanted:
+                out[cur] = pane_id
+            for ch in children.get(cur, ()):
+                if ch not in seen:
+                    queue.append(ch)
+    return out
+
+
 def agy_tmux_panes() -> dict[int, str]:
     """哪些运行中的 agy 跑在 tmux pane 里（可以原窗口重启）。"""
     out: dict[int, str] = {}
-    for pid in agy_pids():
+    pids = agy_pids()
+    if not os.path.isdir("/proc"):
+        return _tmux_panes_via_ps(pids)
+    for pid in pids:
         try:
             with open(f"/proc/{pid}/environ", "rb") as fh:
                 env = fh.read().split(b"\0")
@@ -332,11 +447,43 @@ def _conversation_project(path: str) -> str:
 
 
 def _pane_cwd(pid: int) -> str:
-    """运行中 agy 进程的工作目录（/proc，取不到返回空串）。"""
+    """运行中 agy 进程的工作目录（/proc 优先，macOS 等无 /proc 环境回退 lsof）。"""
     try:
         return os.readlink("/proc/%d/cwd" % int(pid))
     except (OSError, ValueError):
+        pass
+    lsof = shutil.which("lsof")
+    if not lsof:
         return ""
+    try:
+        res = subprocess.run(
+            [lsof, "-a", "-p", str(int(pid)), "-d", "cwd", "-Fn"],
+            capture_output=True, text=True, timeout=5)
+        if res.returncode == 0:
+            for line in (res.stdout or "").splitlines():
+                if line.startswith("n") and len(line) > 1:
+                    return line[1:].strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _proc_cmdline(pid: int) -> list[str]:
+    """读取进程 argv 列表（/proc 优先，无 /proc 回退 ps）。"""
+    try:
+        with open("/proc/%d/cmdline" % int(pid), "rb") as fh:
+            return [x.decode("utf-8", "replace") for x in fh.read().split(b"\0") if x]
+    except OSError:
+        pass
+    try:
+        res = subprocess.run(
+            ["ps", "-p", str(int(pid)), "-o", "command="],
+            capture_output=True, text=True, timeout=5)
+        if res.returncode == 0 and (res.stdout or "").strip():
+            return shlex.split(res.stdout.strip())
+    except Exception:
+        pass
+    return []
 
 
 
@@ -378,14 +525,23 @@ def conversation_for_cwd(cwd: str, limit: int = 120) -> str:
             project = _conversation_project(path)
             if not project:
                 continue
-            project = project.rstrip("/")
-            if cwd == project:
+            try:
+                project_norm = os.path.realpath(project).rstrip("/")
+            except OSError:
+                project_norm = project.rstrip("/")
+            project_raw = project.rstrip("/")
+            if cwd == project_norm or cwd == project_raw:
                 rank = 2          # 工作区完全一致，最可靠
-            elif cwd.startswith(project + "/") and project not in ("", "/", home):
+                match_len = len(project_norm)
+            elif cwd.startswith(project_norm + "/") and project_norm not in ("", "/", home):
                 rank = 1          # cwd 在项目子目录里；HOME/根目录太宽泛，不参与
+                match_len = len(project_norm)
+            elif cwd.startswith(project_raw + "/") and project_raw not in ("", "/", home):
+                rank = 1
+                match_len = len(project_raw)
             else:
                 continue
-            key = (rank, len(project), mtime)
+            key = (rank, match_len, mtime)
             if best_key is None or key > best_key:
                 best_key, best_id = key, os.path.basename(path)[:-3]
             if rank == 2:
@@ -405,11 +561,7 @@ def _herdr_pane_has_agent(pane: str) -> bool:
 
 def herdr_restart_pane(pane: str, pid: int, conversation: str = "") -> dict | None:
     """在同一个 herdr pane 里原地重启 agy（续接对话），不新开窗口。"""
-    try:
-        with open("/proc/%d/cmdline" % pid, "rb") as fh:
-            cmdline = [x.decode("utf-8", "replace") for x in fh.read().split(b"\0") if x]
-    except OSError:
-        cmdline = []
+    cmdline = _proc_cmdline(pid)
     args = _resume_args(cmdline, conversation)
     try:
         os.kill(pid, signal.SIGTERM)

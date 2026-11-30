@@ -58,6 +58,7 @@ def shoot(lang: str, port: int, root: Path, out: Path) -> list:
     gemini = root / "gemini" / "antigravity-cli"
     env.update({
         "HOME": str(root / "home"),
+        "AGYCRED": "none",
         "AGY_SWITCH_HOME": str(root / "config"),
         "AGY_GEMINI_DIR": str(root / "gemini"),
         "AGY_SWITCH_LIVE": str(gemini / "antigravity-oauth-token"),

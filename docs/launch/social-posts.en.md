@@ -1,6 +1,6 @@
 # Social posts — English
 
-Release page: <https://github.com/kamanager2012/agy-switch/releases/latest> (currently **v1.3.9**)
+Release page: <https://github.com/kamanager2012/agy-switch/releases/latest> (currently **v1.4.0**)
 Screenshots: use `docs/launch/social-preview.en.png` and `docs/screenshots/en/*.png` (all synthetic `@example.com` data).
 
 **Messaging rules**
@@ -33,23 +33,23 @@ It just automates the boring manual step:
 • Switches account + `exec`s `agy --continue` in one command
 • Shows 5h/weekly quotas, per-request token ledger, and 24h usage charts read-only
 
-Zero-dependency Python 3.9+ stdlib package, loopback-only UI, no telemetry, 355 tests passing (v1.3.9).
+Zero-dependency Python 3.9+ stdlib package, loopback-only UI, no telemetry. Now on macOS / Linux / WSL with `uv tool install`, `--mini` quick switcher & 371 tests passing (v1.4.0).
 
-Repo + 4-line install in reply 👇
+Repo + install in reply 👇
 (Still subject to Google ToS — same risk level as switching by hand, just without proxy risk.)
 ```
 
 **Immediate self-reply**:
 
 ```text
-Source & install (CC BY-NC-SA 4.0, Linux / WSL):
+Source & install (CC BY-NC-SA 4.0, macOS / Linux / WSL):
 https://github.com/kamanager2012/agy-switch
 
-Release v1.3.9:
+Release v1.4.0:
 https://github.com/kamanager2012/agy-switch/releases/latest
 
-git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
-./install.sh --all
+uv tool install git+https://github.com/kamanager2012/agy-switch && agy-switch service install
+# or git clone ... && ./install.sh --all
 agy-switch doctor && agy-switch import
 agy-switch use 2
 ```
@@ -67,7 +67,7 @@ Antigravity CLI (`agy`) only stores one Google account at a time.
 
 Juggling Pro/Ultra/work accounts meant logging out, re-authing, and losing my active session multiple times a day.
 
-So I built `agy-switch` (v1.3.9): a local, no-proxy account switcher that resumes the exact conversation in 1 command 🧵👇
+So I built `agy-switch` (v1.4.0): a local, no-proxy account switcher for macOS / Linux / WSL that resumes the exact conversation in 1 command 🧵👇
 ```
 (Attach: `docs/launch/social-preview.en.png` or `docs/screenshots/en/dashboard.png`)
 
@@ -88,8 +88,8 @@ What daily workflow looks like:
 
 • `agy-switch use 2` swaps creds & `exec`s `agy --continue`
 • Model-family-aware (Gemini / Claude) auto-switch & balanced fallback
-• In-place restart picker for `herdr` / `tmux` / bare terminals
-• Read-only 5h + weekly pool bars, per-request ledger, 24h usage charts
+• In-place restart picker (`herdr` / `tmux` / bare terminals) + native macOS Terminal/iTerm2 & Keychain
+• `--mini` compact switcher (`380x540`), account sorting/pagination (`>12`), read-only 5h+weekly pools & 24h charts
 ```
 (Attach: `docs/screenshots/en/accounts.png`, `docs/screenshots/en/requests.png`, `docs/screenshots/en/usage.png`)
 
@@ -97,10 +97,10 @@ What daily workflow looks like:
 
 ```text
 Engineering constraints:
-• Zero-dependency Python 3.9+ stdlib package
-• Loopback-only (`127.0.0.1`) UI with per-process session token & `0600` creds
+• Zero-dependency Python 3.9+ stdlib package (`uv tool` / `pipx` / `./install.sh`)
+• Loopback-only (`127.0.0.1`) UI with per-process session token & `0600` creds (`agy-switch service` for systemd / launchd)
 • Atomic upgrades + auto-rollback (`./install.sh --upgrade`)
-• 355 tests green on CI
+• 371 tests green across Ubuntu & macOS CI
 
 Open source (CC BY-NC-SA 4.0), not affiliated with Google.
 Still subject to Google's ToS/risk checks — no ban-proof claim.
@@ -142,11 +142,13 @@ terms and risk checks — this keeps the risk at the same level as switching by 
 
 Beyond switching, it reads (never writes) local `agy` data: 5-hour/weekly and per-model quotas,
 per-request logs, token usage and cost estimates (marked `≈`), plus model-family-aware auto-switch on
-429/quota exhaustion, `herdr`/`tmux` session restart handling, a `statusline`, MCP tools, and
-isolated parallel profiles.
+429/quota exhaustion, `herdr`/`tmux` session restart handling, a `statusline`, MCP tools, `--mini`
+compact quick-switcher, account sorting & pagination, and isolated parallel profiles.
 
-Zero-dependency Python 3.9+ stdlib package, Linux/WSL, no telemetry, loopback-only Web UI, 355
-automated tests, atomic `--upgrade`/`--rollback`. License: CC BY-NC-SA 4.0 (non-commercial).
+Zero-dependency Python 3.9+ stdlib package (`uv tool install` / `pipx` / `./install.sh`) for
+macOS, Linux, and WSL (`agy-switch service` manages `launchd` and `systemd --user`), no telemetry,
+loopback-only Web UI, 371 automated tests across Ubuntu & macOS CI, atomic `--upgrade`/`--rollback`.
+License: CC BY-NC-SA 4.0 (non-commercial).
 
 Repo: https://github.com/kamanager2012/agy-switch
 

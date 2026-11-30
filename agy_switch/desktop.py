@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import os
-import platform
+import plistlib
 import shlex
 import shutil
 import subprocess
@@ -21,10 +21,7 @@ from . import util as mod_util
 
 
 def on_wsl() -> bool:
-    try:
-        return "microsoft" in platform.release().lower()
-    except Exception:
-        return False
+    return mod_util.on_wsl()
 
 
 
@@ -63,11 +60,22 @@ def win_to_wsl_path(path: str) -> str:
 
 
 def ensure_ui(port: int = 3799, host: str = "127.0.0.1", wait: float = 15.0) -> bool:
-    """确保 UI 后端在跑：先 systemd 用户服务，起不来再自己拉一个。"""
+    """确保 UI 后端在跑：先 systemd / launchd 用户服务，起不来再自己拉一个。"""
     if mod_cli.ui_alive(host, port):
         return True
     started = False
-    if shutil.which("systemctl"):
+    if mod_util.is_macos() and shutil.which("launchctl"):
+        plist = os.path.expanduser("~/Library/LaunchAgents/com.agy-switch.ui.plist")
+        if os.path.isfile(plist):
+            uid = os.getuid()
+            started = subprocess.call(
+                ["launchctl", "kickstart", "-k", f"gui/{uid}/com.agy-switch.ui"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
+            if not started:
+                started = subprocess.call(
+                    ["launchctl", "load", "-w", plist],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
+    elif shutil.which("systemctl"):
         started = subprocess.call(
             ["systemctl", "--user", "start", "agy-switch-ui.service"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
@@ -109,10 +117,31 @@ def pick_win_browser(desired: str = "auto"):
 
 
 
+def pick_macos_browser(desired: str = "auto"):
+    """扫描 macOS Chromium 系浏览器可执行文件。"""
+    desired = (desired or "auto").lower()
+    candidates = (
+        ("chrome", "Google Chrome.app/Contents/MacOS/Google Chrome"),
+        ("edge", "Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
+        ("chromium", "Chromium.app/Contents/MacOS/Chromium"),
+        ("brave", "Brave Browser.app/Contents/MacOS/Brave Browser"),
+    )
+    roots = ("/Applications", os.path.expanduser("~/Applications"))
+    for name, rel in candidates:
+        if desired not in ("auto", name):
+            continue
+        for root in roots:
+            exe = os.path.join(root, rel)
+            if os.path.isfile(exe):
+                return name, exe
+    return None, None
+
+
 def pick_linux_browser(desired: str = "auto"):
-    names = ("google-chrome", "chromium", "chromium-browser", "microsoft-edge")
+    names = ("google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser")
     for name in names:
-        if desired not in ("auto", name.split("-")[0], "chrome", "edge"):
+        short = name.split("-")[0]
+        if desired not in ("auto", name, short):
             continue
         path = shutil.which(name)
         if path:
@@ -133,6 +162,16 @@ def launch_app_window(url: str, browser: str = "auto", size: str = "1280,900") -
     """以 --app 模式打开独立窗口，返回 (浏览器名, Popen 或 None)。"""
     common = ["--app=" + url, "--window-size=" + size, "--no-first-run",
               "--no-default-browser-check", "--disable-session-crashed-bubble"]
+    if mod_util.is_macos():
+        name, exe = pick_macos_browser(browser)
+        if exe:
+            profile = str(mod_state.CONFIG_DIR / "app-profile")
+            os.makedirs(profile, exist_ok=True)
+            proc = subprocess.Popen(
+                [exe] + common + ["--user-data-dir=" + profile],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return name, proc
+        return None, None
     if on_wsl() and browser in ("auto", "chrome", "edge"):
         name, exe = pick_win_browser(browser)
         if name and exe:
@@ -266,11 +305,52 @@ def _write_win_launcher(icons: dict) -> bool:
 
 
 
+def _install_macos_app_bundle(cli: str, icons: dict, port: int = 3799) -> str:
+    """在 ~/Applications/ 生成 agy-switch.app（Spotlight / Dock / 启动台可直接启动）。"""
+    app_dir = os.path.expanduser("~/Applications/agy-switch.app")
+    contents = os.path.join(app_dir, "Contents")
+    macos_dir = os.path.join(contents, "MacOS")
+    res_dir = os.path.join(contents, "Resources")
+    os.makedirs(macos_dir, exist_ok=True)
+    os.makedirs(res_dir, exist_ok=True)
+    plist = {
+        "CFBundleDevelopmentRegion": "zh_CN",
+        "CFBundleDisplayName": mod_state.APP_NAME,
+        "CFBundleExecutable": "agy-switch-app",
+        "CFBundleIdentifier": "com.agy-switch.app",
+        "CFBundleInfoDictionaryVersion": "6.0",
+        "CFBundleName": mod_state.APP_NAME,
+        "CFBundlePackageType": "APPL",
+        "CFBundleShortVersionString": mod_state.VERSION,
+        "CFBundleVersion": mod_state.VERSION,
+        "LSMinimumSystemVersion": "12.0",
+    }
+    if icons.get("png") and os.path.isfile(icons["png"]):
+        shutil.copy2(icons["png"], os.path.join(res_dir, "agy-switch.png"))
+        plist["CFBundleIconFile"] = "agy-switch.png"
+    with open(os.path.join(contents, "Info.plist"), "wb") as fh:
+        plistlib.dump(plist, fh)
+    launcher = os.path.join(macos_dir, "agy-switch-app")
+    with open(launcher, "w", encoding="utf-8") as fh:
+        fh.write(
+            "#!/bin/sh\n"
+            'export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"\n'
+            f"exec {cli} app --port {int(port)}\n"
+        )
+    os.chmod(launcher, 0o755)
+    return app_dir
+
+
 def install_launchers(port: int = 3799) -> int:
-    """装 WSL .desktop 启动器 + Windows 快捷方式。"""
-    cli = shutil.which("agy-switch") or shlex.join(mod_util.self_command())
+    """装平台应用启动器（macOS `.app` / Linux & WSL `.desktop` / Windows 快捷方式）。"""
+    which_cli = shutil.which("agy-switch")
+    cli = shlex.quote(which_cli) if which_cli else shlex.join(mod_util.self_command())
     icons = write_icon_assets()
     ok = 0
+    if mod_util.is_macos():
+        app_dir = _install_macos_app_bundle(cli, icons, port)
+        print(mod_core.green("✓ macOS 应用启动器: ") + mod_core.dim(app_dir))
+        return 1
     apps_dir = os.path.expanduser("~/.local/share/applications")
     icon_dir = os.path.expanduser("~/.local/share/icons/hicolor/256x256/apps")
     os.makedirs(apps_dir, exist_ok=True)
@@ -282,10 +362,13 @@ def install_launchers(port: int = 3799) -> int:
     with open(desktop, "w", encoding="utf-8") as fh:
         fh.write("[Desktop Entry]\nType=Application\nName=" + mod_state.APP_NAME + "\n"
                  "Comment=一键切换 Antigravity CLI 订阅账号\n"
-                 "Exec=" + cli + " app\nIcon=" + icon_dst + "\n"
-                 "Terminal=false\nCategories=Development;Utility;\nStartupNotify=false\n")
+                 "Exec=" + cli + f" app --port {int(port)}\nIcon=" + icon_dst + "\n"
+                 "Terminal=false\nCategories=Development;Utility;\nStartupNotify=false\n"
+                 "Actions=Mini;\n\n"
+                 "[Desktop Action Mini]\nName=速切小窗 (Mini)\n"
+                 "Exec=" + cli + f" app --mini --port {int(port)}\n")
     os.chmod(desktop, 0o755)
-    print(mod_core.green("✓ WSL 应用菜单启动器: ") + mod_core.dim(desktop))
+    print(mod_core.green("✓ 应用菜单启动器: ") + mod_core.dim(desktop))
     ok += 1
     if on_wsl():
         if _write_win_launcher(icons):
@@ -298,24 +381,26 @@ def install_launchers(port: int = 3799) -> int:
 
 def cmd_app(args) -> int:
     port = getattr(args, "port", 3799) or 3799
+    mini = bool(getattr(args, "mini", False))
+    size = getattr(args, "size", None) or ("380,540" if mini else "1280,900")
     host = "127.0.0.1"
     if getattr(args, "install", False):
         install_launchers(port)
         if not getattr(args, "run_after_install", False):
             print()
-            print(mod_core.dim("  以后双击桌面/开始菜单的「" + mod_state.APP_NAME + "」即可打开，"
-                      "或运行 agy-switch app"))
+            print(mod_core.dim("  以后直接从桌面/应用启动器打开「" + mod_state.APP_NAME + "」，"
+                      "或运行 agy-switch app" + (" --mini" if mini else "")))
             return 0
-    url = "http://" + host + ":" + str(port) + "/"
+    url = "http://" + host + ":" + str(port) + ("/?mini=1#/mini" if mini else "/")
     if not mod_cli.ui_alive(host, port):
         print(mod_core.dim("  正在启动后台服务…"))
         if not ensure_ui(port, host):
             print(mod_core.yellow("! 后端没起来，试试: agy-switch serve"))
             return 1
     name, proc = launch_app_window(url, browser=getattr(args, "browser", "auto"),
-                                   size=getattr(args, "size", "1280,900"))
+                                   size=size)
     if not proc:
-        print(mod_core.yellow("! 没找到可用浏览器（Chrome / Edge / Chromium）"))
+        print(mod_core.yellow("! 没找到可用浏览器（Chrome / Edge / Chromium / Brave）"))
         print(mod_core.dim("  改用默认浏览器打开: " + url))
         webbrowser.open(url)
         return 0

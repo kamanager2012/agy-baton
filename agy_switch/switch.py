@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+import shlex
+import subprocess
 from pathlib import Path
 
 from . import accounts as mod_accounts
@@ -113,7 +115,7 @@ def switch_to(needle: str, store: dict, *, sync: bool = True, do_refresh: bool =
             print(mod_core.dim("        " + " · ".join(notes)))
         print((mod_core.green(mod_core.cli_tr("  核对: ✓ 凭据一致")) if verified else mod_core.red(mod_core.cli_tr("  核对: ✗ 凭据不一致，请重试或重新授权"))))
         if keyring:
-            ring_text = "✓" if ring_verified else ("✗ 不一致" if ring_verified is False else "跳过（没装 agycred 或读不到）")
+            ring_text = "✓" if ring_verified else ("✗ 不一致" if ring_verified is False else "跳过（未找到可用钥匙串工具或读不到）")
             print(mod_core.dim(mod_core.cli_tr("  钥匙串核对: ") + ring_text))
         running = mod_credentials.agy_pids()
         if restart and rr["killed"]:
@@ -233,6 +235,39 @@ def _cmdline_is_agy(raw: bytes, pid: int | str = "") -> bool:
     return False
 
 
+def _ps_agy_processes() -> list[str]:
+    """无 /proc 时（如 macOS）通过 ps 枚举当前用户的 agy 进程。"""
+    pids: list[str] = []
+    try:
+        r = subprocess.run(
+            ["ps", "-u", str(os.getuid()), "-o", "pid=,command="],
+            capture_output=True, text=True, timeout=5)
+    except Exception:
+        return pids
+    if r.returncode != 0:
+        return pids
+    self_pid = os.getpid()
+    for line in (r.stdout or "").splitlines():
+        raw = line.strip()
+        if not raw:
+            continue
+        parts = raw.split(None, 1)
+        if len(parts) < 2 or not parts[0].isdigit():
+            continue
+        pid = int(parts[0])
+        if pid == self_pid:
+            continue
+        cmd = parts[1].strip()
+        try:
+            exe = shlex.split(cmd)[0]
+        except ValueError:
+            exe = cmd.split()[0]
+        if os.path.basename(exe) not in AGY_BASENAMES:
+            continue
+        pids.append(f"{pid}: {cmd[:90]}")
+    return pids
+
+
 def agy_running() -> list[str]:
     pids = []
     try:
@@ -250,5 +285,5 @@ def agy_running() -> list[str]:
             cmdline = raw.replace(b"\x00", b" ").decode("utf-8", "replace").strip()
             pids.append(f"{entry}: {cmdline[:90]}")
     except OSError:
-        pass
+        return _ps_agy_processes()
     return pids

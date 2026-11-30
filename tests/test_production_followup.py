@@ -455,6 +455,16 @@ class FrontendContractTest(unittest.TestCase):
         self.assert_contains(".am-stat-row.cols-5")
         self.assert_contains('class="am-stat-row cols-')
 
+    def test_mini_switcher_and_account_sort_pagination_contracts(self):
+        self.assert_contains('id="page-mini"')
+        self.assert_contains('id="miniBtn"')
+        self.assert_contains("function renderMini")
+        self.assert_contains("function setAccountSort")
+        self.assert_contains("const ACCOUNT_PAGE_SIZE = 12")
+        self.assert_contains("agy_accounts_sort")
+        self.assert_contains('class="listfoot-pager"')
+        self.assertNotIn('id="acctSearch"', self.src)
+
 
 class HeadersTest(unittest.TestCase):
     def test_csp_and_permissions_policy_present(self):

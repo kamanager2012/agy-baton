@@ -1,11 +1,11 @@
 [中文](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.md) | [English](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.en.md)
 
-# agy-switch v1.3.9 — 不反代的安全 agy 换号器
+# agy-switch v1.4.0 — 不反代的安全 agy 换号器
 
 > **不反代、不改请求的安全 agy 换号器**：只换本机登录态（与手动换号等价），
 > 切号 + 续接对话一个动作，套餐额度和 token 用量只读可见。
 
-基于 **v1.3.9**（[Release](https://github.com/kamanager2012/agy-switch/releases/tag/v1.3.9)）：自 v1.2.0 公开定位重构以来，项目已完成多文件标准库包架构拆解（`agy_switch/` + 零第三方运行时依赖）、原子升级/回滚、模型族感知的 Gemini/Claude 双池自动切号与均衡兜底、`herdr`/`tmux`/裸终端会话接续重启、24 小时柱状与趋势用量分析，以及 355 个全量回归测试。
+基于 **v1.4.0**（[Release](https://github.com/kamanager2012/agy-switch/releases/tag/v1.4.0)）：在纯本机、绝对零反代红线之下，v1.4.0 正式补齐 **macOS + 原生 Linux 桌面支持**（钥匙串 stdin 同步、`/proc` 缺失全链路退避、Terminal / iTerm2 与 Notification Center 集成、`~/Applications/agy-switch.app`）、**零门槛安装与跨平台服务 CLI**（`uv tool` / `pipx` + `agy-switch service` 统一管理 `systemd --user` 与 `launchd`）、**轻量速切小窗**（`--mini` / `#/mini` `380×540`），以及**大号池账号排序与超过 12 个自动分页**；通过 371 项回归测试，并扩展至 `ubuntu-22.04`（3.9 / 3.12）与 `macos-latest`（3.12）CI 矩阵。
 
 ## 为什么值得用
 
@@ -29,7 +29,7 @@
 | 额度与资格 | Gemini / Claude 双模型族 5H + 周额度 4 进度条、重置倒计时、账号资格预检 |
 | 账本与监控 | 逐请求日志、token 用量（24 小时柱状图 + 趋势图 + 缓存命中率）、成本估算（≈）、`statusline` |
 | 自动化 | 429 / 额度见底模型族感知自动切号（双族均衡兜底 + 族级优先级、冷却、连切上限、周额度保留）、MCP、并行实例 |
-| 客户端与工程 | 本地 Web UI / 桌面窗口（中英双语 + 深浅色），纯 Python 标准库多文件包、零第三方依赖、355 项测试 |
+| 客户端与工程 | 本地 Web UI / 桌面独立窗口与 `--mini` 速切小窗（中英双语 + 深浅色）、账号排序与 >12 自动分页，纯标准库零依赖、371 项测试 |
 
 ## 界面预览
 
@@ -41,18 +41,23 @@
 | --- | --- |
 | ![请求日志](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/requests.png) | ![用量统计](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/usage.png) |
 
-## 安装（Linux / WSL，Python 3.9+）
+## 安装（Linux / macOS / WSL，Python 3.9+）
 
 ```bash
+# 方式一：uv / pipx（零第三方依赖）
+uv tool install git+https://github.com/kamanager2012/agy-switch
+agy-switch service install   # 自动按平台配 systemd --user 或 launchd
+
+# 方式二：源码克隆 + 一键安装
 git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
-./install.sh --all        # 命令行 + 本地 Web UI 服务 + 桌面启动器
+./install.sh --all        # 命令行 + 后台 Web UI 服务 + 桌面启动器
 agy-switch doctor         # 环境自检
 agy-switch import         # 收录 agy 当前登录的账号
 agy-switch use 2          # 切到第 2 个号，并续接最近的对话
 ```
 
-也支持只装命令行（`./install.sh`）、只装服务（`./install.sh --systemd`）；
-升级 `./install.sh --upgrade`、回滚 `./install.sh --rollback`。完整说明见
+也支持只装命令行（`./install.sh` / `./install.sh --no-service`）、只配服务（`./install.sh --service`，兼容 `--systemd`）；
+升级用 `agy-switch service restart` 或 `./install.sh --upgrade`（`uv tool upgrade agy-switch` / `pipx upgrade agy-switch`）、回滚 `./install.sh --rollback`。完整说明见
 [README](https://github.com/kamanager2012/agy-switch/blob/master/README.md)。
 
 ## 边界与诚实说明

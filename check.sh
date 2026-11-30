@@ -50,6 +50,6 @@ echo "== 包导入冒烟"
 python3 -c "import agy_switch; print('  version', agy_switch.VERSION)"
 
 echo "== 单元测试"
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
+AGYCRED=none PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
 
 echo "✓ 全部通过"

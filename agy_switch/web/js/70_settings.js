@@ -36,7 +36,7 @@ function renderSettings() {
       '</div>' +
       '<div class="am-panel" style="margin-top:12px"><div class="am-panel-h">' + icon('terminal') + '<span>维护操作</span></div>' +
         row('刷新全部额度', '重新向 Google 拉取 5h / 周配额', '<button class="am-btn-ghost" onclick="refreshQuota(this)">立即刷新</button>') +
-        row('系统通知', '切号完成 / 配额不足 / 切换被旧会话撤销时弹 Windows 通知', toggle('notify', '系统通知')) +
+        row('系统通知', '系统通知（Windows Toast / macOS 通知中心 / Linux notify-send）', toggle('notify', '系统通知')) +
         row('重启 agy 会话', '原地重启：herdr/tmux 在同一个 pane 里续接；裸终端才开新窗口', '<button class="am-btn-ghost warn" onclick="openRestartPicker(this)">重启 (' + (st.running_count || 0) + ')</button>') +
         row('清空额度快照', '删除本地 quota_history.jsonl（用量趋势重置）', '<button class="am-btn-ghost danger" onclick="clearHistory(this)">清空</button>') +
         row('重新扫描日志', '清空解析缓存，重新统计请求日志', '<button class="am-btn-ghost" onclick="reloadAll(this)">重新扫描</button>') +
@@ -45,7 +45,7 @@ function renderSettings() {
     body =
       '<div class="am-panel"><div class="am-panel-h">' + icon('users') + '<span>账号设置</span>' +
         '<span class="sub-inline">修改立即生效，无需保存</span></div>' +
-        row('同步写入系统钥匙串', '与 Antigravity-Manager 行为一致；WSL 下 agy 读文件，写钥匙串无副作用', toggle('keyring', '同步写入系统钥匙串')) +
+        row('同步写入系统钥匙串', '与 Antigravity-Manager 行为一致（macOS Keychain / Linux 钥匙串；WSL 下 agy 读文件）', toggle('keyring', '同步写入系统钥匙串')) +
         row('同时写 IDE / 语言服务兼容凭据', 'jetski-standalone / oauth_creds.json / google_accounts.json', toggle('full_sync', '同时写 IDE / 语言服务兼容凭据')) +
         row('切换后自动结束旧 agy 会话', '让新账号立刻生效（会中断正在跑的会话）', toggle('restart_after_switch', '切换后自动结束旧 agy 会话')) +
         row('额度耗尽自动切号', '盯 agy 日志：429 时自动切到余量最多的号（只重启 tmux/herdr 会话）', toggle('auto_switch', '额度耗尽自动切号')) +

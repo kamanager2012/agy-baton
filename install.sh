@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# agy-switch 安装/升级/回滚脚本（生产运维入口）
+# agy-switch 安装/升级/回滚脚本（Linux systemd + macOS launchd 生产运维入口）
 #
 # 用法：
 #   ./install.sh                     # 只装命令行工具
-#   ./install.sh --systemd           # 额外安装并启动 Web UI 服务（127.0.0.1:3799，开机自启）
-#   ./install.sh --all               # 命令 + 服务 + 桌面启动器
+#   ./install.sh --service           # 额外安装并启动 Web UI 服务（Linux systemd / macOS launchd，127.0.0.1:3799）
+#   ./install.sh --systemd           # 同 --service（兼容旧参数名）
+#   ./install.sh --all               # 命令 + 服务 + 桌面启动器（.desktop / macOS .app / Windows 快捷方式）
+#   ./install.sh --no-service        # 仅安装 CLI，跳过后台服务配置
 #   ./install.sh --upgrade           # 升级：备份旧版本 → 原子替换应用目录 → 重启服务 → 健康检查；失败自动回滚
 #   ./install.sh --rollback          # 回滚到上一个应用版本并重启服务
 #   ./install.sh --uninstall         # 卸载（保留账号库 ~/.config/agy-switch）
@@ -14,10 +16,11 @@
 #   --sha256 <hex>    校验 agy_switch/ 发行树摘要（python3 tools/release_digest.py）后再安装
 #   --port <n>        服务端口（默认 3799）
 #
-# 环境变量：AGY_SWITCH_PORT / AGY_SWITCH_HOME
+# 环境变量：AGY_SWITCH_PORT / AGY_SWITCH_HOME / AGY_SWITCH_NO_SERVICE=1
 set -euo pipefail
 
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OS_NAME="$(uname -s)"
 PKG_SRC="$SRC_DIR/agy_switch"
 APP_ROOT="${XDG_DATA_HOME:-${HOME}/.local/share}/agy-switch"
 APP_DIR="$APP_ROOT/app"
@@ -26,13 +29,17 @@ APP_STAGE="$APP_ROOT/app.installing.$$"
 BIN_DIR="${HOME}/.local/bin"
 BIN="${BIN_DIR}/agy-switch"
 BIN_BAK="${BIN}.bak"
-UNIT_DIR="${HOME}/.config/systemd/user"
+UNIT_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/systemd/user"
 UNIT="${UNIT_DIR}/agy-switch-ui.service"
 UNIT_BAK="${UNIT}.bak"
+PLIST_DIR="${HOME}/Library/LaunchAgents"
+PLIST="${PLIST_DIR}/com.agy-switch.ui.plist"
+PLIST_BAK="${PLIST}.bak"
 SERVICE="agy-switch-ui.service"
 PORT="${AGY_SWITCH_PORT:-3799}"
 EXPECT_SHA=""
-DO_SYSTEMD=0
+DO_SERVICE=0
+NO_SERVICE="${AGY_SWITCH_NO_SERVICE:-0}"
 DO_DESKTOP=0
 DO_UNINSTALL=0
 DO_PURGE=0
@@ -45,16 +52,17 @@ log()  { printf '%s\n' "$*"; }
 warn() { printf '警告: %s\n' "$*" >&2; }
 die()  { printf '错误: %s\n' "$*" >&2; exit 1; }
 
-usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --systemd) DO_SYSTEMD=1 ;;
+    --systemd|--service) DO_SERVICE=1 ;;
+    --no-service) NO_SERVICE=1 ;;
     --desktop) DO_DESKTOP=1 ;;
-    --all) DO_SYSTEMD=1; DO_DESKTOP=1 ;;
+    --all) DO_SERVICE=1; DO_DESKTOP=1 ;;
     --uninstall) DO_UNINSTALL=1 ;;
-    --upgrade) DO_UPGRADE=1; DO_SYSTEMD=1 ;;
-    --rollback) DO_ROLLBACK=1; DO_SYSTEMD=1 ;;
+    --upgrade) DO_UPGRADE=1; DO_SERVICE=1 ;;
+    --rollback) DO_ROLLBACK=1; DO_SERVICE=1 ;;
     --purge) DO_PURGE=1 ;;
     --yes) ASSUME_YES=1 ;;
     --sha256) shift; EXPECT_SHA="${1:-}"; [ -n "$EXPECT_SHA" ] || die "--sha256 需要一个哈希值" ;;
@@ -66,17 +74,41 @@ while [ $# -gt 0 ]; do
 done
 
 have_systemd() {
-  command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1
+  [ "$OS_NAME" != "Darwin" ] && command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1
+}
+
+have_service_mgr() {
+  [ "$NO_SERVICE" != "1" ] || return 1
+  if [ "$OS_NAME" = "Darwin" ]; then
+    command -v launchctl >/dev/null 2>&1
+  else
+    have_systemd
+  fi
 }
 
 service_active() {
-  have_systemd && systemctl --user is-active --quiet "$SERVICE"
+  if [ "$OS_NAME" = "Darwin" ]; then
+    [ -f "$PLIST" ] && command -v launchctl >/dev/null 2>&1 && \
+      launchctl print "gui/$(id -u)/com.agy-switch.ui" >/dev/null 2>&1
+  else
+    have_systemd && systemctl --user is-active --quiet "$SERVICE"
+  fi
 }
 
 restart_service() {
-  have_systemd || return 0
-  systemctl --user daemon-reload
-  systemctl --user restart "$SERVICE"
+  have_service_mgr || return 0
+  if [ -x "$BIN" ]; then
+    "$BIN" service restart --port "$PORT" >/dev/null 2>&1 && return 0
+  fi
+  if [ "$OS_NAME" = "Darwin" ] && [ -f "$PLIST" ]; then
+    launchctl kickstart -k "gui/$(id -u)/com.agy-switch.ui" 2>/dev/null || {
+      launchctl unload "$PLIST" 2>/dev/null || true
+      launchctl load -w "$PLIST" 2>/dev/null || true
+    }
+  elif have_systemd; then
+    systemctl --user daemon-reload
+    systemctl --user restart "$SERVICE"
+  fi
 }
 
 port_alive() {
@@ -198,7 +230,7 @@ install_app() {
   mkdir -p "$APP_ROOT"
   rm -rf "$APP_STAGE"
   mkdir -p "$APP_STAGE"
-  cp -a "$PKG_SRC" "$APP_STAGE/agy_switch"
+  cp -pR "$PKG_SRC" "$APP_STAGE/agy_switch"
   find "$APP_STAGE" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
   # 在隔离目录里做一次导入冒烟，避免把坏包换上线
   (cd "$APP_STAGE" && PYTHONDONTWRITEBYTECODE=1 python3 -c "import agy_switch; assert agy_switch.VERSION") \
@@ -214,37 +246,6 @@ install_app() {
   write_launcher
   version="$(PYTHONDONTWRITEBYTECODE=1 "$BIN" version 2>/dev/null || true)"
   log "✓ 已安装 $BIN（$version）"
-}
-
-write_unit() {
-  mkdir -p "$UNIT_DIR"
-  if [ -f "$UNIT" ]; then
-    cp -p "$UNIT" "$UNIT_BAK"
-  fi
-  cat > "$UNIT" <<EOF
-[Unit]
-Description=agy-switch Web UI (Antigravity account switcher)
-After=network.target
-
-[Service]
-Type=simple
-ExecStart=$BIN serve --port $PORT --host 127.0.0.1
-Restart=always
-RestartSec=3
-TimeoutStopSec=15
-KillMode=mixed
-Environment=PYTHONUNBUFFERED=1
-Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
-NoNewPrivileges=yes
-# 不能用 PrivateTmp：切号后的「重启会话」要读 /proc/<pid>/cwd、连 tmux/herdr 在 /tmp 的 socket，
-# 私有 /tmp 会让这些在服务进程里全部不可见（v1.1.1 起移除）。
-MemoryMax=2G
-OOMPolicy=stop
-
-[Install]
-WantedBy=default.target
-EOF
-  log "✓ 已写入 systemd 用户服务: $UNIT"
 }
 
 data_backup() {
@@ -267,12 +268,17 @@ restore_app_backup() {
     rm -rf "$APP_DIR"
   fi
   if [ -f "$BIN_BAK" ]; then
-    install -m 0755 "$BIN_BAK" "$BIN"
+    cp -p "$BIN_BAK" "$BIN"
+    chmod 0755 "$BIN"
     log "✓ 已恢复上一个启动器"
   fi
   if [ -f "$UNIT_BAK" ]; then
     cp -p "$UNIT_BAK" "$UNIT"
     log "✓ 已恢复上一个 systemd 配置"
+  fi
+  if [ -f "$PLIST_BAK" ]; then
+    cp -p "$PLIST_BAK" "$PLIST"
+    log "✓ 已恢复上一个 launchd 配置"
   fi
 }
 
@@ -283,17 +289,27 @@ auto_rollback() {
   sleep 1
   "$BIN" version || true
   port_alive || warn "回滚后的旧版本端口未就绪，请人工检查"
-  die "已回滚；请检查 journalctl --user -u $SERVICE 后重试"
+  die "已回滚；请检查服务日志后重试"
 }
 
 # ---------------------------------------------------------------- 卸载
 if [ "$DO_UNINSTALL" = 1 ]; then
-  if have_systemd; then
-    systemctl --user disable --now "$SERVICE" 2>/dev/null || true
+  if [ "$NO_SERVICE" != "1" ]; then
+    if [ -x "$BIN" ]; then
+      "$BIN" service uninstall >/dev/null 2>&1 || true
+    fi
+    if have_systemd; then
+      systemctl --user disable --now "$SERVICE" 2>/dev/null || true
+      systemctl --user daemon-reload 2>/dev/null || true
+    fi
+    if [ "$OS_NAME" = "Darwin" ] && command -v launchctl >/dev/null 2>&1; then
+      launchctl bootout "gui/$(id -u)/com.agy-switch.ui" 2>/dev/null || true
+      [ -f "$PLIST" ] && launchctl unload -w "$PLIST" 2>/dev/null || true
+    fi
   fi
-  rm -f "$UNIT" "$BIN" "$BIN_BAK"
-  rm -rf "$APP_ROOT"
-  have_systemd && systemctl --user daemon-reload 2>/dev/null || true
+  rm -f "$UNIT" "$UNIT_BAK" "$PLIST" "$PLIST_BAK" "$BIN" "$BIN_BAK"
+  rm -f "${HOME}/.local/share/applications/agy-switch.desktop"
+  rm -rf "$APP_ROOT" "${HOME}/Applications/agy-switch.app"
   if [ "$DO_PURGE" = 1 ]; then
     [ "$ASSUME_YES" = 1 ] || die "删除账号库不可恢复；确认请加 --yes"
     rm -rf "${HOME}/.config/agy-switch" "${HOME}/.cache/agy-switch"
@@ -309,7 +325,7 @@ if [ "$DO_ROLLBACK" = 1 ]; then
   if [ -d "$APP_BAK" ] || [ -f "$BIN_BAK" ]; then
     restore_app_backup
     "$BIN" version || die "回滚后的启动器不可用，请人工检查"
-    if have_systemd; then
+    if have_service_mgr; then
       restart_service
       sleep 1
       port_alive || die "回滚后端口无响应，请人工检查"
@@ -325,7 +341,7 @@ verify_source
 
 LEGACY=0
 if [ "$DO_UPGRADE" = 1 ]; then
-  [ -f "$BIN" ] || die "尚未安装过，--upgrade 不适用；直接 ./install.sh --systemd 安装"
+  [ -f "$BIN" ] || die "尚未安装过，--upgrade 不适用；直接 ./install.sh --service 安装"
   is_legacy_install && LEGACY=1
   [ "$LEGACY" = 1 ] && log "检测到 1.2.x 单文件安装，将迁移到多文件包结构（保留账户数据与回滚备份）"
   data_backup
@@ -333,27 +349,31 @@ fi
 
 install_app
 
-if [ "$DO_SYSTEMD" = 1 ]; then
-  if ! have_systemd; then
-    warn "当前环境没有可用的 systemd 用户会话，跳过服务安装（WSL 可参考 README 手动启动 serve）"
+if [ "$DO_SERVICE" = 1 ]; then
+  if [ "$NO_SERVICE" = "1" ]; then
+    log "  （已跳过后台服务安装）"
+  elif ! have_service_mgr; then
+    warn "当前环境没有可用的 systemd --user 或 launchd 会话，跳过服务安装（可手动运行 agy-switch serve）"
   else
     if [ "$DO_UPGRADE" = 1 ] || service_active; then
-      write_unit
-      restart_service
+      "$BIN" service install --port "$PORT" || true
       health_check || auto_rollback
       log "✓ 服务已重启并通过健康检查: http://127.0.0.1:$PORT/"
     else
-      write_unit
-      systemctl --user daemon-reload
-      systemctl --user enable --now "$SERVICE"
-      health_check || die "服务已启动但健康检查失败，请查看 journalctl --user -u $SERVICE"
-      log "✓ UI 服务已启动: http://127.0.0.1:$PORT/（systemd 用户服务，开机自启）"
+      "$BIN" service install --port "$PORT" || true
+      health_check || die "服务已启动但健康检查失败，请检查日志或运行 agy-switch service status"
+      log "✓ UI 服务已启动: http://127.0.0.1:$PORT/（开机自启）"
     fi
   fi
 fi
 
 if [ "$DO_DESKTOP" = 1 ]; then
-  "$BIN" app --install && log "✓ 桌面/开始菜单启动器已安装"
+  "$BIN" app --install --port "$PORT" && log "✓ 桌面/应用启动器已安装"
+fi
+
+LOG_HINT="journalctl --user -u $SERVICE -f"
+if [ "$OS_NAME" = "Darwin" ]; then
+  LOG_HINT="tail -f ~/.config/agy-switch/logs/ui.log"
 fi
 
 cat <<EOF
@@ -369,7 +389,8 @@ cat <<EOF
 生产运维：
   安装位置  $APP_DIR
   健康检查  curl -fsS http://127.0.0.1:$PORT/healthz
-  服务日志  journalctl --user -u $SERVICE -f
+  服务状态  agy-switch service status
+  服务日志  $LOG_HINT
   升级      ./install.sh --upgrade
   回滚      ./install.sh --rollback
 EOF

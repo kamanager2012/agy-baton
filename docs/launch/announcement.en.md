@@ -1,12 +1,12 @@
 [中文](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.md) | [English](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.en.md)
 
-# agy-switch v1.3.9 — a safe, no-proxy account switcher for Antigravity CLI
+# agy-switch v1.4.0 — a safe, no-proxy account switcher for Antigravity CLI
 
 > **A no-proxy Antigravity CLI account switcher**: it only swaps the local login state (equivalent
 > to switching accounts by hand), then switches and resumes the conversation in one action, with
 > plan quota and token usage visible read-only.
 
-Now at **v1.3.9** ([Release](https://github.com/kamanager2012/agy-switch/releases/tag/v1.3.9)): since the initial public positioning in v1.2.0, `agy-switch` has grown into a zero-dependency multi-file Python standard-library package with atomic `--upgrade` / `--rollback`, dual-family (Gemini / Claude) model-aware auto-switching & balanced fallback, in-place session restart support (`herdr` / `tmux` / bare terminals), unified 4-bar 5h + weekly quota cards, 24h bar and trend usage analytics, and 355 automated tests.
+Now at **v1.4.0** ([Release](https://github.com/kamanager2012/agy-switch/releases/tag/v1.4.0)): staying strictly pure-local with **zero reverse proxy**, v1.4.0 adds **native macOS & Linux desktop support** (stdin-only macOS `security -i` & Linux `secret-tool` keyring integration, `/proc`-less `ps`/`lsof`/`tmux` fallbacks, Terminal.app / iTerm2 & Notification Center integration, `~/Applications/agy-switch.app`), **zero-friction install & cross-platform service CLI** (`uv tool install` / `pipx` + `agy-switch service` for `systemd --user` & macOS `launchd`), a **lightweight quick-switcher** (`agy-switch app --mini` / `#/mini` `380×540`), and **account sorting + automatic pagination (`> 12`)** — backed by 371 automated tests across `ubuntu-22.04` (3.9 / 3.12) and `macos-latest` (3.12) CI.
 
 ## Why it is worth using
 
@@ -36,7 +36,7 @@ Now at **v1.3.9** ([Release](https://github.com/kamanager2012/agy-switch/release
 | Quota & eligibility | Gemini / Claude 5h + weekly 4-bar pool views, reset countdowns, eligibility pre-check |
 | Ledger & monitoring | Per-request log, token usage (24h bars, trend charts, cache hit rate), cost estimates (`≈`), `statusline` |
 | Automation | Model-family-aware auto-switch on 429 / quota exhaustion (balanced fallback, per-family priority, cooldown, switch limit, weekly reserve), MCP, parallel profiles |
-| Client & engineering | Local Web UI & desktop window (EN/ZH, light/dark), zero-dependency Python stdlib package, 355 tests |
+| Client & engineering | Local Web UI, standalone & `--mini` quick-switcher windows (EN/ZH, light/dark), account sorting & >12 pagination, zero-dep stdlib package, 371 tests |
 
 ## Screenshots
 
@@ -48,18 +48,23 @@ Now at **v1.3.9** ([Release](https://github.com/kamanager2012/agy-switch/release
 | --- | --- |
 | ![Request logs](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/en/requests.png) | ![Usage](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/en/usage.png) |
 
-## Install (Linux / WSL, Python 3.9+)
+## Install (Linux / macOS / WSL, Python 3.9+)
 
 ```bash
+# Option 1: uv / pipx (zero third-party dependencies)
+uv tool install git+https://github.com/kamanager2012/agy-switch
+agy-switch service install   # configures systemd --user or macOS launchd
+
+# Option 2: git clone + installer
 git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
-./install.sh --all        # CLI + local Web UI service + desktop launcher
+./install.sh --all        # CLI + background Web UI service + desktop launcher
 agy-switch doctor         # environment self-check
 agy-switch import         # adopt the current agy login
 agy-switch use 2          # switch to account #2 and resume the latest conversation
 ```
 
-CLI-only (`./install.sh`) and service-only (`./install.sh --systemd`) are available too. Upgrade
-with `./install.sh --upgrade`, roll back with `./install.sh --rollback`. See the
+CLI-only (`./install.sh` / `./install.sh --no-service`) and service-only (`./install.sh --service`, `--systemd` alias) are available too. Upgrade
+with `uv tool upgrade agy-switch` / `pipx upgrade agy-switch` or `./install.sh --upgrade`, roll back with `./install.sh --rollback`. See the
 [README](https://github.com/kamanager2012/agy-switch/blob/master/README.en.md) for details.
 
 ## Boundaries, stated plainly

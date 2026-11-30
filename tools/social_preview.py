@@ -2,7 +2,7 @@
 """生成 GitHub / X social preview 图 / Generate social preview images.
 
 输出 1280x640 的 `docs/launch/social-preview.png`（中文）与
-`docs/launch/social-preview.en.png`（English）：左侧定位文案，右侧合成的 v1.3.9 仪表盘截图
+`docs/launch/social-preview.en.png`（English）：左侧定位文案，右侧合成的 v1.4.0 仪表盘截图
 （截图来自 docs/screenshots/{zh,en}/dashboard.png，本身是假数据）。
 
     python3 tools/social_preview.py [--lang {zh,en,all}]
@@ -38,7 +38,7 @@ SPECS = {
         "subhead": "只换本机登录态 · 切号 + 续接对话一个动作",
         "subhead_size": 21,
         "chips": ["不反代 · 不共享", "额度 / 用量只读", "纯标准库 · 无依赖 · 无遥测"],
-        "caption": "仪表盘预览 / Dashboard — v1.3.9 合成演示数据",
+        "caption": "仪表盘预览 / Dashboard — v1.4.0 合成演示数据",
     },
     "en": {
         "src": REPO / "docs" / "screenshots" / "en" / "dashboard.png",
@@ -50,7 +50,7 @@ SPECS = {
         "subhead": "Swaps local login only · Switch + resume in 1 cmd",
         "subhead_size": 19,
         "chips": ["No proxy · No sharing", "Read-only quota & ledger", "Zero deps · No telemetry"],
-        "caption": "Dashboard preview — v1.3.9 synthetic demo data",
+        "caption": "Dashboard preview — v1.4.0 synthetic demo data",
     },
 }
 

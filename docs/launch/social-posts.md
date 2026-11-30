@@ -1,6 +1,6 @@
 # 社区与 X 发布文案（中文）
 
-配套发布页：<https://github.com/kamanager2012/agy-switch/releases/latest>（当前 **v1.3.9**）
+配套发布页：<https://github.com/kamanager2012/agy-switch/releases/latest>（当前 **v1.4.0**）
 配图目录：`docs/launch/social-preview.png` 及 `docs/screenshots/zh/*.png`（均使用合成数据，发布前无需再脱敏）。
 
 **统一口径**
@@ -31,7 +31,7 @@ Antigravity CLI（agy）一次只能登一个 Google 账号，几个号切换写
 • Gemini / Claude 双池 5H+周额度、逐请求账本、24h 用量全在本地只读解析
 
 纯 Python 标准库多文件包，零第三方依赖、无遥测、Web UI 仅监听 127.0.0.1。
-355 项测试全绿，目前 v1.3.9。
+已支持 macOS / Linux / WSL + `uv tool install` + `--mini` 速切小窗，371 项测试全绿，目前 v1.4.0。
 
 仓库地址和一键安装命令放二楼 👇
 （多账号仍受 Google 条款约束，仅去除反代/共享引入的额外风险）
@@ -40,15 +40,15 @@ Antigravity CLI（agy）一次只能登一个 Google 账号，几个号切换写
 **二楼自评回复（放链接 + 快速安装）**：
 
 ```text
-开源地址（CC BY-NC-SA 4.0，Linux / WSL）：
+开源地址（CC BY-NC-SA 4.0，macOS / Linux / WSL）：
 https://github.com/kamanager2012/agy-switch
 
-Release v1.3.9：
+Release v1.4.0：
 https://github.com/kamanager2012/agy-switch/releases/latest
 
-4 条命令跑起来：
-git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
-./install.sh --all
+零依赖安装或源码跑起来：
+uv tool install git+https://github.com/kamanager2012/agy-switch && agy-switch service install
+# 或源码 ./install.sh --all
 agy-switch doctor && agy-switch import
 agy-switch use 2
 ```
@@ -64,10 +64,10 @@ agy-switch use 2
 **1/4（痛点 + 亮产品）**：
 
 ```text
-在 WSL/Linux 上同时用多个 Antigravity CLI（agy）账号的人应该都烦透了：
+在 macOS / Linux / WSL 上同时用多个 Antigravity CLI（agy）账号的人应该都烦透了：
 一次只能登一个号，切换要退出浏览器重登，跑了一半的对话也跟着断。
 
-我开源了一个纯本地工具 agy-switch（v1.3.9）：不反代、不中转，一条命令切号并原对话续接 👇
+我开源了一个纯本地工具 agy-switch（v1.4.0）：不反代、不中转，一条命令切号并原对话续接 👇
 ```
 （配图：`docs/launch/social-preview.png` 或 `docs/screenshots/zh/dashboard.png`）
 
@@ -88,8 +88,8 @@ agy-switch 只用 flock + os.replace 原子替换这份文件并读回核对，�
 切完号还能怎么无缝接上？
 • CLI：`agy-switch use 2` 切号后直接 `exec agy --continue`
 • 自动切号：按 Gemini / Claude 模型族感知 429 与 5H/周额度，双族通用时选均衡账号
-• 会话重启：支持 herdr / tmux 原窗口无缝接续重启
-• 只读账本：本地解析会话库出 5H/周池进度、逐请求 tokens 与 ≈ 估算成本
+• 会话重启：支持 herdr / tmux 原窗口无缝接续重启，macOS 原生支持 Terminal / iTerm2 与钥匙串
+• 轻量小窗 + 账本：`--mini` 速切小窗 + >12 自动分页排序 + 只读 5H/周池进度、逐请求 tokens 与 ≈ 估算成本
 ```
 （配图：`docs/screenshots/zh/accounts.png` + `docs/screenshots/zh/requests.png` + `docs/screenshots/zh/usage.png`）
 
@@ -99,8 +99,8 @@ agy-switch 只用 flock + os.replace 原子替换这份文件并读回核对，�
 工程洁癖向设计：
 • 纯 Python 3.9+ 标准库多文件包，0 第三方运行时依赖
 • 本地 Web UI 只绑 127.0.0.1 + 每进程令牌 + 0600 凭据保护
-• 升级支持原子备份与失败自动回滚
-• 355 项单元测试 + ruff + GitHub Actions 双版本 CI 全绿
+• 升级支持原子备份与失败自动回滚，支持 agy-switch service 管理 systemd / launchd
+• 371 项单元测试 + ruff + GitHub Actions Ubuntu & macOS 矩阵全绿
 
 CC BY-NC-SA 4.0（与 Google 无关，多账号风险与手动换号同级）
 GitHub：https://github.com/kamanager2012/agy-switch
@@ -115,13 +115,13 @@ GitHub：https://github.com/kamanager2012/agy-switch
 - **Q：和反代/多合一聚合工具比优势在哪？**
   > 模型请求全程直连 Google，不会因为服务端改接口挂掉，也不用把 OAuth token 交给中转脚本或第三方。代价是只负责「选号 + 切号 + 只读观测」，不做 API 转发。
 - **Q：支持 macOS / 原生 Windows 吗？**
-  > 目前主力面向 Linux 和 WSL（含一键生成 Windows 桌面/开始菜单快捷方式拉起本地桌面窗口）；原生 Windows 终端和 macOS 钥匙串还没完整适配，欢迎提 issue / PR。
+  > 已支持 macOS（钥匙串 `security -i`、Notification Center、Terminal/iTerm2、`launchd`、`~/Applications/agy-switch.app` 及 CI 实测）、Linux（`secret-tool` / `systemd` / `.desktop`）与 Windows（通过 WSL 与桌面快捷方式）。
 
 ---
 
 ## V2EX（中文）
 
-**标题**：分享一个 agy 多账号换号工具：不反代、切号顺便续接对话（开源 v1.3.9）
+**标题**：分享一个 agy 多账号换号工具：不反代、切号顺便续接对话（开源 v1.4.0，已支持 macOS / Linux / WSL）
 
 **正文**：
 
@@ -141,20 +141,20 @@ Google 条款和风控约束，这点得说清楚，它只是把风险降到和�
 
 除了切号，它还能只读地看：Gemini / Claude 双池 5 小时与周额度、模型级额度、逐请求日志、
 24 小时 token 分布与趋势、公开单价成本估算（界面带 ≈ 标记）；另外支持模型族感知自动切号、
-`herdr`/`tmux` 原窗口重启、单行状态 `statusline`、MCP、并行实例和桌面客户端窗口。
+`herdr`/`tmux` 原窗口重启、单行状态 `statusline`、MCP、并行实例、独立桌面窗口与 `--mini` 速切小窗，以及大号池排序/自动分页。
 
-Linux / WSL，Python 3.9+，纯标准库多文件包，没有任何第三方运行时依赖（带 355 项回归测试与 `--upgrade` 自动回滚）：
+macOS / Linux / WSL，Python 3.9+，纯标准库多文件包，没有任何第三方运行时依赖（371 项测试 + GitHub Actions Ubuntu & macOS CI 矩阵全绿，支持 `--upgrade` 自动回滚）：
 
 ```bash
-git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
-./install.sh --all
+uv tool install git+https://github.com/kamanager2012/agy-switch
+# 或源码 git clone && ./install.sh --all
 agy-switch doctor && agy-switch import
 ```
 
 GitHub：https://github.com/kamanager2012/agy-switch
 （CC BY-NC-SA 4.0，非商业项目，与 Google 无关）
 
-用了一段时间，目前 v1.3.9，欢迎拍砖，尤其是 WSL 多窗口、`herdr` 与 systemd 服务的边角情况。
+用了一段时间，目前 v1.4.0，欢迎拍砖，尤其是 macOS / Linux / WSL 多窗口、`herdr` 与后台服务的边角情况。
 
 ---
 
@@ -168,9 +168,9 @@ agy-switch 的做法很「保守」：不反代、不转发、不改请求，只
 「退出→重新登录」自动化，风险跟手动换号一个量级；然后把切号和续接对话合成一条命令。
 
 还能只读看：Gemini / Claude 双池 5 小时与周额度、逐请求账本、24h 用量分布和成本估算（≈ 估算值）。
-自动切号、状态栏、MCP、并行实例、本地 Web UI 和桌面窗口都有。
+自动切号、状态栏、MCP、并行实例、`--mini` 速切小窗、本地 Web UI 和桌面窗口都有。
 
-Linux / WSL，纯标准库 Python 包（零第三方依赖），开源免费（v1.3.9）：
+macOS / Linux / WSL，纯标准库 Python 包（零第三方依赖），开源免费（v1.4.0）：
 github.com/kamanager2012/agy-switch
 
 （多账号仍受 Google 条款与风控约束，本工具不承诺不被风控。）

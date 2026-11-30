@@ -1,9 +1,11 @@
 """并行 profile 与隔离实例。"""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import time
@@ -100,14 +102,78 @@ def _proc_start_time(pid: int) -> int:
         raw = Path(f"/proc/{pid}/stat").read_text("utf-8")
         return int(raw[raw.rfind(")") + 2:].split()[19])
     except (OSError, ValueError, IndexError):
-        return 0
+        pass
+    try:
+        res = subprocess.run(["ps", "-p", str(int(pid)), "-o", "lstart="],
+                             capture_output=True, text=True, timeout=3)
+        out = (res.stdout or "").strip()
+        if res.returncode == 0 and out:
+            return int(hashlib.sha1(out.encode("utf-8")).hexdigest()[:15], 16)
+    except Exception:
+        pass
+    return 0
 
+
+def _argv_matches_gemini_dir(args: list[str], wanted: str) -> bool:
+    for idx, arg in enumerate(args[1:], start=1):
+        val = ""
+        if arg.startswith("--gemini_dir="):
+            val = arg.split("=", 1)[1]
+        elif arg == "--gemini_dir" and idx + 1 < len(args):
+            val = args[idx + 1]
+        if val:
+            try:
+                if os.path.realpath(val) == wanted:
+                    return True
+            except OSError:
+                continue
+    return False
+
+
+_AGY_BASENAMES = ("agy", "antigravity")
+
+
+def _profile_processes_ps(wanted: str) -> list[dict]:
+    out: list[dict] = []
+    try:
+        res = subprocess.run(
+            ["ps", "-u", str(os.getuid()), "-o", "pid=,pgid=,command="],
+            capture_output=True, text=True, timeout=5)
+    except Exception:
+        return out
+    if res.returncode != 0:
+        return out
+    self_pid = os.getpid()
+    for line in (res.stdout or "").splitlines():
+        raw = line.strip()
+        if not raw:
+            continue
+        parts = raw.split(None, 2)
+        if len(parts) < 3 or not parts[0].isdigit() or not parts[1].isdigit():
+            continue
+        pid, pgid, cmd = int(parts[0]), int(parts[1]), parts[2].strip()
+        if pid == self_pid:
+            continue
+        try:
+            args = shlex.split(cmd)
+        except ValueError:
+            args = cmd.split()
+        if not args or os.path.basename(args[0]) not in _AGY_BASENAMES:
+            continue
+        if not _argv_matches_gemini_dir(args, wanted):
+            continue
+        out.append({"pid": pid, "pgid": pgid, "start_time": _proc_start_time(pid)})
+    return out
 
 
 def _profile_processes(profile: Path) -> list[dict]:
     wanted = os.path.realpath(profile)
     out = []
-    for entry in Path("/proc").iterdir():
+    try:
+        entries = list(Path("/proc").iterdir())
+    except OSError:
+        return _profile_processes_ps(wanted)
+    for entry in entries:
         if not entry.name.isdigit():
             continue
         pid = int(entry.name)
@@ -118,10 +184,9 @@ def _profile_processes(profile: Path) -> list[dict]:
             args = [x.decode("utf-8", "replace") for x in argv if x]
         except OSError:
             continue
-        if not args or os.path.basename(args[0]) not in ("agy", "antigravity"):
+        if not args or os.path.basename(args[0]) not in _AGY_BASENAMES:
             continue
-        if not any(arg.startswith("--gemini_dir=") and
-                   os.path.realpath(arg.split("=", 1)[1]) == wanted for arg in args[1:]):
+        if not _argv_matches_gemini_dir(args, wanted):
             continue
         try:
             pgid = os.getpgid(pid)

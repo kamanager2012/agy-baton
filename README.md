@@ -8,8 +8,8 @@
 [![CI](https://github.com/kamanager2012/agy-switch/actions/workflows/ci.yml/badge.svg)](https://github.com/kamanager2012/agy-switch/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 355](https://img.shields.io/badge/tests-355%20passing-brightgreen.svg)](#开发与测试)
-[![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#兼容性与限制)
+[![Tests: 371](https://img.shields.io/badge/tests-371%20passing-brightgreen.svg)](#开发与测试)
+[![Platform: Linux | macOS | WSL](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20WSL-informational.svg)](#兼容性与限制)
 
 [为什么安全](#为什么风险低) · [快速开始](#快速开始) · [功能特性](#功能特性) · [界面预览](#界面预览) · [常见问题](#常见问题) · [全部命令](#常用命令) · [English](README.en.md) · [更新日志](CHANGELOG.md)
 
@@ -76,9 +76,10 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
 
 - **一键切换**：CLI（`agy-switch use`）、本地 Web UI 与桌面客户端窗口（卡片 / 列表双视图）。
 - **桌面客户端**：`agy-switch app` 用浏览器 `--app` 模式开独立窗口（无地址栏、任务栏图标、Alt-Tab），
-  `agy-switch app --install` 安装 Windows 桌面 / 开始菜单快捷方式与 WSL 应用菜单启动器。
+  `agy-switch app --mini`（或页面右上角「速切小窗」）打开 `380×540` 轻量速切面板；
+  `agy-switch app --install` 按平台安装 macOS `~/Applications/agy-switch.app`、Linux `.desktop`（含 Mini 快捷动作）或 WSL Windows 桌面/开始菜单快捷方式。
 - **账号库**：收录当前 agy 登录、浏览器 OAuth 新增、从 [cc-switch] / Antigravity-Manager 批量导入、
-  粘贴 JSON、完整导出/恢复；支持分组、标签、手动排序与筛选。
+  粘贴 JSON、完整导出/恢复；支持分组、标签、手动排序、Toolbar `⋯` / 表头点击排序与超过 12 个自动分页。
 - **额度监控**：5 小时 / 每周额度池（Gemini 与 Claude/GPT），模型级额度
   （`fetchAvailableModels`）与重置倒计时。
 - **agy 资格预检**：被 Google 判定不可用（如地区限制）的账号会在 UI 标记；仍可 `--force` 切换。
@@ -129,9 +130,18 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
 
 ## 快速开始
 
-**要求**：Linux 或 WSL，Python 3.9+，已安装并登录过 `agy`。
+**要求**：Linux、macOS 或 WSL，Python 3.9+，已安装并登录过 `agy`。
 
-最短路径（装好、收录账号、切一次）：
+方式一（`uv` / `pipx` 零依赖安装，推荐快速试用）：
+
+```bash
+uv tool install git+https://github.com/kamanager2012/agy-switch
+# 或：pipx install git+https://github.com/kamanager2012/agy-switch
+agy-switch doctor && agy-switch import
+agy-switch service install    # 按平台自动安装 systemd --user 或 macOS launchd 服务
+```
+
+方式二（源码克隆 + 安装脚本，最短路径）：
 
 ```bash
 git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
@@ -141,12 +151,12 @@ agy-switch doctor && agy-switch import
 
 | 安装方式 | 命令 | 得到什么 |
 | --- | --- | --- |
-| 只要命令行 | `./install.sh` | `~/.local/bin/agy-switch` |
-| 命令行 + Web UI 服务 | `./install.sh --systemd` | 额外 `127.0.0.1:3799`，开机自启 |
-| 命令行 + 服务 + 桌面启动器 | `./install.sh --desktop` / `--all` | 桌面 / 开始菜单图标 |
-| 升级 | `./install.sh --upgrade` | 备份旧应用目录/启动器 → 原子替换 → 重启 → 健康检查，失败自动回滚 |
+| 只要命令行 | `./install.sh` 或 `./install.sh --no-service` | `~/.local/bin/agy-switch`（可用 `AGY_SWITCH_NO_SERVICE=1` 跳过后台服务） |
+| 命令行 + Web UI 服务 | `./install.sh --service`（兼容 `--systemd`） | 额外 `127.0.0.1:3799`，登录/开机自启（Linux/WSL `systemd`，macOS `launchd`） |
+| 命令行 + 服务 + 桌面启动器 | `./install.sh --desktop` / `--all` | 桌面 / `.app` / 开始菜单图标 |
+| 升级 | `./install.sh --upgrade` | 备份旧应用目录/启动器 → 原子替换 → 重启 → 健康检查，失败自动回滚（`uv tool` / `pipx` 安装请用对应 `upgrade`） |
 | 回滚 | `./install.sh --rollback` | 回到上一版应用目录与启动器（也兼容从 1.2.x 单文件安装迁移后的回滚） |
-| 卸载 | `./install.sh --uninstall` | 移除工具与应用目录，保留数据（`--purge --yes` 连数据一起删） |
+| 卸载 | `./install.sh --uninstall` | 移除工具、后台服务与启动器，保留数据（`--purge --yes` 连数据一起删） |
 
 安装脚本支持 `--sha256 <digest>`：先用 `python3 tools/release_digest.py` 得到发行树摘要，再校验安装。
 
@@ -179,7 +189,8 @@ agy-switch use 2             # 切到第 2 个号，并在当前终端续接最�
 | `agy-switch usage --days 7` | token 账本（`--md` 导出 Markdown） |
 | `agy-switch watch` | 盯日志自动切号（`--dry-run` 可演练） |
 | `agy-switch statusline` | 单行状态（可接 agy statusLine） |
-| `agy-switch app` / `app --install` | 桌面客户端窗口 / 安装桌面与开始菜单启动器 |
+| `agy-switch app` / `app --mini` / `app --install` | 桌面独立窗口 / `380×540` 速切小窗 / 安装系统启动器（`.app` / `.desktop` / Windows 快捷方式） |
+| `agy-switch service status\|install\|restart\|uninstall` | 跨平台管理 Web UI 后台服务（`systemd --user` 或 macOS `launchd`） |
 | `agy-switch serve --open` | 打开本地 Web UI（浏览器标签页） |
 | `agy-switch mcp` | MCP stdio 服务（`--print-config` 打印客户端配置） |
 | `agy-switch run <账号> -- <agy 参数>` | 用独立配置目录并行跑另一个账号 |
@@ -214,33 +225,36 @@ Web UI 是本地服务（`agy-switch serve`，仅回环地址）；桌面客户�
 
 ```bash
 agy-switch app                 # 后台起服务并打开独立窗口（浏览器 --app 模式）
-agy-switch app --install       # 安装桌面 / 开始菜单快捷方式 + 图标（WSL 下同时装 Windows 快捷方式）
+agy-switch app --mini          # 打开 380×540 轻量速切小窗（/#/mini）
+agy-switch app --install       # 安装系统应用启动器（macOS .app / Linux .desktop / WSL Win 快捷方式）
 agy-switch app --install --run # 装完立刻打开
 agy-switch app --browser edge --size 1360,940   # 指定浏览器/窗口尺寸
 agy-switch serve --open        # 或者只开浏览器标签页
 ```
 
-- **Windows（WSL）**：`app --install` 会在 Windows 桌面与开始菜单创建快捷方式，双击即开；
-  控制台窗口隐藏，WSL 服务没起来时自动拉起。
-- **Linux / WSL 桌面**：安装 `.desktop` 启动器到应用菜单。
-- 窗口只是 Web UI 的壳：后端仍是 `127.0.0.1:3799` 的本地服务，安全模型不变。
+- **macOS**：`app --install` 会在 `~/Applications/agy-switch.app` 生成可执行应用包，Spotlight / Dock 可直接启动；原生支持 Terminal.app / iTerm2、`security -i` 钥匙串与 Notification Center。
+- **Windows（WSL）**：`app --install` 会在 Windows 桌面与开始菜单创建快捷方式，双击即开；控制台窗口隐藏，WSL 服务没起来时自动拉起。
+- **Linux 桌面**：安装 `.desktop` 启动器到应用菜单（含「速切小窗 (Mini)」右键动作）。
+- 窗口只是 Web UI 的壳：后端仍是 `127.0.0.1:3799` 的本地服务，安全模型不变；页面右上角也可点击「速切小窗」随时切换。
 
 | 页面 | 内容 |
 | --- | --- |
 | 仪表盘 | 账号健康环、额度族卡、最佳账号推荐（Gemini / Claude / 均衡）、当前账号额度、对话续接 |
-| 账号 | 分组 / 标签 / 筛选、卡片或列表、切换、详情（token 掩码，可展开/复制） |
+| 账号 | 分组 / 标签 / 筛选、卡片或列表、`⋯` 与点击表头排序、>12 自动分页、切换、详情（token 掩码，可展开/复制） |
 | 请求日志 | 逐请求账本（请求日志 / 供应商 / 模型三个页签）：时间 / 应用 / 供应商 / 模型 / 成本 / 新增输入 / 输出 / 缓存命中 / 缓存写入 / 命中率 / 速度 / 首字 / 总耗时 / 状态码；按模型、时间、状态码筛选，分页，点行看请求详情并回会话，列可开关 |
 | 用量统计 | 趋势、24 小时分布、模型占比、分模型吞吐、成本、项目排行、额度快照 |
 | 设置 | 通用 / 账号 / 高级 / 关于；语言、自动切号策略、并行实例、备份与自检 |
 
-页面右上角可切换明暗主题与中英文；检测到 agy 在跑时可一键「重启 agy 会话」。
+页面右上角可切换明暗主题、中英文与「速切小窗」；检测到 agy 在跑时可一键「重启 agy 会话」。
 
-服务运维：
+服务运维（跨平台 `agy-switch service`）：
 
 ```bash
 curl -fsS http://127.0.0.1:3799/healthz                 # 健康检查（回环、无需鉴权）
-journalctl --user -u agy-switch-ui.service -f           # 服务与审计日志
-systemctl --user restart agy-switch-ui.service
+agy-switch service status                               # 查看平台与服务状态（systemd / launchd）
+agy-switch service restart                              # 重启服务（或 install / uninstall）
+# Linux/WSL 日志：journalctl --user -u agy-switch-ui.service -f
+# macOS LaunchAgent 日志：~/.config/agy-switch/logs/ui.log
 ```
 
 ## 自动切号
@@ -287,10 +301,10 @@ systemctl --user restart agy-switch-ui.service
 
 ## 兼容性与限制
 
-- Linux / WSL；Python 3.9+（仅标准库，可选 Pillow 用于图标导出）。
+- Linux、macOS 与 WSL；Python 3.9+（仅标准库，可选 Pillow 用于图标导出；macOS 由 CI `macos-latest` 与 mock 单测共同验证，真实 Mac 桌面 GUI 仍以实际环境为准）。
 - agy 版本会变：额度接口、日志格式、凭据结构都是逆向适配的，升级 agy 后请先跑 `agy-switch doctor`。
   单份会话文件解析失败时会跳过并计数（请求日志顶部提示、`doctor` 里的用量解析失败数），不会拖垮整页。
-- 系统钥匙串在 WSL 下可能不可用；agy 本身也回退到文件凭据，不影响切号。
+- 系统钥匙串支持 macOS `security -i` 与 Linux `secret-tool`（均通过 stdin 传入，不暴露在 `argv`），可用 `AGYCRED=none` 关闭；WSL 下钥匙串不可用，agy 本身也会回退到文件凭据，不影响切号。
 - 已开着的 agy 进程不会热更新账号；需要即时生效请用 `--restart`。
 - Windows 需通过 WSL 使用（桌面启动器依赖 WSL 环境）。
 
@@ -329,7 +343,7 @@ systemctl --user restart agy-switch-ui.service
 
 **支持 Windows / macOS 吗？**
 
-Linux 与 WSL。Windows 通过 WSL 使用，可安装 Windows 桌面 / 开始菜单快捷方式；macOS 未验证，不在支持范围。
+已支持 macOS、Linux 与 Windows（通过 WSL）：macOS 原生适配 `security -i` 钥匙串、Notification Center、Terminal / iTerm2、`launchd` 与 `~/Applications/agy-switch.app`（并经 GitHub Actions `macos-latest` CI 验证）；Windows 通过 WSL 使用并可安装桌面 / 开始菜单快捷方式。
 
 **会收集或上传数据吗？**
 
@@ -354,12 +368,12 @@ token / 延迟来自 agy 本地会话日志，成本按公开 API 单价估算�
 
 ```bash
 ./check.sh        # 本地门禁：compileall + bash -n + Web JS node --check + ruff + unittest
-python3 -m unittest discover -s tests -v    # 单独跑测试（355 个）
+AGYCRED=none python3 -m unittest discover -s tests -v    # 单独跑测试（371 个）
 ```
 
 - 包结构：`agy_switch/`（按职责拆分的 Python 模块 + `web/` 静态资源），启动器 `bin/agy-switch`，测试在 `tests/`。
 - 安装布局：应用包在 `~/.local/share/agy-switch/app`，启动器在 `~/.local/bin/agy-switch`；升级原子替换应用目录并保留 `app.bak` 供 `--rollback`。
-- CI：GitHub Actions（Python 3.9 / 3.12、语法检查、ruff、全部测试）。
+- CI：GitHub Actions（`ubuntu-22.04` Python 3.9/3.12 + `macos-latest` Python 3.12、语法检查、ruff、全部测试及隔离安装/服务/卸载冒烟）。
 - 文档截图可复现：`python3 tools/screenshots.py` 用假数据生成中英两套（见 [tools/demo_env.py](tools/demo_env.py)）。
 - 贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)（[English](CONTRIBUTING.en.md)）。
 

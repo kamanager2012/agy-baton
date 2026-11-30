@@ -18,7 +18,7 @@ import time
 
 from pathlib import Path
 
-VERSION = "1.3.9"
+VERSION = "1.4.0"
 
 STARTED_AT = time.time()
 
@@ -41,6 +41,7 @@ CLI_EN = {
     "凭据不一致，请重试或重新授权": "Credentials mismatch; retry or re-authorize",
     "钥匙串核对:": "Keyring verification:", "不一致": "Mismatch",
     "跳过（没装 agycred 或读不到）": "Skipped (agycred missing or unreadable)",
+    "跳过（未找到可用钥匙串工具或读不到）": "Skipped (no keyring tool available or unreadable)",
     "已结束": "Stopped", "个正在跑的 agy 会话": " running agy sessions",
     "新开的会话会用新账号": "New sessions will use the new account",
     "想立即换号：": "To switch immediately: ",
@@ -127,7 +128,11 @@ CLI_EN = {
     "以桌面应用窗口打开（--app 模式）": "Open as a desktop app window (--app mode)",
     "安装桌面/开始菜单启动器与图标": "Install desktop/Start Menu launcher and icons",
     "安装后立刻打开窗口": "Open the window immediately after installation",
+    "打开紧凑速切小窗（类托盘极简视图）": "Open compact quick-switcher popup window",
     "用哪个浏览器开窗口（默认自动）": "Browser used for the app window (auto by default)",
+    "窗口尺寸，如 1280,900（--mini 默认 380,540）": "Window size, e.g. 1280,900 (default 380,540 with --mini)",
+    "管理开机自启后台 UI 服务（Linux systemd / macOS launchd）": "Manage background UI auto-start service (Linux systemd / macOS launchd)",
+    "service 操作：status / install / restart / uninstall": "Service action: status / install / restart / uninstall",
     "窗口尺寸，如 1280,900": "Window size, e.g. 1280,900", "等待窗口关闭（默认后台）": "Wait for the window to close (background by default)",
     "自动打开浏览器": "Open the browser automatically",
     "在 tmux 里启动 agy（之后切号可原窗口一键重启续接）": "Start agy in tmux (later switches can restart/resume in place)",

@@ -5,6 +5,21 @@ agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 
 Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.4.0（macOS 原生支持、跨平台服务管理、速切小窗与大号池体验）
+
+- **纯本地 macOS 与原生 Linux 桌面完整支持**：
+  - 钥匙串同步与读取支持 macOS `security -i`（通过 stdin 写入 `go-keyring-base64:` 编码凭据，绝不将秘密暴露到命令行参数 `argv`）、非 WSL Linux `secret-tool`（基于 D-Bus Secret Service 与 stdin 传入），以及测试隔离门禁 `AGYCRED=none`。
+  - `/proc` 缺失环境（macOS 等）下全链路退避：运行进程探测（`_ps_agy_processes`）、tmux pane 归属（`tmux list-panes` + `ps` 进程树）、工作目录探测（`lsof -a -p <pid> -d cwd -Fn`）、argv 读取（`ps -p <pid> -o command=`）、并行实例启动时间（`ps -o lstart=`）与进程枚举；工作区匹配统一经 `os.path.realpath()` 规范化（兼容 `/tmp` -> `/private/tmp` 软链）。
+  - 桌面体验对齐：macOS 原生支持 Terminal.app / iTerm2（经 `osascript` `on run argv` 传参防注入）、Notification Center 通知（`osascript`）、Chrome / Edge / Chromium / Brave `--app` 独立窗口，以及 `~/Applications/agy-switch.app` 捆绑包（Spotlight / Dock 可直接启动）；Linux `.desktop` 启动器新增 `[Desktop Action Mini]` 右键菜单；`agy remote-control` 状态探测在无 `systemctl` 环境下自动跳过 systemd 查询。
+- **零门槛安装与跨平台服务 CLI**：
+  - 新增 `agy-switch service <status|install|restart|uninstall>`（支持 `--port` / `--json`），自动识别并使用 Linux/WSL `systemd --user`（`~/.config/systemd/user/agy-switch-ui.service`）或 macOS `launchd`（`~/Library/LaunchAgents/com.agy-switch.ui.plist`，日志落盘至 `~/.config/agy-switch/logs/ui.log`）。
+  - 重写 `install.sh` 兼容 macOS / Bash 3.2 与 BSD 工具链（`cp -pR`），新增 `--service`（保留 `--systemd` 兼容别名）、`--no-service` 与 `AGY_SWITCH_NO_SERVICE=1`；服务安装/升级/卸载统一委托 `agy-switch service`。支持通过 `uv tool install git+https://github.com/kamanager2012/agy-switch` 或 `pipx install` 零依赖安装，`detect_upgrade_hint()` 按安装来源自动提示 `uv tool upgrade` / `pipx upgrade` / `git pull && ./install.sh --upgrade`。
+- **轻量速切小窗与大号池账号排序/分页**：
+  - 新增 `agy-switch app --mini`（默认尺寸 `380,540`）与 `#/mini` / `?mini=1` 紧凑视图，顶栏新增「速切小窗 / Mini」入口；精简展示当前账号 Gemini/Claude 5H 额度条、「切到最优」、会话重开与候选账号一键切换。
+  - 账号页工具栏 `⋯` 菜单新增排序预设（默认顺序 / 综合余量 / Gemini 5H / Claude 5H / 最近使用 / 邮箱 A–Z，持久化至 `localStorage.agy_accounts_sort`），列表模式支持点击表头升/降序切换，开启排序时自动禁用手工 `↑`/`↓` 调整按钮；筛选后账号超过 12 个自动启用分页（每页 12 条，可一键切换「全部显示 / 分页显示」）。
+- **测试、CI 与文档收敛**：
+  - GitHub Actions 矩阵扩展至 `ubuntu-22.04`（Python 3.9 / 3.12）与 `macos-latest`（Python 3.12），每路均跑 `ruff`、全量单元测试及隔离 `HOME` 下的 `install.sh --no-service` / `service status --json` / `app --install` / `--uninstall` 冒烟；重申**绝对不做反代/拦截/共享账号**红线，测试扩充至 371 项。
+
 ### 1.3.9（开源发布梳理与用量页布局微调）
 
 - 用量统计布局与可读性：收紧「分模型 Token 吞吐」与柱状图间距（`clamp(2px,.35vw,5px)`）、补齐左右 `8px` 安全内边距、统一横轴刻度为 `10px` 常规字重，并为 `.legend-row` 补充自动换行与省略截断，消除 24 小时 / 近 30 天视图下的横向滚动条（Playwright 95 个卡片视图实测横向溢出为 0）。

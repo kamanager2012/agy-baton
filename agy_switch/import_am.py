@@ -18,6 +18,13 @@ from . import util as mod_util
 def _send_notification(title: str, body: str) -> None:
     """真正发通知（在后台线程跑，PowerShell 启动慢也不阻塞 UI 请求）。"""
     try:
+        if mod_util.is_macos() and shutil.which("osascript"):
+            subprocess.run(
+                ["osascript", "-e",
+                 'on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run',
+                 title, body],
+                capture_output=True, timeout=10)
+            return
         if mod_state.POWERSHELL_EXE.exists():
             xml = ('<toast><visual><binding template="ToastGeneric"><text>%s</text><text>%s</text>'
                    '</binding></visual></toast>' % (mod_notify._xml_escape(title), mod_notify._xml_escape(body)))

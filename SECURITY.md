@@ -13,7 +13,7 @@ agy-switch 是**本机工具**：不提供远程服务、不代理模型请求�
 | 账号库（多账号凭据） | `~/.config/agy-switch/accounts.json` | `0600`，目录 `0700`，跨进程 `flock` |
 | 本地 Web UI / API | `127.0.0.1:3799`（仅回环） | 每进程会话令牌、`Host` 白名单、`Origin` / `Sec-Fetch-Site` 校验 |
 | 备份 | `~/.config/agy-switch/backups/` | `0700`，保留最近 10 份 |
-| 日志/审计 | journald（systemd 用户服务） | 动作写审计日志，不记录 token 明文 |
+| 日志/审计 | journald（Linux/WSL `systemd`）/ `~/.config/agy-switch/logs/ui.log`（macOS `launchd`） | 动作写审计日志，不记录 token 明文 |
 
 ## 设计约束（不视为漏洞）
 
@@ -25,7 +25,7 @@ agy-switch 是**本机工具**：不提供远程服务、不代理模型请求�
   `/api/export?creds=1` 也能导出明文凭据（默认 `/api/export` 仅导出元数据）；
   但能调用本地 API 的同用户进程本来就能直接读 `accounts.json` / agy 凭据。因此本工具不承诺防住
   本机同用户进程，也不以进程隔离作为安全假设。
-- 系统钥匙串在 WSL 下不可用属已知限制。
+- 系统钥匙串写入统一走 stdin（macOS `security -i`、Linux `secret-tool`，绝不把凭据写入进程命令行参数 `argv`）；WSL 下不可用属已知限制（`AGYCRED=none` 可显式禁用）。
 
 ## 已做的纵深防御
 

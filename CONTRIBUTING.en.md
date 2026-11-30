@@ -7,7 +7,7 @@ every change must pass the local gate `./check.sh`.
 
 ## Development environment
 
-- Linux or WSL, Python 3.9+ (CI runs 3.9 and 3.12).
+- Linux, macOS, or WSL, Python 3.9+ (CI matrix covers `ubuntu-22.04` 3.9/3.12 and `macos-latest` 3.12).
 - Optional: Node.js (web-JS syntax check), `ruff` (`pip install ruff`), Playwright + Chromium
   (documentation screenshots).
 - Development does not require GitHub: `./check.sh` is the only hard gate.

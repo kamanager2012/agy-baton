@@ -1,5 +1,9 @@
 # 与竞品 Antigravity-Manager (AM) 的界面/功能对比
 
+> [!NOTE]
+> 本文档为 **2026-11-24（v0.5.9）界面对齐阶段快照**，后续已演进为双族 4 进度条卡片（5H + 周）与轻量速切架构。
+> 当前最新界面与功能请以 [README.md](../../README.md) 与 [CHANGELOG.md](../../CHANGELOG.md) 为准。本工具**永久禁止**任何反代、拦截或账号共享能力。
+
 对比时间：2026-11-24
 参照版本：AM v5.0.4（commit `9b6dfc1`，源码 `~/am-research/am`），
 官方界面截图 `docs/images/accounts-dark.png`、`accounts-light.png`

@@ -12,6 +12,7 @@ from . import core as mod_core
 from . import desktop as mod_desktop
 from . import mcp as mod_mcp
 from . import oauth as mod_oauth
+from . import service as mod_service
 from . import state as mod_state
 from . import watch as mod_watch
 
@@ -164,12 +165,22 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--install", action="store_true", help="安装桌面/开始菜单启动器与图标")
     sp.add_argument("--run", dest="run_after_install", action="store_true",
                     help="安装后立刻打开窗口")
-    sp.add_argument("--browser", default="auto", choices=["auto", "chrome", "edge"],
+    sp.add_argument("--mini", action="store_true", help="打开紧凑速切小窗（类托盘极简视图）")
+    sp.add_argument("--browser", default="auto", choices=["auto", "chrome", "edge", "chromium", "brave"],
                     help="用哪个浏览器开窗口（默认自动）")
-    sp.add_argument("--size", default="1280,900", help="窗口尺寸，如 1280,900")
+    sp.add_argument("--size", default=None, help="窗口尺寸，如 1280,900（--mini 默认 380,540）")
     sp.add_argument("--port", type=int, default=3799)
     sp.add_argument("--wait", action="store_true", help="等待窗口关闭（默认后台）")
     sp.set_defaults(func=mod_desktop.cmd_app)
+
+    sp = _subparser(sub,"service", help="管理开机自启后台 UI 服务（Linux systemd / macOS launchd）")
+    sp.add_argument("service_action", nargs="?", default="status",
+                    choices=["status", "install", "restart", "uninstall"],
+                    help="service 操作：status / install / restart / uninstall")
+    sp.add_argument("--port", type=int, default=3799)
+    sp.add_argument("--json", action="store_true", help="输出 JSON")
+    sp.set_defaults(func=mod_service.cmd_service)
+
     sp = _subparser(sub,"serve", help="启动一键切换 Web UI")
     sp.add_argument("--port", type=int, default=3799)
     sp.add_argument("--host", default="127.0.0.1")

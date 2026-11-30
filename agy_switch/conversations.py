@@ -379,27 +379,67 @@ def open_terminal(conversation: str = "", cwd: str = "") -> dict:
     agy_exe = shlex.quote(agy_binary())
     script = "cd " + shlex.quote(workdir) + " && exec " + agy_exe + " " + " ".join(
         shlex.quote(part) for part in resume)
-    bash_args = ["bash", "-lc", script]
     last_err = ""
-    for wt in _wt_candidates():
-        attempts = (
-            ["new-tab", "--title=agy"] + bash_args,
-            ["new-tab"] + bash_args,
+    if mod_util.is_macos() and shutil.which("osascript"):
+        # macOS 终端：通过 osascript argv 传递 shell 命令，避免 AppleScript 字符串注入
+        mac_cmd = "cd " + shlex.quote(workdir) + " && " + agy_exe + " " + " ".join(
+            shlex.quote(part) for part in resume)
+        use_iterm = (
+            os.environ.get("TERM_PROGRAM") == "iTerm.app"
+            and (os.path.isdir("/Applications/iTerm.app")
+                 or os.path.isdir(os.path.expanduser("~/Applications/iTerm.app"))))
+        app_name = "iTerm.app" if use_iterm else "Terminal.app"
+        apple_script = (
+            'on run argv\n'
+            'tell application "iTerm"\n'
+            'activate\n'
+            'create window with default profile command (item 1 of argv)\n'
+            'end tell\n'
+            'end run'
+            if use_iterm else
+            'on run argv\n'
+            'tell application "Terminal"\n'
+            'activate\n'
+            'do script (item 1 of argv)\n'
+            'end tell\n'
+            'end run'
         )
-        for args in attempts:
-            try:
-                proc = subprocess.Popen([wt] + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                time.sleep(0.8)
-                rc = proc.poll()
-                if rc is None or rc == 0:
-                    if rc is None:
-                        _reap_async(proc)
-                    return {"ok": True, "wt": wt,
-                            "command": "agy " + " ".join(resume), "cwd": workdir}
-                last_err = f"wt.exe 退出码 {rc}"
-            except OSError as exc:
-                last_err = str(exc)
-    # WSLg/无 Windows Terminal：继续尝试 Linux 桌面终端
+        try:
+            proc = subprocess.Popen(["osascript", "-e", apple_script, mac_cmd],
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                    start_new_session=True)
+            time.sleep(0.3)
+            rc = proc.poll()
+            if rc is None or rc == 0:
+                if rc is None:
+                    _reap_async(proc)
+                return {"ok": True, "terminal": app_name,
+                        "command": "agy " + " ".join(resume), "cwd": workdir}
+            last_err = f"osascript 退出码 {rc}"
+        except OSError as exc:
+            last_err = str(exc)
+    bash_args = ["bash", "-lc", script]
+    last_err = last_err if mod_util.is_macos() else ""
+    if not mod_util.is_macos():
+        for wt in _wt_candidates():
+            attempts = (
+                ["new-tab", "--title=agy"] + bash_args,
+                ["new-tab"] + bash_args,
+            )
+            for args in attempts:
+                try:
+                    proc = subprocess.Popen([wt] + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    time.sleep(0.8)
+                    rc = proc.poll()
+                    if rc is None or rc == 0:
+                        if rc is None:
+                            _reap_async(proc)
+                        return {"ok": True, "wt": wt,
+                                "command": "agy " + " ".join(resume), "cwd": workdir}
+                    last_err = f"wt.exe 退出码 {rc}"
+                except OSError as exc:
+                    last_err = str(exc)
+    # Linux 桌面 / WSLg / macOS 无 osascript 时兜底常见终端
     for exe_name, argv in _linux_terminal_argv(script):
         exe = shutil.which(exe_name)
         if not exe:
@@ -446,12 +486,13 @@ def agy_daemon_status() -> dict:
             data["active"] = False
     except Exception as exc:
         data["error"] = str(exc)
-    try:
-        r = subprocess.run(["systemctl", "--user", "is-active", data["unit"]],
-                           capture_output=True, text=True, timeout=5)
-        data["unit_state"] = ((r.stdout or "") + (r.stderr or "")).strip()
-    except Exception:
-        data["unit_state"] = ""
+    if not mod_util.is_macos() and shutil.which("systemctl"):
+        try:
+            r = subprocess.run(["systemctl", "--user", "is-active", data["unit"]],
+                               capture_output=True, text=True, timeout=5)
+            data["unit_state"] = ((r.stdout or "") + (r.stderr or "")).strip()
+        except Exception:
+            data["unit_state"] = ""
     with mod_state._DAEMON_LOCK:
         mod_state._DAEMON_CACHE.update({"ts": t, "data": data})
     return data
@@ -631,6 +672,7 @@ def state_payload(store: dict, force_quota: bool = False, allow_background: bool
     return {
         "agy_version": mod_quota.agy_version(),
         "storage": "file",
+        "platform": mod_util.platform_tag(),
         "lite_version": mod_state.VERSION,
         "live": {
             "email": live_email,

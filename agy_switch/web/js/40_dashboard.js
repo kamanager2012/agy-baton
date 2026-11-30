@@ -292,6 +292,112 @@ async function toggleDisabledRow(id, value, btn) {
   } catch (e) { toast('操作失败：' + e.message, true); if (btn) btn.disabled = false; }
 }
 
+function fam5hRemaining(a, fam) {
+  if (!a || typeof famBuckets !== 'function') return -1;
+  const famKey = fam === 'gemini' ? 'Gemini' : (fam === 'claude' ? 'Claude/GPT' : fam);
+  const list = famBuckets(a, famKey) || [];
+  const shortB = list.filter(b => typeof isWeeklyBucket === 'function' ? !isWeeklyBucket(b) : true);
+  if (shortB.length) {
+    let sum = 0, cnt = 0;
+    for (const b of shortB) {
+      if (!b) continue;
+      let p = NaN;
+      if (b.disabled) {
+        p = 0;
+      } else if (b.remaining != null) {
+        p = Number(b.remaining) * 100;
+      } else if (b.remaining_pct != null) {
+        p = Number(b.remaining_pct);
+      } else if (b.percentage != null) {
+        p = Number(b.percentage);
+      }
+      if (Number.isFinite(p)) {
+        sum += p;
+        cnt += 1;
+      }
+    }
+    if (cnt > 0) return sum / cnt;
+  }
+  if (typeof famWeighted === 'function') {
+    const w = famWeighted(a, famKey);
+    if (w != null && Number.isFinite(Number(w))) return Number(w) * 100;
+  }
+  return -1;
+}
+
+function accountOverallScore(a) {
+  if (!a) return -1000;
+  if (a.disabled || (typeof isAbnormal === 'function' && isAbnormal(a))) return -1000;
+  const g = fam5hRemaining(a, 'gemini');
+  const c = fam5hRemaining(a, 'claude');
+  if (g >= 0 && c >= 0) return (g + c) / 2;
+  if (g >= 0) return g;
+  if (c >= 0) return c;
+  return -1;
+}
+
+function accountRecentTs(a) {
+  if (!a) return 0;
+  const cLast = a.calls && Number(a.calls.last);
+  if (Number.isFinite(cLast) && cLast > 0) return cLast;
+  const lUsed = Number(a.last_used);
+  return Number.isFinite(lUsed) && lUsed > 0 ? lUsed : 0;
+}
+
+function sortAccountsList(list, mode, asc) {
+  if (!mode || mode === 'default') return list;
+  const dir = asc ? 1 : -1;
+  return list
+    .map((item, idx) => ({ item, idx }))
+    .sort((x, y) => {
+      const a = x.item, b = y.item;
+      let cmp = 0;
+      if (mode === 'email') {
+        const ea = String(a.email || a.id || '').toLowerCase();
+        const eb = String(b.email || b.id || '').toLowerCase();
+        cmp = ea.localeCompare(eb) * dir;
+      } else if (mode === 'gemini') {
+        cmp = (fam5hRemaining(a, 'gemini') - fam5hRemaining(b, 'gemini')) * dir;
+      } else if (mode === 'claude') {
+        cmp = (fam5hRemaining(a, 'claude') - fam5hRemaining(b, 'claude')) * dir;
+      } else if (mode === 'recent') {
+        cmp = (accountRecentTs(a) - accountRecentTs(b)) * dir;
+      } else {
+        cmp = (accountOverallScore(a) - accountOverallScore(b)) * dir;
+      }
+      return cmp !== 0 ? cmp : (x.idx - y.idx);
+    })
+    .map(w => w.item);
+}
+
+function setAccountSort(mode, toggleDir) {
+  const next = mode || 'default';
+  if (toggleDir && accountSort === next && next !== 'default') {
+    accountSortAsc = !accountSortAsc;
+  } else {
+    accountSort = next;
+    accountSortAsc = (next === 'email');
+  }
+  accountPage = 1;
+  try {
+    localStorage.setItem('agy_accounts_sort', accountSort);
+    localStorage.setItem('agy_accounts_sort_asc', accountSortAsc ? '1' : '0');
+  } catch (e) {}
+  renderAccounts();
+}
+
+function setAccountPage(p) {
+  const num = parseInt(p, 10);
+  accountPage = Number.isFinite(num) && num >= 1 ? num : 1;
+  renderAccounts();
+}
+
+function toggleAccountShowAll() {
+  accountShowAll = !accountShowAll;
+  accountPage = 1;
+  renderAccounts();
+}
+
 function renderAccounts() {
   const st = STATE.data;
   if (!st) return;
@@ -326,11 +432,23 @@ function renderAccounts() {
     // 「可用」= 没被封/没停用/不需要重登/agy 可调度；额度紧张仍算可用（低配额是它的子集）
     accs = accs.filter(a => !a.ineligible_reason && !a.disabled && !a.requires_reauth && !agyBad(a));
   }
+  accs = sortAccountsList(accs, accountSort, accountSortAsc);
+  const totalAll = (st.accounts || []).length;
+  const totalFiltered = accs.length;
+  const pageSize = typeof ACCOUNT_PAGE_SIZE === 'number' && ACCOUNT_PAGE_SIZE > 0 ? ACCOUNT_PAGE_SIZE : 12;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+  if (!Number.isFinite(accountPage) || accountPage < 1) accountPage = 1;
+  if (accountPage > totalPages) accountPage = totalPages;
+  const shouldPaginate = totalFiltered > pageSize && !accountShowAll;
+  const startIdx = shouldPaginate ? (accountPage - 1) * pageSize : 0;
+  const endIdx = shouldPaginate ? Math.min(totalFiltered, startIdx + pageSize) : totalFiltered;
+  const pageAccs = shouldPaginate ? accs.slice(startIdx, endIdx) : accs;
+  const manualOrderDisabled = accountSort !== 'default';
   const visibleIds = new Set(accs.map(a => a.id));
   for (const id of Array.from(acctSel)) {
     if (!visibleIds.has(id)) acctSel.delete(id);
   }
-  const cards = accs.map(a => {
+  const cards = pageAccs.map(a => {
     const s = statusOf(a);
     const pools = poolBars(a) ||
       '<div class="fam"><div class="muted" style="font-size:12px;padding:8px 0">额度刷新中…</div></div>';
@@ -349,8 +467,8 @@ function renderAccounts() {
         ? '<button class="icobtn switchbtn" disabled title="当前使用中">当前</button>'
         : '<button class="icobtn switchbtn" title="切换到此账号" data-id="' + esc(a.id) + '" onclick="switchTo(this.dataset.id, this)">切换</button>') +
       '<button class="icobtn" title="复制切号命令" data-email="' + esc(a.email) + '" onclick="copySwitchCmd(this.dataset.email);event.stopPropagation()">' + ICO.copy + '</button>' +
-      '<button class="icobtn" title="上移" onclick="moveAccount(' + jsArg(a.id) + ', -1);event.stopPropagation()">↑</button>' +
-      '<button class="icobtn" title="下移" onclick="moveAccount(' + jsArg(a.id) + ', 1);event.stopPropagation()">↓</button>';
+      '<button class="icobtn"' + (manualOrderDisabled ? ' disabled' : '') + ' title="' + esc(manualOrderDisabled ? L('默认顺序下可调整', 'Available in default order') : '上移') + '" onclick="moveAccount(' + jsArg(a.id) + ', -1);event.stopPropagation()">↑</button>' +
+      '<button class="icobtn"' + (manualOrderDisabled ? ' disabled' : '') + ' title="' + esc(manualOrderDisabled ? L('默认顺序下可调整', 'Available in default order') : '下移') + '" onclick="moveAccount(' + jsArg(a.id) + ', 1);event.stopPropagation()">↓</button>';
     return '<div class="card acct' + (a.is_live ? ' live-card' : '') +
       (a.ineligible_reason ? ' bad-card' : '') + (a.disabled ? ' disabled-card' : '') + '">' +
       '<button class="acct-del" title="删除账号（不会退出 agy 当前登录）" data-id="' + esc(a.id) +
@@ -389,13 +507,13 @@ function renderAccounts() {
     .filter(f => f === 'all' || cnt(f) > 0 || accountFilter === f)
     .map(f =>
       '<button class="' + (accountFilter === f ? 'on' : '') + '" onclick="accountFilter=\'' + f +
-      '\';renderAccounts()">' + names[f] + '<b>' + cnt(f) + '</b></button>').join('');
+      '\';accountPage=1;renderAccounts()">' + names[f] + '<b>' + cnt(f) + '</b></button>').join('');
   const tierDefs = [['pro', 'Pro'], ['ultra', 'Ultra'], ['enterprise', 'Enterprise'], ['free', 'Free']];
   const visibleTiers = tierDefs.filter(([k]) => cnt('tier:' + k) > 0 || accountFilter === 'tier:' + k);
   const tierChips = visibleTiers.length > 1
     ? visibleTiers.map(([k, label]) =>
         '<button class="' + (accountFilter === 'tier:' + k ? 'on' : '') + '" onclick="accountFilter=\'tier:' + k +
-        '\';renderAccounts()">' + label + '<b>' + cnt('tier:' + k) + '</b></button>').join('')
+        '\';accountPage=1;renderAccounts()">' + label + '<b>' + cnt('tier:' + k) + '</b></button>').join('')
     : '';
   function accountRow(a) {
     const s = statusOf(a);
@@ -430,22 +548,69 @@ function renderAccounts() {
         (a.is_live ? '<button class="icobtn switchbtn" disabled title="当前使用中">当前</button>'
           : '<button class="icobtn switchbtn" title="切换到此账号" data-id="' + esc(a.id) + '" onclick="switchTo(this.dataset.id, this)">切换</button>') +
         '<button class="icobtn" title="复制切号命令" data-email="' + esc(a.email) + '" onclick="copySwitchCmd(this.dataset.email)">' + ICO.copy + '</button>' +
-        '<button class="icobtn" title="上移" onclick="moveAccount(' + jsArg(a.id) + ', -1)">↑</button>' +
-        '<button class="icobtn" title="下移" onclick="moveAccount(' + jsArg(a.id) + ', 1)">↓</button>' +
+        '<button class="icobtn"' + (manualOrderDisabled ? ' disabled' : '') + ' title="' + esc(manualOrderDisabled ? L('默认顺序下可调整', 'Available in default order') : '上移') + '" onclick="moveAccount(' + jsArg(a.id) + ', -1)">↑</button>' +
+        '<button class="icobtn"' + (manualOrderDisabled ? ' disabled' : '') + ' title="' + esc(manualOrderDisabled ? L('默认顺序下可调整', 'Available in default order') : '下移') + '" onclick="moveAccount(' + jsArg(a.id) + ', 1)">↓</button>' +
         '<button class="icobtn danger" title="删除账号" data-id="' + esc(a.id) + '" data-email="' + esc(a.email) + '" onclick="removeAccount(this)">' + ICO.trash + '</button>' +
       '</div></td></tr>';
   }
   const emptyHTML = (st.accounts || []).length
     ? '<div class="card empty">没有符合条件的账号 <button onclick="accountFilter=\'all\';renderAccounts()">清除筛选</button></div>'
     : '<div class="card empty">暂无账号，先添加账号 <button class="primary" onclick="addAccount()">＋ 添加账号</button></div>';
-  const listTable = accs.length ?
+  const sortTh = (mode, zhLabel) => {
+    const active = accountSort === mode;
+    const arrow = active ? (accountSortAsc ? '↑' : '↓') : '';
+    return '<button type="button" class="th-sort' + (active ? ' on' : '') + '" onclick="setAccountSort(\'' + mode + '\', true)">' +
+      '<span>' + zhLabel + '</span>' + (arrow ? '<span class="sort-ind">' + arrow + '</span>' : '') + '</button>';
+  };
+  const listTable = pageAccs.length ?
     '<div class="card" style="padding:4px 0 0"><div class="table-wrap"><table><thead><tr>' +
     '<th style="width:34px;padding-left:14px"><input type="checkbox" class="acctchk" aria-label="全选账号" ' +
-      (accs.length && accs.every(a => acctSel.has(a.id)) ? 'checked' : '') +
-      ' onchange="selectAllAccts(this.checked)"></th><th>邮箱</th>' +
-    '<th style="width:40%">5H / 周配额</th><th>最后使用</th><th style="width:120px">操作</th></tr></thead><tbody>' +
-    accs.map(accountRow).join('') + '</tbody></table></div></div>'
+      (pageAccs.length && pageAccs.every(a => acctSel.has(a.id)) ? 'checked' : '') +
+      ' onchange="selectAllAccts(this.checked)"></th><th>' + sortTh('email', '邮箱') + '</th>' +
+    '<th style="width:40%">' + sortTh('overall', '5H / 周配额') + '</th><th>' + sortTh('recent', '最后使用') + '</th><th style="width:120px">操作</th></tr></thead><tbody>' +
+    pageAccs.map(accountRow).join('') + '</tbody></table></div></div>'
     : emptyHTML;
+  const sortItems = [
+    ['default', '默认顺序', 'Default order'],
+    ['overall', '按综合余量', 'By overall quota'],
+    ['gemini', '按 Gemini 5H', 'By Gemini 5H'],
+    ['claude', '按 Claude 5H', 'By Claude 5H'],
+    ['recent', '按最近使用', 'By recent usage'],
+    ['email', '按邮箱 A–Z', 'By email A–Z']
+  ].map(([m, zh, en]) => {
+    const lbl = esc(L(zh, en));
+    return '<button class="' + (accountSort === m ? 'on' : '') +
+      '" onclick="this.closest(\'details\').open=false;setAccountSort(\'' + m + '\')">' +
+      (accountSort === m ? '✓ ' : '') + lbl + '</button>';
+  }).join('');
+  const shownFrom = totalFiltered ? (startIdx + 1) : 0;
+  const shownTo = endIdx;
+  const footText = totalFiltered === 0
+    ? L('显示 0 条，共 ' + totalAll + ' 条', 'Showing 0 of ' + totalAll)
+    : L(
+        '显示第 ' + shownFrom + ' 到 ' + shownTo + ' 条，共 ' + totalFiltered + ' 条' +
+          (totalFiltered !== totalAll ? '（总计 ' + totalAll + ' 条）' : '') +
+          (accountFilter !== 'all' ? '（已筛选）' : ''),
+        'Showing ' + shownFrom + '–' + shownTo + ' of ' + totalFiltered +
+          (totalFiltered !== totalAll ? ' (' + totalAll + ' total)' : '') +
+          (accountFilter !== 'all' ? ' (filtered)' : '')
+      );
+  const prevLbl = esc(L('上一页', 'Prev'));
+  const nextLbl = esc(L('下一页', 'Next'));
+  const pageInfoLbl = esc(L('第 ' + accountPage + ' / ' + totalPages + ' 页', 'Page ' + accountPage + ' / ' + totalPages));
+  const toggleAllLbl = esc(accountShowAll ? L('分页显示', 'Paginate') : L('全部显示', 'Show all'));
+  const pagerHtml = totalFiltered > pageSize
+    ? '<div class="listfoot-pager">' +
+        (!accountShowAll
+          ? '<button type="button" class="btn" ' + (accountPage <= 1 ? 'disabled ' : '') +
+              'onclick="setAccountPage(' + (accountPage - 1) + ')">' + prevLbl + '</button>' +
+            '<span class="pager-info">' + pageInfoLbl + '</span>' +
+            '<button type="button" class="btn" ' + (accountPage >= totalPages ? 'disabled ' : '') +
+              'onclick="setAccountPage(' + (accountPage + 1) + ')">' + nextLbl + '</button>'
+          : '') +
+        '<button type="button" class="btn" onclick="toggleAccountShowAll()">' + toggleAllLbl + '</button>' +
+      '</div>'
+    : '';
   $('#page-accounts').innerHTML =
     '<div class="toolbar">' +
       '<div class="vtoggle">' +
@@ -465,14 +630,118 @@ function renderAccounts() {
       '<button onclick="refreshQuota(this)">刷新所有</button>' +
       '<button class="primary" onclick="addAccount()">＋ 添加账号</button>' +
       '<details class="tb-more"><summary title="更多操作">⋯</summary><div class="tb-menu">' +
+        sortItems +
+        '<div class="tb-sep"></div>' +
         '<button onclick="this.closest(\'details\').open=false;exportAccounts()">导出账号…</button>' +
         '<button onclick="this.closest(\'details\').open=false;checkEligibility(this)">检测资格</button>' +
       '</div></details>' +
     '</div>' +
     (accountView === 'list' ? listTable :
       '<div class="grid acct-grid">' + (cards || emptyHTML) + '</div>') +
-    '<div class="listfoot muted">显示第 1 到 ' + accs.length + ' 条，共 ' + (st.accounts || []).length + ' 条' +
-      (accountFilter !== 'all' ? '（已筛选）' : '') + '</div>';
+    '<div class="listfoot muted listfoot-row"><span>' + esc(footText) + '</span>' + pagerHtml + '</div>';
+}
+
+function openMiniWindow() {
+  try {
+    const w = window.open(location.origin + '/?mini=1#/mini', 'agy-switch-mini', 'popup=yes,width=380,height=540,resizable=yes');
+    if (w && !w.closed) {
+      if (w.focus) w.focus();
+      return;
+    }
+  } catch (e) {}
+  location.hash = '#/mini';
+}
+
+function exitMiniMode() {
+  if (location.search.indexOf('mini=1') >= 0 && window.history && history.replaceState) {
+    history.replaceState(null, '', '/#/dashboard');
+    loadPage('dashboard');
+    return;
+  }
+  location.hash = '#/dashboard';
+}
+
+function renderMini() {
+  const st = STATE.data;
+  const root = $('#page-mini');
+  if (!st || !root) return;
+  const all = (st.accounts || []).slice();
+  const cur = all.find(a => a.active || (st.active_id && a.id === st.active_id)) || null;
+  const others = sortAccountsList(all.filter(a => !cur || a.id !== cur.id), 'overall', false);
+  const ordered = cur ? [cur].concat(others) : others;
+  const pColor = p => p >= 50 ? 'var(--green,#22c55e)' : (p >= 20 ? 'var(--amber,#f59e0b)' : 'var(--red,#ef4444)');
+  const miniBar = (label, pct) => {
+    const valid = pct >= 0;
+    const show = valid ? Math.max(0, Math.min(100, Math.round(pct))) : 0;
+    return '<div class="mini-bar-item">' +
+      '<div class="mini-bar-hd"><span>' + label + '</span><span>' + (valid ? show + '%' : '—') + '</span></div>' +
+      '<div class="mini-bar-track"><div class="mini-bar-fill" style="width:' + show + '%;background:' + pColor(valid ? show : 0) + '"></div></div>' +
+    '</div>';
+  };
+  const curTier = cur ? (typeof tierOf === 'function' ? tierOf(cur) : (cur.tier || '')) : '';
+  const bestLbl = esc(L('切到最优', 'Use best'));
+  const restartLbl = esc(L('重开 IDE / 会话', 'Restart'));
+  const emptyCurMsg = esc(L('暂无激活账号，请先在完整页面添加。', 'No active account yet. Add one in full view.'));
+  const curBox = cur
+    ? '<div class="mini-cur">' +
+        '<div class="mini-cur-top">' +
+          '<span class="mini-email" title="' + esc(cur.email || cur.id) + '">' + esc(cur.email || cur.id) + '</span>' +
+          (curTier ? '<span class="pbadge">' + esc(String(curTier).toUpperCase()) + '</span>' : '') +
+        '</div>' +
+        '<div class="mini-bars">' +
+          miniBar('Gemini 5H', fam5hRemaining(cur, 'gemini')) +
+          miniBar('Claude 5H', fam5hRemaining(cur, 'claude')) +
+        '</div>' +
+        '<div class="mini-cur-btns">' +
+          '<button type="button" class="btn pri" onclick="useBestAccount(this)">' + bestLbl + '</button>' +
+          '<button type="button" class="btn" onclick="openRestartPicker(this)">' + restartLbl + '</button>' +
+        '</div>' +
+      '</div>'
+    : '<div class="mini-cur"><div class="muted">' + emptyCurMsg + '</div></div>';
+  const alertLbl = esc(L('异常', 'Alert'));
+  const activeLbl = esc(L('当前', 'Active'));
+  const switchLbl = esc(L('切换', 'Switch'));
+  const refreshTitle = esc(L('刷新配额', 'Refresh quota'));
+  const refreshLbl = esc(L('刷新', 'Refresh'));
+  const fullViewLbl = esc(L('完整界面', 'Full view'));
+  const noAcctLbl = esc(L('暂无账号', 'No accounts'));
+  const rows = ordered.map(a => {
+    const isCur = !!(cur && a.id === cur.id);
+    const bad = !!(a.disabled || (typeof isAbnormal === 'function' && isAbnormal(a)));
+    const tier = typeof tierOf === 'function' ? tierOf(a) : (a.tier || '');
+    const g = fam5hRemaining(a, 'gemini');
+    const c = fam5hRemaining(a, 'claude');
+    const fmtQ = (k, p) => '<span class="mini-qpill">' + k + ' ' + (p >= 0 ? Math.round(p) + '%' : '—') + '</span>';
+    return '<div class="mini-row' + (isCur ? ' cur' : '') + (bad ? ' bad' : '') + '">' +
+      '<div class="mini-row-l">' +
+        '<div class="mini-row-name">' +
+          '<span class="mini-email" title="' + esc(a.email || a.id) + '">' + esc(a.email || a.id) + '</span>' +
+          (tier ? '<span class="pbadge">' + esc(String(tier).toUpperCase()) + '</span>' : '') +
+        '</div>' +
+        '<div class="mini-row-meta">' +
+          fmtQ('G 5H', g) + fmtQ('C 5H', c) +
+          (bad ? '<span class="achip">' + alertLbl + '</span>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="mini-row-r">' +
+        (isCur
+          ? '<span class="achip">' + activeLbl + '</span>'
+          : '<button type="button" class="btn sm" onclick="switchTo(' + jsArg(a.id) + ',this)">' + switchLbl + '</button>') +
+      '</div>' +
+    '</div>';
+  }).join('');
+  root.innerHTML =
+    '<div class="mini-shell">' +
+      '<div class="mini-head">' +
+        '<div class="mini-brand"><span>agy-switch</span><span class="pbadge">MINI</span></div>' +
+        '<div class="mini-acts">' +
+          '<button type="button" class="btn sm" title="' + refreshTitle + '" onclick="refreshQuota(this)">' + refreshLbl + '</button>' +
+          '<button type="button" class="btn sm" onclick="exitMiniMode()">' + fullViewLbl + '</button>' +
+        '</div>' +
+      '</div>' +
+      curBox +
+      '<div class="mini-list">' + (rows || '<div class="muted">' + noAcctLbl + '</div>') + '</div>' +
+    '</div>';
 }
 
 async function showDetail(id) {

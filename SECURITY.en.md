@@ -13,7 +13,7 @@ nothing. The boundaries below are both design constraints and the basis for seve
 | Account library (multi-account credentials) | `~/.config/agy-switch/accounts.json` | `0600` file, `0700` dir, cross-process `flock` |
 | Local Web UI / API | `127.0.0.1:3799` (loopback only) | Per-process session token, `Host` allowlist, `Origin` / `Sec-Fetch-Site` checks |
 | Backups | `~/.config/agy-switch/backups/` | `0700`, newest 10 kept |
-| Logs / audit | journald (systemd user service) | Actions are audited; no plaintext tokens |
+| Logs / audit | journald (Linux/WSL `systemd`) / `~/.config/agy-switch/logs/ui.log` (macOS `launchd`) | Actions are audited; no plaintext tokens |
 
 ## Design constraints (not vulnerabilities)
 
@@ -28,7 +28,7 @@ nothing. The boundaries below are both design constraints and the basis for seve
   could already read `accounts.json` / agy's credential file directly. The tool therefore does not
   promise protection against same-user local processes, and process isolation is not a security
   assumption.
-- Missing system keyring under WSL is a known limitation.
+- System keyring writes use stdin only (`security -i` on macOS and `secret-tool` on Linux, never passing tokens in process `argv`); missing system keyring under WSL is a known limitation (`AGYCRED=none` disables keyring calls).
 
 ## Defense in depth
 

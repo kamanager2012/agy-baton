@@ -7,7 +7,7 @@
 
 ## 开发环境
 
-- Linux 或 WSL，Python 3.9+（CI 同时跑 3.9 / 3.12）。
+- Linux、macOS 或 WSL，Python 3.9+（CI 矩阵覆盖 `ubuntu-22.04` 3.9/3.12 与 `macos-latest` 3.12）。
 - 可选：Node.js（校验 Web JS）、`ruff`（`pip install ruff`）、Playwright + Chromium（生成文档截图）。
 - 不依赖 GitHub 也能开发：本地 `./check.sh` 是唯一硬门禁。
 

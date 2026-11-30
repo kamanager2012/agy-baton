@@ -8,8 +8,8 @@
 [![CI](https://github.com/kamanager2012/agy-switch/actions/workflows/ci.yml/badge.svg)](https://github.com/kamanager2012/agy-switch/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 355](https://img.shields.io/badge/tests-355%20passing-brightgreen.svg)](#development--tests)
-[![Platform: Linux / WSL](https://img.shields.io/badge/platform-Linux%20%7C%20WSL-informational.svg)](#compatibility--limits)
+[![Tests: 371](https://img.shields.io/badge/tests-371%20passing-brightgreen.svg)](#development--tests)
+[![Platform: Linux | macOS | WSL](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20WSL-informational.svg)](#compatibility--limits)
 
 [Why it is safe](#why-risk-is-low) · [Quick start](#quick-start) · [Features](#features) · [Screenshots](#screenshots) · [FAQ](#faq) · [Common commands](#common-commands) · [中文](README.md) · [Changelog](CHANGELOG.md)
 
@@ -92,12 +92,13 @@ service.
 
 - **One-command switching** — CLI (`agy-switch use`), local Web UI, and desktop client window
   (card / list views).
-- **Desktop client** — `agy-switch app` opens a standalone window via the browser's `--app` mode
-  (no address bar, taskbar icon, Alt-Tab); `agy-switch app --install` installs Windows desktop /
-  Start-Menu shortcuts and a WSL application-menu launcher.
+- **Desktop client** — `agy-switch app` opens a standalone window via browser `--app` mode
+  (no address bar, taskbar icon, Alt-Tab); `agy-switch app --mini` (or the header "Mini" button)
+  opens a compact `380×540` quick-switcher. `agy-switch app --install` installs `~/Applications/agy-switch.app`
+  on macOS, a `.desktop` launcher (with Mini action) on Linux, and Windows desktop / Start-Menu shortcuts on WSL.
 - **Account library** — import the current `agy` login, add accounts via browser OAuth,
   batch-import from [cc-switch] / Antigravity-Manager, paste credential JSON, full export/restore;
-  groups, tags, manual ordering, and filters.
+  groups, tags, manual ordering, filters, preset / clickable-header sorting, and auto-pagination (`> 12`).
 - **Quota monitoring** — 5-hour / weekly pools (Gemini and Claude/GPT), per-model quotas
   (`fetchAvailableModels`), reset countdowns.
 - **Eligibility pre-check** — accounts rejected by Google (e.g. region restrictions) are flagged;
@@ -159,9 +160,18 @@ Screenshots are generated from synthetic data by `python3 tools/screenshots.py` 
 
 ## Quick start
 
-**Requirements:** Linux or WSL, Python 3.9+, `agy` installed and logged in at least once.
+**Requirements:** Linux, macOS, or WSL, Python 3.9+, `agy` installed and logged in at least once.
 
-Shortest path (install, adopt the current login, switch once):
+Option 1 (`uv` / `pipx`, zero third-party dependencies):
+
+```bash
+uv tool install git+https://github.com/kamanager2012/agy-switch
+# or: pipx install git+https://github.com/kamanager2012/agy-switch
+agy-switch doctor && agy-switch import
+agy-switch service install    # configures systemd --user (Linux/WSL) or launchd (macOS)
+```
+
+Option 2 (git clone + installer, shortest path):
 
 ```bash
 git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
@@ -171,12 +181,12 @@ agy-switch doctor && agy-switch import
 
 | Install option | Command | What you get |
 | --- | --- | --- |
-| CLI only | `./install.sh` | `~/.local/bin/agy-switch` |
-| CLI + Web UI service | `./install.sh --systemd` | `127.0.0.1:3799`, starts on boot |
-| CLI + service + launcher | `./install.sh --desktop` / `--all` | Desktop / Start-Menu icons |
-| Upgrade | `./install.sh --upgrade` | Backup old app dir/launcher → atomic swap → restart → health check; auto-rollback on failure |
+| CLI only | `./install.sh` or `./install.sh --no-service` | `~/.local/bin/agy-switch` (`AGY_SWITCH_NO_SERVICE=1` skips service setup) |
+| CLI + Web UI service | `./install.sh --service` (`--systemd` alias) | `127.0.0.1:3799`, auto-start (`systemd --user` or macOS `launchd`) |
+| CLI + service + launcher | `./install.sh --desktop` / `--all` | Desktop / `.app` / Start-Menu icons |
+| Upgrade | `./install.sh --upgrade` | Backup old app dir/launcher → atomic swap → restart → health check; auto-rollback on failure (`uv tool upgrade` / `pipx upgrade` when installed that way) |
 | Rollback | `./install.sh --rollback` | Restore the previous app dir and launcher (also supports rolling back a migrated 1.2.x single-file install) |
-| Uninstall | `./install.sh --uninstall` | Remove the tool and app dir, keep data (`--purge --yes` deletes data) |
+| Uninstall | `./install.sh --uninstall` | Remove CLI, service, launchers and app dir, keep data (`--purge --yes` deletes data) |
 
 The installer supports `--sha256 <digest>`: get the release tree digest from `python3 tools/release_digest.py`, then verify on install.
 
@@ -209,7 +219,8 @@ agy-switch use 2             # switch to account #2 and resume the latest conver
 | `agy-switch usage --days 7` | Token ledger (`--md` exports Markdown) |
 | `agy-switch watch` | Watch logs and auto-switch (`--dry-run` to rehearse) |
 | `agy-switch statusline` | Single-line status (for agy statusLine) |
-| `agy-switch app` / `app --install` | Desktop client window / install desktop & Start-Menu launchers |
+| `agy-switch app` / `app --mini` / `app --install` | Desktop window / `380×540` mini switcher / install OS launcher (`.app` / `.desktop` / Win shortcuts) |
+| `agy-switch service status\|install\|restart\|uninstall` | Cross-platform background UI service (`systemd --user` or macOS `launchd`) |
 | `agy-switch serve --open` | Open the local Web UI (browser tab) |
 | `agy-switch mcp` | MCP stdio server (`--print-config` prints client config) |
 | `agy-switch run <account> -- <agy args>` | Run another account in an isolated config dir |
@@ -245,35 +256,36 @@ interface in a standalone application window:
 
 ```bash
 agy-switch app                 # start the service and open the app window (browser --app mode)
-agy-switch app --install       # install desktop / Start-Menu shortcuts and icons
+agy-switch app --mini          # open a compact 380×540 quick-switcher (/#/mini)
+agy-switch app --install       # install OS launchers (macOS .app / Linux .desktop / WSL Win shortcuts)
 agy-switch app --install --run # install, then open immediately
 agy-switch app --browser edge --size 1360,940   # pick browser / window size
 agy-switch serve --open        # or just open a browser tab
 ```
 
-- **Windows (WSL)**: `app --install` creates desktop and Start-Menu shortcuts; double-click to open,
-  with no console window, starting the WSL service on demand.
-- **Linux / WSL desktops**: installs a `.desktop` launcher into the application menu.
-- The window is only a shell around the Web UI: the backend is still the `127.0.0.1:3799` local
-  service, and the security model is unchanged.
+- **macOS**: `app --install` builds `~/Applications/agy-switch.app` for Spotlight / Dock; natively supports Terminal.app / iTerm2, `security -i` Keychain, and Notification Center.
+- **Windows (WSL)**: `app --install` creates desktop and Start-Menu shortcuts; double-click to open, with no console window, starting the WSL service on demand.
+- **Linux desktops**: installs a `.desktop` launcher into the application menu (including a Mini quick-switcher action).
+- The window is only a shell around the Web UI: the backend is still the `127.0.0.1:3799` local service, and the security model is unchanged. Use the header "Mini" button anytime to open `#/mini`.
 
 | Page | Contents |
 | --- | --- |
 | Dashboard | Account health ring, quota family cards, best-account picks (Gemini / Claude / balanced), current-account quota, conversation resume |
-| Accounts | Groups / tags / filters, card or list view, switching, details (masked token, reveal/copy) |
+| Accounts | Groups / tags / filters, card or list view, `⋯` & clickable-header sorting, >12 auto-pagination, switching, details (masked token, reveal/copy) |
 | Request Logs | Per-request ledger (Request Logs / Providers / Models tabs): time / app / provider / model / cost / new input / output / cache hit / cache write / hit rate / speed / TTFT / duration / status code; filter by model, window and status, paginated, click a row for request details and a link back to the conversation, toggle columns |
 | Usage | Trends, 24-hour distribution, model share, per-model throughput, cost, project ranking, quota snapshots |
 | Settings | General / Account / Advanced / About: language, auto-switch strategy, parallel instances, backup and self-check |
 
-The header toggles light/dark theme and Chinese/English; when agy is running you can restart its
-sessions from the header.
+The header toggles light/dark theme, Chinese/English, and the Mini quick-switcher; when agy is running you can restart its sessions from the header.
 
-Service operations:
+Service operations (cross-platform `agy-switch service`):
 
 ```bash
 curl -fsS http://127.0.0.1:3799/healthz                 # health (loopback, no auth)
-journalctl --user -u agy-switch-ui.service -f           # service + audit log
-systemctl --user restart agy-switch-ui.service
+agy-switch service status                               # inspect platform service (systemd / launchd)
+agy-switch service restart                              # restart service (or install / uninstall)
+# Linux/WSL logs: journalctl --user -u agy-switch-ui.service -f
+# macOS LaunchAgent logs: ~/.config/agy-switch/logs/ui.log
 ```
 
 ## Auto-switch
@@ -322,12 +334,11 @@ See [SECURITY.en.md](SECURITY.en.md) for the threat model and vulnerability repo
 
 ## Compatibility & limits
 
-- Linux / WSL; Python 3.9+ (standard library only; optional Pillow for icon export).
+- Linux, macOS, and WSL; Python 3.9+ (standard library only; optional Pillow for icon export; macOS is verified on `macos-latest` CI and mocked unit tests rather than physical Mac GUI hardware).
 - agy changes over time: quota endpoints, log format, and credential structure are reverse-engineered.
   Run `agy-switch doctor` after upgrading agy. A conversation file that fails to parse is skipped and
   counted (shown at the top of the request log and in `doctor`), so one bad file cannot break a page.
-- System keyring may be unavailable under WSL; agy itself falls back to file credentials, so switching
-  still works.
+- System keyring writes use stdin on macOS (`security -i`) and Linux (`secret-tool`) — never via `argv`, and `AGYCRED=none` disables them; keyring is unavailable under WSL, where agy itself falls back to file credentials so switching still works.
 - Already-running agy processes are never hot-swapped; use `--restart` when you need it immediately.
 - Windows must be used through WSL (the desktop launcher depends on the WSL environment).
 
@@ -371,8 +382,7 @@ directly `exec`s `agy --continue`, resuming the most recent conversation by defa
 
 **Windows / macOS?**
 
-Linux and WSL. On Windows use WSL; desktop / Start-Menu shortcuts can be installed. macOS is
-untested and out of scope.
+Linux, macOS, and Windows (via WSL) are supported: macOS integrates natively with `security -i` Keychain, Notification Center, Terminal.app / iTerm2, `launchd`, and `~/Applications/agy-switch.app` (verified on GitHub Actions `macos-latest` CI); Windows runs through WSL with desktop and Start-Menu shortcuts.
 
 **Any data collection or upload?**
 
@@ -401,13 +411,13 @@ page, and updates may be needed.
 
 ```bash
 ./check.sh        # local gate: compileall + bash -n + web JS node --check + ruff + unittest
-python3 -m unittest discover -s tests -v    # 355 tests
+AGYCRED=none python3 -m unittest discover -s tests -v    # 371 tests
 ```
 
 - Package layout: `agy_switch/` (modules split by responsibility + `web/` assets), launcher `bin/agy-switch`, tests in `tests/`.
 - Install layout: app package in `~/.local/share/agy-switch/app`, launcher in `~/.local/bin/agy-switch`; upgrades swap the app
   directory atomically and keep `app.bak` for `--rollback`.
-- CI: GitHub Actions (Python 3.9 / 3.12, syntax checks, ruff, full test suite).
+- CI: GitHub Actions (`ubuntu-22.04` Python 3.9/3.12 + `macos-latest` Python 3.12, syntax checks, ruff, full test suite, and isolated install/service/app/uninstall smoke checks).
 - Documentation screenshots are reproducible: `python3 tools/screenshots.py` generates Chinese and
   English sets from synthetic data (see [tools/demo_env.py](tools/demo_env.py)).
 - Contribution workflow: [CONTRIBUTING.en.md](CONTRIBUTING.en.md).
