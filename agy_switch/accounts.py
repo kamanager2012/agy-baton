@@ -768,7 +768,7 @@ def fetch_userinfo(cred: dict, timeout: int = mod_state.HTTP_TIMEOUT) -> dict:
         status, data = mod_net.http_json(
             "https://www.googleapis.com/oauth2/v3/userinfo",
             token=token, method="GET", timeout=timeout)
-        return data if status and isinstance(data, dict) and not data.get("_error") else {}
+        return data if status == 200 and isinstance(data, dict) and not data.get("_error") else {}
     except Exception:
         return {}
 
