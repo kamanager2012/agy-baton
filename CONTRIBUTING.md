@@ -2,7 +2,7 @@
 
 # 贡献指南
 
-感谢你愿意改进 agy-switch。项目是**多文件 Python 包 + Web UI 静态资源**，所有改动都要能通过本地门禁
+感谢你愿意改进 agy-baton（原名 agy-switch）。项目是**多文件 Python 包 + Web UI 静态资源**，所有改动都要能通过本地门禁
 `./check.sh`。
 
 ## 开发环境
@@ -13,9 +13,9 @@
 
 ## 代码边界
 
-- 后端在 `agy_switch/*.py`（共享状态 `state.py`，HTTP 层 `server.py`，CLI `cli*.py`）；
-  前端在 `agy_switch/web/`（`index.html` + `style.css` + `js/*.js`，按文件名顺序拼接）；测试在 `tests/`；文档在 `docs/`。
-  兼容层：`import agy_switch as agy` 仍可按扁平命名空间读写属性（会转发到子模块），新代码优先用子模块。
+- 后端在 `agy_baton/*.py`（共享状态 `state.py`，HTTP 层 `server.py`，CLI `cli*.py`）；
+  前端在 `agy_baton/web/`（`index.html` + `style.css` + `js/*.js`，按文件名顺序拼接）；测试在 `tests/`；文档在 `docs/`。
+  兼容层：`import agy_baton as agy` 仍可按扁平命名空间读写属性（会转发到子模块），新代码优先用子模块。
 - 只用 Python 标准库，非必要不新增运行时依赖；不要引入需要编译的组件。
 - **不做反向代理、不接管/转发 agy 的请求路径、不改 agy 二进制**——这是项目的安全红线。
 - 第三方代码只能借鉴思路：Antigravity-Manager 等为 CC BY-NC-SA / GPL，不得直接复制源码，
@@ -37,12 +37,12 @@
 ## 提交与发布流程
 
 1. 在分支上开发，提交信息用一句话说明「改了什么 + 为什么」。
-2. 更新 `VERSION`（`agy_switch/state.py`）与 `README.md` / `README.en.md` 的版本说明，补 `CHANGELOG.md`。
+2. 更新 `VERSION`（`agy_baton/state.py`）与 `README.md` / `README.en.md` 的版本说明，补 `CHANGELOG.md`。
 3. `./check.sh` 全绿。
 4. 提交并推送；`git push` 的 pre-push hook 会再跑一次 `check.sh`。
 5. 发布：`./install.sh --upgrade`（自动备份旧应用目录/启动器、原子替换、重启服务、健康检查，失败回滚），
    然后确认 `/healthz` 与页面正常。
-6. 打 tag：`git tag -a vX.Y.Z -m "agy-switch X.Y.Z" && git push --tags`。
+6. 打 tag：`git tag -a vX.Y.Z -m "agy-baton X.Y.Z" && git push --tags`。
 
 ## 文档截图
 

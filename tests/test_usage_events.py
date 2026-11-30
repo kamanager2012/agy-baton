@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_switch as agy  # noqa: E402
+import agy_baton as agy  # noqa: E402
 
 NOW = time.time()
 
@@ -68,7 +68,7 @@ def build_db(path: Path, events) -> None:
 
 class UsageEventsTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-switch-usage-events-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-usage-events-"))
         self._orig = {"dirs": agy._agy_conv_dirs, "disk": agy._USAGE_DISK,
                       "cache": agy.USAGE_CACHE_FILE}
         agy._agy_conv_dirs = lambda: [str(self.tmp)]

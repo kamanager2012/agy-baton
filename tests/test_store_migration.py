@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_switch as agy  # noqa: E402
+import agy_baton as agy  # noqa: E402
 
 
 def make_account(aid, email, **extra):
@@ -162,15 +162,17 @@ class StoreMigrationTest(unittest.TestCase):
         self.assertEqual(target["last_switch"], source["last_switch"])
 
         with self.assertRaisesRegex(ValueError, "account_order"):
-            agy.parse_store_payload('{"format":"agy-switch","version":1,"accounts":[],"account_order":1}')
+            agy.parse_store_payload('{"format":"agy-baton","version":1,"accounts":[],"account_order":1}')
         with self.assertRaisesRegex(ValueError, "active"):
-            agy.parse_store_payload('{"format":"agy-switch","version":1,"accounts":[],"active":[]}')
+            agy.parse_store_payload('{"format":"agy-baton","version":1,"accounts":[],"active":[]}')
+        legacy = agy.parse_store_payload('{"format":"agy-switch","version":1,"accounts":[]}')
+        self.assertEqual(legacy["format"], "agy-switch")
 
     def test_invalid_format_and_version_are_rejected(self):
-        with self.assertRaisesRegex(ValueError, "不是 agy-switch"):
+        with self.assertRaisesRegex(ValueError, "不是 agy-baton"):
             agy.parse_store_payload('{"accounts": []}')
         with self.assertRaisesRegex(ValueError, "不支持的全状态导出版本"):
-            agy.parse_store_payload('{"format":"agy-switch","version":99,"accounts":[]}')
+            agy.parse_store_payload('{"format":"agy-baton","version":99,"accounts":[]}')
 
     def test_import_returns_changes_for_caller_to_save(self):
         source = make_store()

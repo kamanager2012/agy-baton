@@ -28,7 +28,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_switch as agy  # noqa: E402
+import agy_baton as agy  # noqa: E402
 
 PATH_NAMES = (
     "CONFIG_DIR", "STORE_PATH", "LOCK_PATH", "LIVE_TOKEN", "BACKUP_DIR",
@@ -52,7 +52,7 @@ def account(aid: str, email: str, expired: bool = False) -> dict:
 
 class IsolatedCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-switch-chain-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-chain-"))
         self._orig = {name: getattr(agy, name) for name in PATH_NAMES}
         self._orig_cache = (agy._STORE_CACHE, agy._STORE_MTIME_NS)
         agy.CONFIG_DIR = self.tmp

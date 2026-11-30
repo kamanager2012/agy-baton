@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""计算 agy_switch/ 发行树摘要（install.sh --sha256 使用）。
+"""计算 agy_baton/ 发行树摘要（install.sh --sha256 使用）。
 
     python3 tools/release_digest.py
 
@@ -13,7 +13,7 @@ import pathlib
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-ROOT = REPO / "agy_switch"
+ROOT = REPO / "agy_baton"
 
 
 def tree_digest(root: pathlib.Path) -> tuple[str, int]:

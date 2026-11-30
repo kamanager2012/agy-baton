@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_switch as agy  # noqa: E402
+import agy_baton as agy  # noqa: E402
 
 
 def quota(gem: float) -> dict:
@@ -321,15 +321,15 @@ class AutoSwitchTest(unittest.TestCase):
         args = argparse.Namespace(interval=1.0, cooldown=0.0, max_hops=3,
                                   refresh=False, dry_run=True, once=True)
         calls = []
-        with mock.patch("agy_switch.calls._log_files", return_value=[]), \
-             mock.patch("agy_switch.accounts.get_store", return_value=self.store), \
-             mock.patch("agy_switch.watch.watch_log_tail", return_value=[]), \
-             mock.patch("agy_switch.watch.auto_switch_react",
+        with mock.patch("agy_baton.calls._log_files", return_value=[]), \
+             mock.patch("agy_baton.accounts.get_store", return_value=self.store), \
+             mock.patch("agy_baton.watch.watch_log_tail", return_value=[]), \
+             mock.patch("agy_baton.watch.auto_switch_react",
                         side_effect=lambda *a, **kw: (calls.append(kw), {"action": "would-switch"})[1]):
-            with mock.patch("agy_switch.quota.cached_quotas", return_value=stale_quotas):
+            with mock.patch("agy_baton.quota.cached_quotas", return_value=stale_quotas):
                 self.assertEqual(agy.cmd_watch(args), 0)
             self.assertEqual(calls, [])
-            with mock.patch("agy_switch.quota.cached_quotas", return_value=fresh_quotas):
+            with mock.patch("agy_baton.quota.cached_quotas", return_value=fresh_quotas):
                 self.assertEqual(agy.cmd_watch(args), 0)
             self.assertEqual(len(calls), 1)
             self.assertEqual(calls[0]["family"], "gemini")

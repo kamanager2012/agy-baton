@@ -8,12 +8,12 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_switch as agy  # noqa: E402
+import agy_baton as agy  # noqa: E402
 
 
 class UpdateCheckTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-switch-upd-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-upd-"))
         self._orig = (agy.UPDATE_CACHE_PATH, dict(agy._UPDATE_CACHE))
         agy.UPDATE_CACHE_PATH = self.tmp / "update.json"
         agy._UPDATE_CACHE.update({"ts": 0.0, "data": None})

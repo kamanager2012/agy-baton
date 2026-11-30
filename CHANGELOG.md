@@ -1,9 +1,20 @@
 # 更新日志 / Changelog
 
-agy-switch 自 0.24.x 起的版本记录（新版本在上）。完整历史见 [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md)。
+agy-baton（原名 agy-switch）自 0.24.x 起的版本记录（新版本在上）。完整历史见 [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md)。
 
-Version history of agy-switch. Newest first. Historical narrative (reverse-engineering notes and
+Version history of agy-baton (formerly agy-switch). Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
+
+### 1.5.0（品牌升级 `agy-baton`、无感迁移与六图首页展示）
+
+- **独立品牌升级 `agy-baton`（「接力棒」）**：
+  - GitHub 仓库与包名从 `agy-switch` 正式更名为 `agy-baton`（`https://github.com/kamanager2012/agy-baton`、包名 `agy_baton`、主命令 `agy-baton`、`systemd` 单元 `agy-baton-ui.service`、`launchd` 标签 `com.agy-baton.ui`、桌面应用 `~/Applications/agy-baton.app` / `agy-baton.desktop`），彻底避开社区反向代理项目同名混淆，进一步凸显**「纯本机凭据接力、绝对零反代、零拦截、零共享」**产品边界。
+- **零门槛无感兼容与自动迁移**：
+  - 保留 `agy-switch` 命令兼容别名（CLI 脚本入口及 `~/.local/bin/agy-switch -> agy-baton` 软链）；环境变量支持 `AGY_BATON_*`（并回退读取 `AGY_SWITCH_*`）；HTTP 会话头支持 `X-Agy-Baton-Token`（并兼容 `X-Agy-Switch-Token`）；全状态导出/恢复格式升级为 `"format": "agy-baton"` 且继续兼容导入 `"agy-switch"` 导出包。
+  - 若尚未初始化 `~/.config/agy-baton`，运行时 `_resolve_config_dir()` 与 `install.sh`（`migrate_legacy_config()`）自动将 `~/.config/agy-switch` 的账号库、备份与缓存稳妥迁移到 `~/.config/agy-baton`（保持 `0600` 权限）；`./install.sh --upgrade` 与 `agy-baton service install` 会自动停用并清理旧的 `agy-switch-ui.service` / `com.agy-switch.ui` 服务单元后无缝接管端口。
+- **文档与演示物料升级（6 页双语截图 + 首页首屏展示）**：
+  - `tools/screenshots.py` 新增第 6 张 `380×540` 速切小窗截图 `docs/screenshots/{zh,en}/mini.png`；`tools/social_preview.py` 同步升级为 `v1.5.0` 的 `agy-baton` 中英双语社交预览卡。
+  - `README.md` / `README.en.md` 将多图 `## 界面预览` / `## Screenshots` 网格移至首页首屏 `dashboard.png` 正下方，完整展示仪表盘、账号、请求日志、用量统计、设置与速切小窗全部 6 张截图。
 
 ### 1.4.0（macOS 原生支持、跨平台服务管理、速切小窗与大号池体验）
 

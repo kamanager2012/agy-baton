@@ -3,25 +3,30 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agy-switch"
+name = "agy-baton"
 dynamic = ["version"]
-description = "Local no-proxy multi-account switcher and quota dashboard for Antigravity CLI (agy)"
+description = "Zero-proxy local account relay & quota dashboard for Antigravity CLI (agy)"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { file = "LICENSE" }
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/kamanager2012/agy-baton"
+Repository = "https://github.com/kamanager2012/agy-baton"
+
 [project.scripts]
-agy-switch = "agy_switch.cli_main:main"
+agy-baton = "agy_baton.cli_main:main"
+agy-switch = "agy_baton.cli_main:main"
 
 [tool.setuptools.dynamic]
-version = { attr = "agy_switch.state.VERSION" }
+version = { attr = "agy_baton.state.VERSION" }
 
 [tool.setuptools.packages.find]
-include = ["agy_switch*"]
+include = ["agy_baton*"]
 
 [tool.setuptools.package-data]
-agy_switch = ["web/*.html", "web/*.css", "web/js/*.js"]
+agy_baton = ["web/*.html", "web/*.css", "web/js/*.js"]
 
 [tool.ruff.lint]
 select = ["F", "E9"]

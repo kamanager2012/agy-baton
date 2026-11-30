@@ -5,7 +5,7 @@
 用于文档截图、UI 演示和回归复现，不读写真实账号库。
 
     python3 tools/demo_env.py /tmp/agy-demo
-    AGY_SWITCH_HOME=/tmp/agy-demo/config ... agy-switch serve --port 3912
+    AGY_BATON_HOME=/tmp/agy-demo/config ... agy-baton serve --port 3912
 """
 import base64
 import json
@@ -356,9 +356,9 @@ def main() -> None:
     build_quota_history()
     print("demo root:", ROOT)
     for key, val in {
-        "AGY_SWITCH_HOME": CONFIG_DIR,
+        "AGY_BATON_HOME": CONFIG_DIR,
         "AGY_GEMINI_DIR": gemini,
-        "AGY_SWITCH_LIVE": gemini / "antigravity-cli" / "antigravity-oauth-token",
+        "AGY_BATON_LIVE": gemini / "antigravity-cli" / "antigravity-oauth-token",
         "AGY_LOG_DIR": gemini / "antigravity-cli" / "log",
         "AGY_CONVERSATIONS_DIR": gemini / "antigravity-cli" / "conversations",
         "AGY_CONVERSATION_DB": gemini / "antigravity-cli" / "conversation_summaries.db",

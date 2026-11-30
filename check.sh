@@ -4,24 +4,24 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 echo "== Python 语法"
-python3 -m compileall -q agy_switch tests
+python3 -m compileall -q agy_baton tests
 python3 - <<'PY'
 import pathlib
-src = pathlib.Path("bin/agy-switch").read_text(encoding="utf-8")
-compile(src, "bin/agy-switch", "exec")
-print("  bin/agy-switch 语法 OK")
+src = pathlib.Path("bin/agy-baton").read_text(encoding="utf-8")
+compile(src, "bin/agy-baton", "exec")
+print("  bin/agy-baton 语法 OK")
 PY
 
 echo "== install.sh 语法"
 bash -n install.sh
 
 echo "== Web UI JS 语法"
-TMP_JS_DIR="$(mktemp -d "${TMPDIR:-/tmp}/agy-switch-check.XXXXXX")"
+TMP_JS_DIR="$(mktemp -d "${TMPDIR:-/tmp}/agy-baton-check.XXXXXX")"
 trap 'rm -rf "$TMP_JS_DIR"' EXIT
 AGY_CHECK_TMP="$TMP_JS_DIR" python3 - <<'PY'
 import os, pathlib, re
 tmp = pathlib.Path(os.environ["AGY_CHECK_TMP"])
-web = pathlib.Path("agy_switch/web")
+web = pathlib.Path("agy_baton/web")
 parts = []
 for path in sorted((web / "js").glob("*.js")):
     text = path.read_text(encoding="utf-8")
@@ -41,13 +41,13 @@ fi
 
 echo "== ruff（高信号规则）"
 if command -v ruff >/dev/null 2>&1; then
-  ruff check --select F,E9 agy_switch tests tools bin/agy-switch
+  ruff check --select F,E9 agy_baton tests tools bin/agy-baton
 else
   echo "  跳过：没装 ruff"
 fi
 
 echo "== 包导入冒烟"
-python3 -c "import agy_switch; print('  version', agy_switch.VERSION)"
+python3 -c "import agy_baton; print('  version', agy_baton.VERSION)"
 
 echo "== 单元测试"
 AGYCRED=none PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests

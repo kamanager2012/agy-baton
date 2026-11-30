@@ -8,7 +8,7 @@
 - C9 账号库损坏无恢复路径（.bak 自动恢复）
 - 运维：备份/恢复、审计日志、健康检查、安全响应头、权限收紧
 
-全部使用临时 AGY_SWITCH_HOME 等价路径，不触真实账号、不发网络请求。
+全部使用临时 AGY_BATON_HOME 等价路径，不触真实账号、不发网络请求。
 """
 from __future__ import annotations
 import http.client
@@ -25,7 +25,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_switch as agy  # noqa: E402
+import agy_baton as agy  # noqa: E402
 
 PATH_NAMES = (
     "CONFIG_DIR", "STORE_PATH", "LOCK_PATH", "LOGIN_FLOWS_PATH",
@@ -62,7 +62,7 @@ def write_store_file(path: Path, data: dict, mode: int = 0o600) -> None:
 
 class ProductionCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-switch-prod-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-prod-"))
         self._orig = {name: getattr(agy, name) for name in PATH_NAMES}
         agy.CONFIG_DIR = self.tmp
         agy.STORE_PATH = self.tmp / "accounts.json"
@@ -87,7 +87,7 @@ class ProductionCase(unittest.TestCase):
 
 class NetAllowlistTest(unittest.TestCase):
     def test_non_https_or_unknown_host_is_rejected_before_network(self):
-        import agy_switch.net as net
+        import agy_baton.net as net
         status, body = net.http_json("http://127.0.0.1:9/never")
         self.assertEqual(status, 0)
         self.assertIn("白名单", body.get("_error", ""))
@@ -97,7 +97,7 @@ class NetAllowlistTest(unittest.TestCase):
         self.assertIsNone(net._NoRedirect().redirect_request(None, None, 302, "Found", {}, "https://evil.example/"))
 
     def test_get_method_does_not_send_a_json_body(self):
-        import agy_switch.net as net
+        import agy_baton.net as net
         from unittest import mock
         response = mock.Mock()
         response.__enter__ = lambda self: self
@@ -178,8 +178,8 @@ class SecurityGuardTest(ProductionCase):
             agy.audit_log("switch", email="a@example.com", token="SECRET",
                           access_token="ya29.secret", authorization="Bearer x")
         line = buf.getvalue().strip()
-        self.assertTrue(line.startswith("agy-switch audit "))
-        rec = json.loads(line[len("agy-switch audit "):])
+        self.assertTrue(line.startswith("agy-baton audit "))
+        rec = json.loads(line[len("agy-baton audit "):])
         self.assertEqual(rec["event"], "switch")
         self.assertEqual(rec["email"], "a@example.com")  # 身份保留用于追责
         self.assertEqual(rec["token"], "[redacted]")

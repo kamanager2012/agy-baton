@@ -1,12 +1,12 @@
-[中文](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.md) | [English](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.en.md)
+[中文](https://github.com/kamanager2012/agy-baton/blob/master/docs/launch/announcement.md) | [English](https://github.com/kamanager2012/agy-baton/blob/master/docs/launch/announcement.en.md)
 
-# agy-switch v1.4.0 — a safe, no-proxy account switcher for Antigravity CLI
+# agy-baton v1.5.0 — a safe, no-proxy account relay for Antigravity CLI
 
-> **A no-proxy Antigravity CLI account switcher**: it only swaps the local login state (equivalent
-> to switching accounts by hand), then switches and resumes the conversation in one action, with
+> **A no-proxy Antigravity CLI account relay** (formerly `agy-switch`): it only swaps the local login state
+> (equivalent to switching accounts by hand), then switches and resumes the conversation in one action, with
 > plan quota and token usage visible read-only.
 
-Now at **v1.4.0** ([Release](https://github.com/kamanager2012/agy-switch/releases/tag/v1.4.0)): staying strictly pure-local with **zero reverse proxy**, v1.4.0 adds **native macOS & Linux desktop support** (stdin-only macOS `security -i` & Linux `secret-tool` keyring integration, `/proc`-less `ps`/`lsof`/`tmux` fallbacks, Terminal.app / iTerm2 & Notification Center integration, `~/Applications/agy-switch.app`), **zero-friction install & cross-platform service CLI** (`uv tool install` / `pipx` + `agy-switch service` for `systemd --user` & macOS `launchd`), a **lightweight quick-switcher** (`agy-switch app --mini` / `#/mini` `380×540`), and **account sorting + automatic pagination (`> 12`)** — backed by 371 automated tests across `ubuntu-22.04` (3.9 / 3.12) and `macos-latest` (3.12) CI.
+Now at **v1.5.0** ([Release](https://github.com/kamanager2012/agy-baton/releases/tag/v1.5.0)): renamed to **`agy-baton`** (`kamanager2012/agy-baton`) to distinguish our strictly local tool from unrelated reverse-proxy projects, while providing seamless migration from `~/.config/agy-switch`, keeping the `agy-switch` CLI alias and `X-Agy-Switch-Token` header compat, and automatically replacing legacy `agy-switch-ui` / `com.agy-switch.ui` services on upgrade. Building on v1.4.0's **native macOS & Linux desktop support** (`security -i` / `secret-tool`, `/proc`-less `ps`/`lsof`/`tmux`, Terminal.app / iTerm2 & Notification Center, `~/Applications/agy-baton.app`), **cross-platform service CLI** (`uv tool` / `pipx` + `agy-baton service`), **`--mini` quick-switcher (`380×540`)**, and **account sorting + pagination (`> 12`)** — backed by 371 automated tests across `ubuntu-22.04` (3.9 / 3.12) and `macos-latest` (3.12) CI.
 
 ## Why it is worth using
 
@@ -20,7 +20,7 @@ Now at **v1.4.0** ([Release](https://github.com/kamanager2012/agy-switch/release
   `127.0.0.1` only with a per-process session token and `Host` / `Origin` checks; credential & cache
   files are `0600`; `/api/export` excludes credentials by default; `./install.sh --upgrade` rolls
   back automatically on failure.
-- **Convenient** — `agy-switch use 2` switches the account and `exec`s `agy --continue`, resuming
+- **Convenient** — `agy-baton use 2` switches the account and `exec`s `agy --continue`, resuming
   the same conversation. Already-running windows are left alone; use `--restart` or the Web UI
   session restart picker (`herdr` / `tmux` / bare terminals) when you want an immediate takeover.
 - **Visible** — 5-hour + weekly dual-pool quotas, per-model breakdown, per-request ledger, token
@@ -42,30 +42,34 @@ Now at **v1.4.0** ([Release](https://github.com/kamanager2012/agy-switch/release
 
 | Dashboard | Accounts (4-pool view) |
 | --- | --- |
-| ![Dashboard](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/en/dashboard.png) | ![Accounts](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/en/accounts.png) |
+| ![Dashboard](https://raw.githubusercontent.com/kamanager2012/agy-baton/master/docs/screenshots/en/dashboard.png) | ![Accounts](https://raw.githubusercontent.com/kamanager2012/agy-baton/master/docs/screenshots/en/accounts.png) |
 
 | Request logs | Usage analytics |
 | --- | --- |
-| ![Request logs](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/en/requests.png) | ![Usage](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/en/usage.png) |
+| ![Request logs](https://raw.githubusercontent.com/kamanager2012/agy-baton/master/docs/screenshots/en/requests.png) | ![Usage](https://raw.githubusercontent.com/kamanager2012/agy-baton/master/docs/screenshots/en/usage.png) |
+
+| Settings & ops | Quick-switcher (`380×540`) |
+| --- | --- |
+| ![Settings](https://raw.githubusercontent.com/kamanager2012/agy-baton/master/docs/screenshots/en/settings.png) | <img src="https://raw.githubusercontent.com/kamanager2012/agy-baton/master/docs/screenshots/en/mini.png" alt="Quick-switcher mini window" width="260"> |
 
 ## Install (Linux / macOS / WSL, Python 3.9+)
 
 ```bash
 # Option 1: uv / pipx (zero third-party dependencies)
-uv tool install git+https://github.com/kamanager2012/agy-switch
-agy-switch service install   # configures systemd --user or macOS launchd
+uv tool install git+https://github.com/kamanager2012/agy-baton
+agy-baton service install   # configures systemd --user or macOS launchd
 
 # Option 2: git clone + installer
-git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
+git clone https://github.com/kamanager2012/agy-baton.git && cd agy-baton
 ./install.sh --all        # CLI + background Web UI service + desktop launcher
-agy-switch doctor         # environment self-check
-agy-switch import         # adopt the current agy login
-agy-switch use 2          # switch to account #2 and resume the latest conversation
+agy-baton doctor          # environment self-check
+agy-baton import          # adopt the current agy login
+agy-baton use 2           # switch to account #2 and resume the latest conversation
 ```
 
 CLI-only (`./install.sh` / `./install.sh --no-service`) and service-only (`./install.sh --service`, `--systemd` alias) are available too. Upgrade
-with `uv tool upgrade agy-switch` / `pipx upgrade agy-switch` or `./install.sh --upgrade`, roll back with `./install.sh --rollback`. See the
-[README](https://github.com/kamanager2012/agy-switch/blob/master/README.en.md) for details.
+with `uv tool upgrade agy-baton` / `pipx upgrade agy-baton` or `./install.sh --upgrade` (legacy `~/.config/agy-switch` stores migrate automatically and the `agy-switch` CLI alias remains intact), roll back with `./install.sh --rollback`. See the
+[README](https://github.com/kamanager2012/agy-baton/blob/master/README.en.md) for details.
 
 ## Boundaries, stated plainly
 
@@ -79,6 +83,6 @@ with `uv tool upgrade agy-switch` / `pipx upgrade agy-switch` or `./install.sh -
   proxy measurements — marked with `≈` in the UI.
 - Not affiliated with Google; non-commercial, CC BY-NC-SA 4.0; no account sharing or relay services.
 
-**Docs**: [Chinese README](https://github.com/kamanager2012/agy-switch/blob/master/README.md) ·
-[English README](https://github.com/kamanager2012/agy-switch/blob/master/README.en.md) ·
-[Changelog](https://github.com/kamanager2012/agy-switch/blob/master/CHANGELOG.md)
+**Docs**: [Chinese README](https://github.com/kamanager2012/agy-baton/blob/master/README.md) ·
+[English README](https://github.com/kamanager2012/agy-baton/blob/master/README.en.md) ·
+[Changelog](https://github.com/kamanager2012/agy-baton/blob/master/CHANGELOG.md)

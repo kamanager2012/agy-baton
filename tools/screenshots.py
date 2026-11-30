@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """重新生成文档截图 / Regenerate README screenshots.
 
-流程：用 tools/demo_env.py 造一套假数据 -> 起隔离服务 -> Playwright 截 5 个页面（中英各一套）。
+流程：用 tools/demo_env.py 造一套假数据 -> 起隔离服务 -> Playwright 截 6 个页面（含 380×540 速切小窗 mini.png，中英各一套）。
 需要 playwright 与 chromium：``python3 -m pip install playwright && playwright install chromium``。
 
     python3 tools/screenshots.py            # 输出到 docs/screenshots/{zh,en}/
@@ -59,9 +59,9 @@ def shoot(lang: str, port: int, root: Path, out: Path) -> list:
     env.update({
         "HOME": str(root / "home"),
         "AGYCRED": "none",
-        "AGY_SWITCH_HOME": str(root / "config"),
+        "AGY_BATON_HOME": str(root / "config"),
         "AGY_GEMINI_DIR": str(root / "gemini"),
-        "AGY_SWITCH_LIVE": str(gemini / "antigravity-oauth-token"),
+        "AGY_BATON_LIVE": str(gemini / "antigravity-oauth-token"),
         "AGY_LOG_DIR": str(gemini / "log"),
         "AGY_CONVERSATIONS_DIR": str(gemini / "conversations"),
         "AGY_CONVERSATION_DB": str(gemini / "conversation_summaries.db"),
@@ -69,7 +69,7 @@ def shoot(lang: str, port: int, root: Path, out: Path) -> list:
     if not port_free(port):
         raise RuntimeError(f"端口 {port} 已被占用，先停掉旧服务或用 --port 换一个")
     set_language(root / "config" / "accounts.json", lang)
-    proc = subprocess.Popen([sys.executable, "-m", "agy_switch", "serve", "--port", str(port)],
+    proc = subprocess.Popen([sys.executable, "-m", "agy_baton", "serve", "--port", str(port)],
                             cwd=str(REPO), env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     errors: list = []
@@ -92,6 +92,15 @@ def shoot(lang: str, port: int, root: Path, out: Path) -> list:
                 target = out / lang / f"{route}.png"
                 page.screenshot(path=str(target), full_page=True)
                 print(f"  {lang}/{route}.png -> {target}")
+            page_mini = browser.new_page(viewport={"width": 380, "height": 540}, device_scale_factor=1)
+            page_mini.on("pageerror", lambda e: errors.append(str(e)))
+            page_mini.on("console", lambda m: errors.append("console:" + m.text) if m.type == "error" else None)
+            page_mini.goto(f"http://127.0.0.1:{port}/?theme=light&mini=1#/mini", wait_until="networkidle")
+            time.sleep(1.5)
+            mini_target = out / lang / "mini.png"
+            page_mini.screenshot(path=str(mini_target), full_page=False)
+            print(f"  {lang}/mini.png -> {mini_target}")
+            page_mini.close()
             browser.close()
     finally:
         proc.terminate()
@@ -109,7 +118,7 @@ def main() -> int:
     ap.add_argument("--out", default=str(REPO / "docs" / "screenshots"))
     args = ap.parse_args()
     out = Path(args.out)
-    tmp_ctx = tempfile.TemporaryDirectory(prefix="agy-switch-demo-") if not args.root else None
+    tmp_ctx = tempfile.TemporaryDirectory(prefix="agy-baton-demo-") if not args.root else None
     try:
         if tmp_ctx is not None:
             root = Path(tmp_ctx.name)

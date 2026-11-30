@@ -1,11 +1,11 @@
-[中文](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.md) | [English](https://github.com/kamanager2012/agy-switch/blob/master/docs/launch/announcement.en.md)
+[中文](https://github.com/kamanager2012/agy-baton/blob/master/docs/launch/announcement.md) | [English](https://github.com/kamanager2012/agy-baton/blob/master/docs/launch/announcement.en.md)
 
-# agy-switch v1.4.0 — 不反代的安全 agy 换号器
+# agy-baton v1.5.0 — 不反代的安全 agy 账号接力器
 
-> **不反代、不改请求的安全 agy 换号器**：只换本机登录态（与手动换号等价），
+> **不反代、不改请求的安全 agy 账号接力器**（原名 `agy-switch`）：只换本机登录态（与手动换号等价），
 > 切号 + 续接对话一个动作，套餐额度和 token 用量只读可见。
 
-基于 **v1.4.0**（[Release](https://github.com/kamanager2012/agy-switch/releases/tag/v1.4.0)）：在纯本机、绝对零反代红线之下，v1.4.0 正式补齐 **macOS + 原生 Linux 桌面支持**（钥匙串 stdin 同步、`/proc` 缺失全链路退避、Terminal / iTerm2 与 Notification Center 集成、`~/Applications/agy-switch.app`）、**零门槛安装与跨平台服务 CLI**（`uv tool` / `pipx` + `agy-switch service` 统一管理 `systemd --user` 与 `launchd`）、**轻量速切小窗**（`--mini` / `#/mini` `380×540`），以及**大号池账号排序与超过 12 个自动分页**；通过 371 项回归测试，并扩展至 `ubuntu-22.04`（3.9 / 3.12）与 `macos-latest`（3.12）CI 矩阵。
+基于 **v1.5.0**（[Release](https://github.com/kamanager2012/agy-baton/releases/tag/v1.5.0)）：为避免与社区反向代理项目同名混淆，项目正式更名为 **`agy-baton`（「接力棒」）** 并迁至 `kamanager2012/agy-baton`，重申**绝对零反代、零拦截、零账号共享**底线；同时保留 `agy-switch` 命令兼容别名、`X-Agy-Switch-Token` 请求头兼容、旧 `~/.config/agy-switch` 无感自动迁移与旧 `agy-switch-ui` / `com.agy-switch.ui` 后台服务自动替换。承接 v1.4.0 的 **macOS + 原生 Linux 桌面支持**（钥匙串 stdin 同步、`/proc` 缺失全链路退避、Terminal / iTerm2 与 Notification Center、`~/Applications/agy-baton.app`）、**零门槛安装与跨平台服务 CLI**（`uv tool` / `pipx` + `agy-baton service`）、**`--mini` 速切小窗**（`380×540`）与**超过 12 个自动分页排序**，通过 371 项回归测试，并扩展至 `ubuntu-22.04`（3.9 / 3.12）与 `macos-latest`（3.12）CI 矩阵。
 
 ## 为什么值得用
 
@@ -15,7 +15,7 @@
 - **安全**：凭据只在本机与 Google OAuth 端点之间流动（域名白名单 + 拒绝 3xx 重定向）；无遥测、无云端；
   本地 Web UI 仅监听 `127.0.0.1` + 每进程会话令牌 + `Host` / `Origin` 校验；凭据与缓存文件 `0600`；
   默认导出仅含元数据（需显式请求才导出凭据）；`install.sh --upgrade` 失败自动回滚。
-- **省事**：`agy-switch use 2` 切号后直接 `exec agy --continue`，续接同一段对话；
+- **省事**：`agy-baton use 2` 切号后直接 `exec agy --continue`，续接同一段对话；
   已经开着的窗口不用杀，需要立即生效时支持 `--restart` 抢占，也支持 Web UI 里针对 `herdr` / `tmux` / 裸终端一键重启。
 - **看得见**：5 小时 + 周双池配额、模型族加权与明细、逐请求账本、token 与 24 小时分布/趋势图表、
   公开 API 单价成本估算，全部在本机只读展示，不上传、不回写服务端。
@@ -35,30 +35,34 @@
 
 | 仪表盘 | 账号（4 池视图） |
 | --- | --- |
-| ![仪表盘](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/dashboard.png) | ![账号页](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/accounts.png) |
+| ![仪表盘](https://raw.githubusercontent.com/kamanager2012/agy-baton/master/docs/screenshots/zh/dashboard.png) | ![账号页](https://raw.githubusercontent.com/kamanager2012/agy-baton/master/docs/screenshots/zh/accounts.png) |
 
 | 请求日志 | 用量统计 |
 | --- | --- |
-| ![请求日志](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/requests.png) | ![用量统计](https://raw.githubusercontent.com/kamanager2012/agy-switch/master/docs/screenshots/zh/usage.png) |
+| ![请求日志](https://raw.githubusercontent.com/kamanager2012/agy-baton/master/docs/screenshots/zh/requests.png) | ![用量统计](https://raw.githubusercontent.com/kamanager2012/agy-baton/master/docs/screenshots/zh/usage.png) |
+
+| 设置与运维 | 速切小窗（`380×540`） |
+| --- | --- |
+| ![设置页](https://raw.githubusercontent.com/kamanager2012/agy-baton/master/docs/screenshots/zh/settings.png) | <img src="https://raw.githubusercontent.com/kamanager2012/agy-baton/master/docs/screenshots/zh/mini.png" alt="速切小窗" width="260"> |
 
 ## 安装（Linux / macOS / WSL，Python 3.9+）
 
 ```bash
 # 方式一：uv / pipx（零第三方依赖）
-uv tool install git+https://github.com/kamanager2012/agy-switch
-agy-switch service install   # 自动按平台配 systemd --user 或 launchd
+uv tool install git+https://github.com/kamanager2012/agy-baton
+agy-baton service install   # 自动按平台配 systemd --user 或 launchd
 
 # 方式二：源码克隆 + 一键安装
-git clone https://github.com/kamanager2012/agy-switch.git && cd agy-switch
+git clone https://github.com/kamanager2012/agy-baton.git && cd agy-baton
 ./install.sh --all        # 命令行 + 后台 Web UI 服务 + 桌面启动器
-agy-switch doctor         # 环境自检
-agy-switch import         # 收录 agy 当前登录的账号
-agy-switch use 2          # 切到第 2 个号，并续接最近的对话
+agy-baton doctor          # 环境自检
+agy-baton import          # 收录 agy 当前登录的账号
+agy-baton use 2           # 切到第 2 个号，并续接最近的对话
 ```
 
 也支持只装命令行（`./install.sh` / `./install.sh --no-service`）、只配服务（`./install.sh --service`，兼容 `--systemd`）；
-升级用 `agy-switch service restart` 或 `./install.sh --upgrade`（`uv tool upgrade agy-switch` / `pipx upgrade agy-switch`）、回滚 `./install.sh --rollback`。完整说明见
-[README](https://github.com/kamanager2012/agy-switch/blob/master/README.md)。
+升级用 `agy-baton service restart` 或 `./install.sh --upgrade`（`uv tool upgrade agy-baton` / `pipx upgrade agy-baton`；旧版 `agy-switch` 升级时会自动迁移 `~/.config/agy-switch` 并保留 `agy-switch` 兼容命令）、回滚 `./install.sh --rollback`。完整说明见
+[README](https://github.com/kamanager2012/agy-baton/blob/master/README.md)。
 
 ## 边界与诚实说明
 
@@ -68,6 +72,6 @@ agy-switch use 2          # 切到第 2 个号，并续接最近的对话
   切号历史估算（会话日志不记录账号，外部切换无法归属）。它们是观察值，不是代理实测，UI 里带 ≈ 标记。
 - 与 Google 无关联；非商业项目，CC BY-NC-SA 4.0；不做账号共享 / 中转站。
 
-**文档**：[中文 README](https://github.com/kamanager2012/agy-switch/blob/master/README.md) ·
-[English README](https://github.com/kamanager2012/agy-switch/blob/master/README.en.md) ·
-[更新日志](https://github.com/kamanager2012/agy-switch/blob/master/CHANGELOG.md)
+**文档**：[中文 README](https://github.com/kamanager2012/agy-baton/blob/master/README.md) ·
+[English README](https://github.com/kamanager2012/agy-baton/blob/master/README.en.md) ·
+[更新日志](https://github.com/kamanager2012/agy-baton/blob/master/CHANGELOG.md)

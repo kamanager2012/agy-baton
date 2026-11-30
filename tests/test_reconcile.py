@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_switch as agy  # noqa: E402
+import agy_baton as agy  # noqa: E402
 
 
 def cred(rt: str, email: str = "", expiry_hours: int = 1) -> dict:
@@ -21,7 +21,7 @@ def cred(rt: str, email: str = "", expiry_hours: int = 1) -> dict:
 
 class ReconcileTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="agy-switch-reconcile-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="agy-baton-reconcile-"))
         self.saved = {}
         for name in ("STORE_PATH", "LOCK_PATH", "LIVE_TOKEN", "BACKUP_DIR"):
             self.saved[name] = getattr(agy, name)

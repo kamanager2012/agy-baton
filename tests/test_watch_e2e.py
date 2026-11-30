@@ -48,11 +48,11 @@ class WatchE2ETest(unittest.TestCase):
         log.write_text("", encoding="utf-8")
 
         env = os.environ.copy()
-        env.update({"AGY_SWITCH_HOME": str(cfg), "AGY_GEMINI_DIR": str(gem),
-                    "AGY_LOG_DIR": str(logs), "AGY_SWITCH_LIVE": str(live),
+        env.update({"AGY_BATON_HOME": str(cfg), "AGY_GEMINI_DIR": str(gem),
+                    "AGY_LOG_DIR": str(logs), "AGY_BATON_LIVE": str(live),
                     "AGYCRED": "/bin/false", "NO_COLOR": "1"})
         proc = subprocess.Popen(
-            [sys.executable, "-m", "agy_switch", "watch", "--interval", "0.2", "--dry-run"],
+            [sys.executable, "-m", "agy_baton", "watch", "--interval", "0.2", "--dry-run"],
             cwd=str(REPO), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, bufsize=1)
         try:

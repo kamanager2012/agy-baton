@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import agy_switch as agy  # noqa: E402
+import agy_baton as agy  # noqa: E402
 
 
 def _make_store():
@@ -257,16 +257,16 @@ class BackupPruneTest(unittest.TestCase):
 
     def test_keeps_only_newest_archives(self):
         for i in range(12):
-            path = self.tmp / ("agy-switch-2026010100%02d.tar.gz" % i)
+            path = self.tmp / ("agy-baton-2026010100%02d.tar.gz" % i)
             path.write_bytes(b"x")
             os.utime(path, (1000 + i, 1000 + i))
         agy._prune_backup_archives(keep=10)
         left = sorted(p.name for p in self.tmp.glob("*.tar.gz"))
         self.assertEqual(len(left), 10)
         # 最旧的两个（mtime 1000/1001）被清掉，最新的保留
-        self.assertNotIn("agy-switch-2026010100" + "%02d" % 0 + ".tar.gz", left)
-        self.assertNotIn("agy-switch-2026010100" + "%02d" % 1 + ".tar.gz", left)
-        self.assertIn("agy-switch-2026010100" + "%02d" % 11 + ".tar.gz", left)
+        self.assertNotIn("agy-baton-2026010100" + "%02d" % 0 + ".tar.gz", left)
+        self.assertNotIn("agy-baton-2026010100" + "%02d" % 1 + ".tar.gz", left)
+        self.assertIn("agy-baton-2026010100" + "%02d" % 11 + ".tar.gz", left)
 
 
 class UsageSignalTest(unittest.TestCase):
@@ -324,7 +324,7 @@ class FrontendContractTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         root = Path(__file__).resolve().parent.parent
-        pkg = root / "agy_switch"
+        pkg = root / "agy_baton"
         py = "\n".join(p.read_text("utf-8") for p in sorted(pkg.rglob("*.py")))
         web = "\n".join(
             p.read_text("utf-8")
@@ -454,7 +454,7 @@ class FrontendContractTest(unittest.TestCase):
         self.assert_contains(".legend-row{display:flex;flex-wrap:wrap;gap:6px 12px;")
 
     def test_english_i18n_keys_for_accounts_and_usage(self):
-        self.assert_contains("<span>Antigravity 账号切换</span>")
+        self.assert_contains("<span>agy-baton · 账号接力</span>")
         self.assert_contains("'agy 不可用': 'agy unavailable'")
         self.assert_contains("'近 7 天': '7d'")
 

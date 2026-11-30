@@ -1,6 +1,6 @@
 # 文档索引 / Documentation Index
 
-agy-switch 的文档分为「使用」「设计」「审计」三层。面向使用者的主文档是仓库根目录的
+agy-baton（原名 agy-switch）的文档分为「使用」「设计」「审计」三层。面向使用者的主文档是仓库根目录的
 [README.md](../README.md)（中文）与 [README.en.md](../README.en.md)（English）。
 
 The documentation is split into usage, design, and audit layers. The main user-facing documents are
@@ -20,16 +20,16 @@ The documentation is split into usage, design, and audit layers. The main user-f
 
 | 文档 | 内容 |
 | --- | --- |
-| [docs/launch/](launch/README.md) | `v1.3.9` 公开发布清单、X 实操建议；[中文公告](launch/announcement.md) · [English announcement](launch/announcement.en.md) · [中文社媒文案](launch/social-posts.md) · [English social posts](launch/social-posts.en.md) |
+| [docs/launch/](launch/README.md) | `v1.5.0` 公开发布清单、X 实操建议；[中文公告](launch/announcement.md) · [English announcement](launch/announcement.en.md) · [中文社媒文案](launch/social-posts.md) · [English social posts](launch/social-posts.en.md) |
 
 ## 截图 / Screenshots
 
-`docs/screenshots/{zh,en}/` 下的仪表盘、账号、请求日志、用量、设置五页截图均由
+`docs/screenshots/{zh,en}/` 下的仪表盘、账号、请求日志、用量、设置与速切小窗（`380×540`）六页截图均由
 [`tools/screenshots.py`](../tools/screenshots.py) + 合成假数据生成，不含真实账号。
 
 | 中文 | English |
 | --- | --- |
-| [仪表盘](screenshots/zh/dashboard.png) · [账号](screenshots/zh/accounts.png) · [请求日志](screenshots/zh/requests.png) · [用量](screenshots/zh/usage.png) · [设置](screenshots/zh/settings.png) | [Dashboard](screenshots/en/dashboard.png) · [Accounts](screenshots/en/accounts.png) · [Request Logs](screenshots/en/requests.png) · [Usage](screenshots/en/usage.png) · [Settings](screenshots/en/settings.png) |
+| [仪表盘](screenshots/zh/dashboard.png) · [账号](screenshots/zh/accounts.png) · [速切小窗](screenshots/zh/mini.png) · [请求日志](screenshots/zh/requests.png) · [用量](screenshots/zh/usage.png) · [设置](screenshots/zh/settings.png) | [Dashboard](screenshots/en/dashboard.png) · [Accounts](screenshots/en/accounts.png) · [Mini](screenshots/en/mini.png) · [Request Logs](screenshots/en/requests.png) · [Usage](screenshots/en/usage.png) · [Settings](screenshots/en/settings.png) |
 
 ## 设计 / Design
 

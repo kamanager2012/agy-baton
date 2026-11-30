@@ -2,7 +2,7 @@
 """生成 GitHub / X social preview 图 / Generate social preview images.
 
 输出 1280x640 的 `docs/launch/social-preview.png`（中文）与
-`docs/launch/social-preview.en.png`（English）：左侧定位文案，右侧合成的 v1.4.0 仪表盘截图
+`docs/launch/social-preview.en.png`（English）：左侧定位文案，右侧合成的 v1.5.0 仪表盘截图
 （截图来自 docs/screenshots/{zh,en}/dashboard.png，本身是假数据）。
 
     python3 tools/social_preview.py [--lang {zh,en,all}]
@@ -31,26 +31,26 @@ SPECS = {
     "zh": {
         "src": REPO / "docs" / "screenshots" / "zh" / "dashboard.png",
         "out": REPO / "docs" / "launch" / "social-preview.png",
-        "eyebrow": "ANTIGRAVITY CLI · ACCOUNT SWITCHER",
-        "title": "agy-switch",
-        "headline": "不反代的安全 agy 换号器",
-        "headline_size": 33,
+        "eyebrow": "ANTIGRAVITY CLI · ACCOUNT RELAY",
+        "title": "agy-baton",
+        "headline": "不反代的安全 agy 账号接力器",
+        "headline_size": 31,
         "subhead": "只换本机登录态 · 切号 + 续接对话一个动作",
         "subhead_size": 21,
         "chips": ["不反代 · 不共享", "额度 / 用量只读", "纯标准库 · 无依赖 · 无遥测"],
-        "caption": "仪表盘预览 / Dashboard — v1.4.0 合成演示数据",
+        "caption": "仪表盘预览 / Dashboard — v1.5.0 合成演示数据",
     },
     "en": {
         "src": REPO / "docs" / "screenshots" / "en" / "dashboard.png",
         "out": REPO / "docs" / "launch" / "social-preview.en.png",
-        "eyebrow": "ANTIGRAVITY CLI · ACCOUNT SWITCHER",
-        "title": "agy-switch",
-        "headline": "No-Proxy Account Switcher",
+        "eyebrow": "ANTIGRAVITY CLI · ACCOUNT RELAY",
+        "title": "agy-baton",
+        "headline": "No-Proxy Account Relay",
         "headline_size": 30,
         "subhead": "Swaps local login only · Switch + resume in 1 cmd",
         "subhead_size": 19,
         "chips": ["No proxy · No sharing", "Read-only quota & ledger", "Zero deps · No telemetry"],
-        "caption": "Dashboard preview — v1.4.0 synthetic demo data",
+        "caption": "Dashboard preview — v1.5.0 synthetic demo data",
     },
 }
 
@@ -125,7 +125,7 @@ def render_preview(spec: dict[str, object]) -> Path:
         d.text((LEFT_X + 15, cy + 8), text, font=chip_font_draw, fill=(191, 219, 254))
         cy += 46
 
-    _draw_left_text(d, 556, "github.com/kamanager2012/agy-switch", font(20, False), (148, 163, 184))
+    _draw_left_text(d, 556, "github.com/kamanager2012/agy-baton", font(20, False), (148, 163, 184))
     _draw_left_text(d, 586, "CC BY-NC-SA 4.0 · non-commercial · not affiliated with Google",
                     font(14, False), (100, 116, 139))
 
@@ -149,7 +149,7 @@ def render_preview(spec: dict[str, object]) -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate agy-switch social preview images")
+    parser = argparse.ArgumentParser(description="Generate agy-baton social preview images")
     parser.add_argument("--lang", choices=("zh", "en", "all"), default="all",
                         help="Which preview image(s) to generate (default: all)")
     args = parser.parse_args(argv)
