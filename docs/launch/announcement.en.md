@@ -1,12 +1,12 @@
 [中文](https://github.com/kamanager2012/agykeep/blob/master/docs/launch/announcement.md) | [English](https://github.com/kamanager2012/agykeep/blob/master/docs/launch/announcement.en.md)
 
-# agykeep v1.6.0 — a safe, no-proxy account keeper for Antigravity CLI
+# agykeep v1.5.1 — a safe, no-proxy account keeper for Antigravity CLI
 
 > **A no-proxy Antigravity CLI account keeper** (formerly `agy-baton` / `agy-switch`): it only swaps the local login state
 > (equivalent to switching accounts by hand), then switches and resumes the conversation in one action, with
 > plan quota and token usage visible read-only.
 
-Now at **v1.6.0** ([Release](https://github.com/kamanager2012/agykeep/releases/tag/v1.6.0)): renamed to **`agykeep`** (`kamanager2012/agykeep`) to distinguish our strictly local tool from unrelated reverse-proxy projects, while providing seamless migration from `~/.config/agy-baton` or `~/.config/agy-switch`, keeping the `agy-baton` / `agy-switch` CLI aliases and `X-Agy-Baton-Token` / `X-Agy-Switch-Token` header compat, and automatically replacing legacy `agy-baton-ui` / `agy-switch-ui` and `com.agy-baton.ui` / `com.agy-switch.ui` services on upgrade. Building on v1.4.0's **native macOS & Linux desktop support** (`security -i` / `secret-tool`, `/proc`-less `ps`/`lsof`/`tmux`, Terminal.app / iTerm2 & Notification Center, `~/Applications/agykeep.app`), **cross-platform service CLI** (`uv tool` / `pipx` + `agykeep service`), **`--mini` quick-switcher (`380×540`)**, and **account sorting + pagination (`> 12`)** — backed by 372 automated tests; GitHub Actions CI is green across `ubuntu-22.04` (3.9 / 3.12) and `macos-latest` (3.12).
+Now at **v1.5.1** ([Release](https://github.com/kamanager2012/agykeep/releases/tag/v1.5.1)): renamed to **`agykeep`** (`kamanager2012/agykeep`) to distinguish our strictly local tool from unrelated reverse-proxy projects, while providing seamless migration from `~/.config/agy-baton` or `~/.config/agy-switch`, keeping the `agy-baton` / `agy-switch` CLI aliases and `X-Agy-Baton-Token` / `X-Agy-Switch-Token` header compat, and automatically replacing legacy `agy-baton-ui` / `agy-switch-ui` and `com.agy-baton.ui` / `com.agy-switch.ui` services on upgrade. Building on v1.4.0's **native macOS & Linux desktop support** (`security -i` / `secret-tool`, `/proc`-less `ps`/`lsof`/`tmux`, Terminal.app / iTerm2 & Notification Center, `~/Applications/agykeep.app`), **cross-platform service CLI** (`uv tool` / `pipx` + `agykeep service`), **`--mini` quick-switcher (`380×540`)**, and **account sorting + pagination (`> 12`)** — backed by 372 automated tests; GitHub Actions CI is green across `ubuntu-22.04` (3.9 / 3.12) and `macos-latest` (3.12).
 
 ## Why it is worth using
 

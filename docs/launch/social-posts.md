@@ -1,6 +1,6 @@
 # 社区与 X 发布文案（中文）
 
-配套发布页：<https://github.com/kamanager2012/agykeep/releases/latest>（当前 **v1.6.0**）
+配套发布页：<https://github.com/kamanager2012/agykeep/releases/latest>（当前 **v1.5.1**）
 配图目录：`docs/launch/social-preview.png` 及 `docs/screenshots/zh/*.png`（均使用合成数据，发布前无需再脱敏）。
 
 **统一口径**
@@ -31,7 +31,7 @@ Antigravity CLI（agy）一次只能登一个 Google 账号，几个号切换写
 • Gemini / Claude 双池 5H+周额度、逐请求账本、24h 用量全在本地只读解析
 
 纯 Python 标准库多文件包，零第三方依赖、无遥测、Web UI 仅监听 127.0.0.1。
-已支持 macOS / Linux / WSL + `uv tool install` + `--mini` 速切小窗，372 项测试全绿，现已更名并发布 v1.6.0（旧配置自动无缝迁移）。
+已支持 macOS / Linux / WSL + `uv tool install` + `--mini` 速切小窗，372 项测试全绿，现已更名并发布 v1.5.1（旧配置自动无缝迁移）。
 
 仓库地址和一键安装命令放二楼 👇
 （多账号仍受 Google 条款约束，仅去除反代/共享引入的额外风险）
@@ -43,7 +43,7 @@ Antigravity CLI（agy）一次只能登一个 Google 账号，几个号切换写
 开源地址（CC BY-NC-SA 4.0，macOS / Linux / WSL）：
 https://github.com/kamanager2012/agykeep
 
-Release v1.6.0：
+Release v1.5.1：
 https://github.com/kamanager2012/agykeep/releases/latest
 
 零依赖安装或源码跑起来：
@@ -67,7 +67,7 @@ agykeep use 2
 在 macOS / Linux / WSL 上同时用多个 Antigravity CLI（agy）账号的人应该都烦透了：
 一次只能登一个号，切换要退出浏览器重登，跑了一半的对话也跟着断。
 
-我开源了一个纯本地工具 agykeep（原名 agy-baton / agy-switch，v1.6.0）：不反代、不中转，一条命令切号并原对话续接 👇
+我开源了一个纯本地工具 agykeep（原名 agy-baton / agy-switch，v1.5.1）：不反代、不中转，一条命令切号并原对话续接 👇
 ```
 （配图：`docs/launch/social-preview.png` 或 `docs/screenshots/zh/dashboard.png`）
 
@@ -121,14 +121,14 @@ GitHub：https://github.com/kamanager2012/agykeep
 
 ## V2EX（中文）
 
-**标题**：分享一个 agy 多账号接力工具 agykeep：不反代、切号顺便续接对话（开源 v1.6.0，支持 macOS / Linux / WSL）
+**标题**：分享一个 agy 多账号接力工具 agykeep：不反代、切号顺便续接对话（开源 v1.5.1，支持 macOS / Linux / WSL）
 
 **正文**：
 
 最近在同时用好几个 Antigravity 账号（Pro、Ultra 混着用），agy 一次只能登录一个，
 换号要退出、浏览器重新登录、还丢掉当前会话，一天下来很烦。
 
-写了个开源工具 agykeep（原名 agy-baton / agy-switch，v1.6.0 为避免与反代项目撞名正式更名）：它不碰模型请求，只替换本机 agy 的凭据文件，相当于把「退出 → 重新登录」
+写了个开源工具 agykeep（原名 agy-baton / agy-switch，v1.5.1 为避免与反代项目撞名正式更名）：它不碰模型请求，只替换本机 agy 的凭据文件，相当于把「退出 → 重新登录」
 这个动作自动化，然后把切号和续接对话合成一个命令：
 
 ```bash
@@ -154,7 +154,7 @@ agykeep doctor && agykeep import
 GitHub：https://github.com/kamanager2012/agykeep
 （CC BY-NC-SA 4.0，非商业项目，与 Google 无关）
 
-用了一段时间，目前 v1.6.0，欢迎拍砖，尤其是 macOS / Linux / WSL 多窗口、`herdr` 与后台服务的边角情况。
+用了一段时间，目前 v1.5.1，欢迎拍砖，尤其是 macOS / Linux / WSL 多窗口、`herdr` 与后台服务的边角情况。
 
 ---
 
@@ -170,7 +170,7 @@ agykeep（原名 agy-baton / agy-switch）的做法很「保守」：不反代�
 还能只读看：Gemini / Claude 双池 5 小时与周额度、逐请求账本、24h 用量分布和成本估算（≈ 估算值）。
 自动切号、状态栏、MCP、并行实例、`--mini` 速切小窗、本地 Web UI 和桌面窗口都有。
 
-macOS / Linux / WSL，纯标准库 Python 包（零第三方依赖），开源免费（v1.6.0）：
+macOS / Linux / WSL，纯标准库 Python 包（零第三方依赖），开源免费（v1.5.1）：
 github.com/kamanager2012/agykeep
 
 （多账号仍受 Google 条款与风控约束，本工具不承诺不被风控。）
