@@ -29,9 +29,9 @@ agykeep 是**本机工具**：不提供远程服务、不代理模型请求、�
 
 ## 已做的纵深防御
 
-- OAuth 回调页对标题/详情做 HTML 转义并加 CSP；手动粘贴回调必须带匹配的 `state`。
+- 登录只启动官方 `agy acp --login`：不在本机监听 OAuth 回调、不解析/兑换授权码；授权码原样转交官方 agy，临时 HOME 为 `0700`、凭据 `0600`，结束后清理。
 - tmux pane / session 名称做格式校验，启动命令参数统一 `shlex.quote`。
-- token/额度等 Google API 调用只允许 Google 官方 HTTPS 域名，限制响应体大小并拒绝 3xx 重定向；版本检查单独访问 `api.github.com`。`/proc` 扫描只看当前 UID。
+- 不再直接发起任何 Google API 请求；额度由隔离 HOME 中的官方 `agy -p /usage` 子进程获取。仅版本检查访问 `api.github.com`，本机 `/api` 做会话令牌 / Host / Origin 校验并限制请求体；`/proc` 扫描只看当前 UID。
 - 缓存、额度缓存、账号库 `.bak` 与 live 凭据备份统一收紧到 `0600`；`/api` 支持 HEAD 且拒绝非法 `Content-Length`。
 
 ## 报告漏洞

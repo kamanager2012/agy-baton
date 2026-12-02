@@ -135,11 +135,8 @@ def render_state(store: dict, quotas: dict[str, dict] | None = None) -> None:
         expires = mod_util.human_left(exp) if exp else "?"
         q = quotas.get(acct["id"]) or {}
         plan = (q.get("plan") or "").replace("Google AI ", "") or "-"
-        agy_bad = acct.get("agy_eligible") is False
         if acct.get("ineligible_reason"):
             status = mod_core.red(mod_core.cli_tr("不可用"))
-        elif agy_bad:
-            status = mod_core.red(mod_core.cli_tr("agy不可用"))
         elif acct.get("requires_reauth"):
             status = mod_core.red(mod_core.cli_tr("需重新登录"))
         elif is_live:
@@ -153,9 +150,6 @@ def render_state(store: dict, quotas: dict[str, dict] | None = None) -> None:
         groups = q.get("groups") or []
         if acct.get("ineligible_reason"):
             print("        " + mod_core.red(mod_core.cli_tr("不可用: ") + str(acct["ineligible_reason"])[:110]))
-        elif agy_bad:
-            print("        " + mod_core.red(mod_core.cli_tr("agy 资格: ") + str(acct.get("agy_ineligible_code") or "") + " " +
-                                   str(acct.get("agy_ineligible_reason") or "")[:100]))
         elif q.get("error"):
             print("        " + mod_core.red(mod_core.cli_tr("额度: ") + str(q["error"])[:100]))
         for group in groups:

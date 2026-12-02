@@ -6,11 +6,20 @@ agykeep（原 agy-baton / agy-switch）的文档分为「使用」「设计」�
 The documentation is split into usage, design, and audit layers. The main user-facing documents are
 [README.md](../README.md) (Chinese) and [README.en.md](../README.en.md) (English).
 
+> **合规说明 / Compliance note（v1.5.2）**：设计、审计与归档文档是历史记录，可能描述已被移除的自建 OAuth、
+> Google 内部额度接口、自动切号等实现；当前产品只通过官方 `agy acp --login` 登录、官方 `agy -p /usage` 查额度，
+> 不反代、不自动化账号轮换。以根目录 README / CHANGELOG 为准。
+>
+> Design, audit, and archive documents are historical records and may describe capabilities that have been
+> removed (self-built OAuth, Google-internal quota endpoints, automated rotation). The current product delegates
+> login and quota to the official `agy acp --login` / `agy -p /usage`, with no proxy and no automated account rotation.
+> The root README / CHANGELOG are authoritative.
+
 ## 使用 / Usage
 
 | 文档 | 内容 |
 | --- | --- |
-| [README.md](../README.md) / [README.en.md](../README.en.md) | 安装、CLI、Web UI、自动切号、安全模型、排错 |
+| [README.md](../README.md) / [README.en.md](../README.en.md) | 安装、CLI、Web UI、官方 agy 登录/额度、手动切号、安全模型、排错 |
 | [CHANGELOG.md](../CHANGELOG.md) | 版本历史 |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) · [CONTRIBUTING.en.md](../CONTRIBUTING.en.md) | 开发、测试、发布流程（中文 / English） |
 | [SECURITY.md](../SECURITY.md) · [SECURITY.en.md](../SECURITY.en.md) | 信任边界、漏洞报告（中文 / English） |
@@ -20,7 +29,7 @@ The documentation is split into usage, design, and audit layers. The main user-f
 
 | 文档 | 内容 |
 | --- | --- |
-| [docs/launch/](launch/README.md) | `v1.5.1` 公开发布清单、X 实操建议；[中文公告](launch/announcement.md) · [English announcement](launch/announcement.en.md) · [中文社媒文案](launch/social-posts.md) · [English social posts](launch/social-posts.en.md) |
+| [docs/launch/](launch/README.md) | 历史发布物料（`v1.5.1` 及更早）：自动切号相关文案已在 `v1.5.2` 合规改造中失效，仅作存档；[中文公告](launch/announcement.md) · [English announcement](launch/announcement.en.md) · [中文社媒文案](launch/social-posts.md) · [English social posts](launch/social-posts.en.md) |
 
 ## 截图 / Screenshots
 

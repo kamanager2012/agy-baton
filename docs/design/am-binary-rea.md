@@ -1,5 +1,7 @@
 # AM 二进制逆向记录（REA 6.10.1 + Ghidra 12.2）
 
+
+> **合规说明（v1.5.2）**：本文档是历史设计/审计记录，可能描述已被移除的自建 OAuth、Google 内部额度接口或自动切号；当前产品只通过官方 `agy acp --login` / `agy -p /usage`，不反代、不自动化账号轮换。以根目录 README / CHANGELOG 为准。
 目标：`~/.local/opt/antigravity-tools/usr/bin/antigravity-tools`
 （Antigravity Tools 桌面包内置 ELF，Tauri 2.10.2 构建，**not stripped**）
 

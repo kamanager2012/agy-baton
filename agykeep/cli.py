@@ -7,9 +7,6 @@ import secrets
 import shutil
 import subprocess
 import sys
-import threading
-import time
-import webbrowser
 from datetime import datetime
 from pathlib import Path
 
@@ -19,7 +16,6 @@ from . import conversations as mod_conversations
 from . import core as mod_core
 from . import credentials as mod_credentials
 from . import import_am as mod_import_am
-from . import notify as mod_notify
 from . import oauth as mod_oauth
 from . import profiles as mod_profiles
 from . import quota as mod_quota
@@ -67,10 +63,9 @@ def profile_clone_config(needle: str, force: bool = False) -> dict:
 
 
 def run_isolated(needle: str, agy_args: list[str]) -> int:
-    # 续期是网络操作，必须在全局锁之外；锁内只重新取最新账号库
+    # 凭据续期交给官方 agy；锁内只重新取最新账号库
     store = mod_accounts.get_store()
     target = mod_credentials.resolve_account(store, needle)
-    mod_quota.ensure_fresh(store, target)
     with mod_util.file_lock():
         store = mod_accounts.get_store()
         target = mod_credentials.resolve_account(store, needle)
@@ -101,7 +96,7 @@ def _statusline_bucket_label(bucket: dict) -> str:
 
 
 def statusline_data() -> dict:
-    """单行状态的数据源：当前号、最紧额度、今日用量、自动切号开关。"""
+    """单行状态的数据源：当前号、最紧额度、今日用量。"""
     store = mod_accounts.get_store()
     acct = (store.get("accounts") or {}).get(store.get("active") or "") or {}
     quotas = mod_quota.cached_quotas(store) if acct else {}
@@ -114,10 +109,6 @@ def statusline_data() -> dict:
     tokens = sum(int(day.get(k) or 0) for k in ("in", "out", "thoughts"))
     with mod_state._METRICS_LOCK:
         watch = dict(mod_state._METRICS.get("watch") or {})
-    try:
-        auto_switch = bool(mod_notify.load_settings(store).get("auto_switch"))
-    except Exception:
-        auto_switch = False
     return {
         "active": bool(acct),
         "email": mod_accounts.account_email(acct) if acct else "",
@@ -126,7 +117,6 @@ def statusline_data() -> dict:
                     "remaining": int(round(float(tight["remaining"]) * 100))} if tight else None),
         "today_tokens": tokens,
         "today_cost": round(float(day.get("cost") or 0), 2),
-        "auto_switch": auto_switch,
         "watch": watch,
     }
 
@@ -148,7 +138,7 @@ def statusline_text(data: dict | None = None, color: bool = False) -> str:
     parts.append(mod_core.cli_tr("今日 %s tok" % mod_util._fmt_tokens(int(d.get("today_tokens") or 0))))
     if d.get("today_cost"):
         parts.append("$%.2f" % float(d["today_cost"]))
-    parts.append(mod_core.cli_tr("切号" + ("开" if d.get("auto_switch") else "关")))
+    parts.append(mod_core.cli_tr("手动切号"))
     return mod_core.cli_tr("● " + " · ".join(parts))
 
 
@@ -267,12 +257,11 @@ def cmd_use(args) -> int:
         if not sys.stdin.isatty():
             raise SystemExit("缺少账号参数（非交互环境请写序号/邮箱）")
         account = pick_account(store)
-    if not args.no_refresh:
-        mod_quota.prewarm_credential(store, account)
+    # access token 续期交给官方 agy 在运行时处理；这里不再预刷新。
     with mod_util.file_lock():
         store = mod_accounts.get_store()
         try:
-            # 续期已在锁外 prewarm；锁内不再发网络请求（见 cmd_use 开头注释）
+            # 凭据续期由官方 agy 处理；锁内只写本地凭据和账号库。
             target = mod_switch.switch_to(account, store, sync=not args.no_sync,
                                do_refresh=False, force=args.force,
                                keyring=args.keyring, full_sync=args.full_sync,
@@ -420,13 +409,7 @@ def cmd_verify(args) -> int:
             ("已过期 " + _dur_text(-left) + "，agy 下次请求会自动续期") if left <= 0 else "剩 " + _dur_text(left),
             "warn" if left <= 0 else "error")
     rt = bool(((live or {}).get("token") or {}).get("refresh_token"))
-    add("实时 refresh_token", rt, "可自动续期" if rt else "缺失，需要重新登录", "warn")
-    blocked = [mod_accounts.account_email(a) for a in accounts if a.get("agy_eligible") is False]
-    if not getattr(args, "quota", False):
-        add("agy 资格(缓存)", not blocked,
-            ("%d 个 agy 不可用: %s（verify --quota 重新检测）" % (len(blocked), ", ".join(blocked[:5])))
-            if blocked else "全部账号 agy 可调度（缓存，verify --quota 重新检测）", "warn")
-
+    add("实时 refresh_token", rt, "由官方 agy 续期" if rt else "缺失，需要重新登录", "warn")
     active = store.get("active") or ""
     active_acct = store["accounts"].get(active) or {}
     active_email = mod_accounts.account_email(active_acct) if active_acct else ""
@@ -444,12 +427,8 @@ def cmd_verify(args) -> int:
         quotas = mod_quota.quota_all(store, force=True)
         failed = [mod_accounts.account_email(a) for aid, a in store["accounts"].items()
                   if (quotas.get(aid) or {}).get("error")]
-        add("额度接口", not failed, ("失败: " + ", ".join(failed[:5])) if failed else
-            "%d 个账号全部返回正常" % len(quotas), "warn")
-        blocked = [mod_accounts.account_email(a) for a in store["accounts"].values() if a.get("agy_eligible") is False]
-        add("agy 资格", not blocked,
-            ("%d 个 agy 不可用: %s" % (len(blocked), ", ".join(blocked[:5])))
-            if blocked else "全部账号 agy 可调度", "warn")
+        add("官方额度查询", not failed, ("失败: " + ", ".join(failed[:5])) if failed else
+            "%d 个账号全部返回正常（官方 agy -p /usage）" % len(quotas), "warn")
 
     if getattr(args, "json", False):
         print(json.dumps({"ok": problems == 0, "problems": problems, "warnings": warns,
@@ -516,34 +495,13 @@ def verify_login() -> int:
 
 
 
-def _open_browser(url: str) -> None:
-    try:
-        webbrowser.open(url)
-    except Exception:
-        pass
-
-
-
 def cmd_add(args) -> int:
-    flow = mod_oauth.LoginFlow().start()
     print()
-    print(mod_core.bold("  用 Google 登录要添加的 Antigravity 账号"))
-    print("  1) 在浏览器打开: " + mod_core.cyan(flow.auth_url))
-    print(mod_core.dim("     （没自动打开的话，手动复制上面的链接）"))
-    print(mod_core.dim("  2) 选择账号并同意授权；成功后浏览器会显示「登录成功」"))
-    threading.Thread(target=_open_browser, args=(flow.auth_url,), daemon=True).start()
-    print(mod_core.dim("  等待授权… Ctrl-C 取消"), flush=True)
-    try:
-        while True:
-            status, data = flow.poll()
-            if status == "ok":
-                break
-            if status == "error":
-                raise SystemExit("登录失败: " + (data or {}).get("error", ""))
-            time.sleep(0.5)
-    except KeyboardInterrupt:
-        raise SystemExit("已取消")
-    flow.forget()
+    print(mod_core.bold("  添加 Antigravity 账号（官方 agy 登录）"))
+    print(mod_core.dim("  接下来会运行官方 `agy acp --login`：在打开的链接里登录 Google，"))
+    print(mod_core.dim("  把授权码或落地页地址粘贴回终端即可。agykeep 不接触 OAuth 密钥。"))
+    print()
+    data = mod_oauth.login_terminal()
     with mod_util.file_lock():
         store = mod_accounts.get_store()
         aid = mod_accounts.upsert_live(store, data, touch_active=False)
@@ -553,10 +511,6 @@ def cmd_add(args) -> int:
     print(mod_core.green("  ✓ 已添加 ") + mod_core.bold(mod_accounts.account_label(acct)))
     print(mod_core.dim("  用 `agykeep list` 查看，`agykeep use <邮箱>` 切换。"))
     if args.use_after:
-        try:
-            mod_quota.prewarm_credential(mod_accounts.get_store(), aid)
-        except Exception:
-            pass
         with mod_util.file_lock():
             store = mod_accounts.get_store()
             mod_switch.switch_to(aid, store, do_refresh=False)
@@ -598,7 +552,7 @@ def cmd_import(args) -> int:
             try:
                 exp = mod_util.parse_ts((cred.get("token") or {}).get("expiry"))
                 if exp and exp < mod_util.now() + 60:
-                    mod_quota.refresh_credential(cred)
+                    cred = mod_quota.refresh_credential(cred)
             except mod_oauth.ReauthNeeded:
                 pass
             except Exception as exc:
@@ -623,7 +577,7 @@ def cmd_refresh(args) -> int:
         for acct in targets:
             label = mod_accounts.account_label(acct)
             try:
-                mod_quota.refresh_credential(acct["credential"])
+                acct["credential"] = mod_quota.refresh_credential(acct["credential"])
                 mod_accounts.merge_credential(acct, acct["credential"])
                 acct["requires_reauth"] = False
                 acct.pop("reauth_reason", None)
@@ -943,7 +897,7 @@ def cmd_import_ccswitch(args) -> int:
             exp = mod_util.parse_ts((cred.get("token") or {}).get("expiry"))
             if exp and exp < mod_util.now() + 60:
                 try:
-                    mod_quota.refresh_credential(cred)
+                    cred = mod_quota.refresh_credential(cred)
                     claims = mod_accounts.account_claims(cred)
                     email = claims.get("email") or email
                     notes.append("已续期")

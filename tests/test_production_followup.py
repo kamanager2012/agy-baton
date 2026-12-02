@@ -132,118 +132,6 @@ class ConversationResumeTest(unittest.TestCase):
              agy.conversation_for_cwd, agy._pane_cwd) = orig
 
 
-class QuotaTriggerTest(unittest.TestCase):
-    def _quota(self, short_remaining, weekly_remaining):
-        buckets = [{"id": "gemini-5h", "label": "Gemini 5 小时", "cadence": "5h",
-                    "remaining": short_remaining, "window_minutes": 300},
-                   {"id": "gemini-weekly", "label": "Gemini 每周", "cadence": "周",
-                    "remaining": weekly_remaining, "window_minutes": 10080}]
-        return {"a1": {"groups": [{"name": "Gemini", "buckets": buckets}]}}
-
-    def setUp(self):
-        self.store = _make_store()
-
-    def test_short_window_exhausted_and_week_has_room(self):
-        ok, _ = agy._active_quota_exhausted(self.store, self._quota(0, 5))
-        self.assertTrue(ok)
-
-    def test_short_window_has_room(self):
-        ok, _ = agy._active_quota_exhausted(self.store, self._quota(3, 5))
-        self.assertFalse(ok)
-
-    def test_single_family_low_is_actionable_and_family_is_reported(self):
-        quota = {"a1": {"groups": [
-            {"name": "Gemini", "family": "gemini", "buckets": [
-                {"id": "gemini-5h", "remaining": 0.0, "cadence": "5h", "window_minutes": 300},
-                {"id": "gemini-weekly", "remaining": 0.8, "cadence": "周", "window_minutes": 10080}]},
-            {"name": "Claude", "family": "claude", "buckets": [
-                {"id": "3p-5h", "remaining": 0.8, "cadence": "5h", "window_minutes": 300},
-                {"id": "3p-weekly", "remaining": 0.8, "cadence": "周", "window_minutes": 10080}]},
-        ]}}
-        ok, _ = agy._active_quota_exhausted(self.store, quota)
-        self.assertTrue(ok)
-        self.assertEqual(agy._active_quota_family(self.store, quota), "gemini")
-
-    def test_week_also_exhausted_still_switches(self):
-        # 周额度耗尽也应尝试换号；目标账号是否有余量由 pick_auto_target 过滤。
-        ok, _ = agy._active_quota_exhausted(self.store, self._quota(0, 0))
-        self.assertTrue(ok)
-
-    def test_unknown_remaining_is_not_a_signal(self):
-        quota = {"a1": {"groups": [{"name": "Gemini", "buckets": [
-            {"id": "gemini-5h", "label": "Gemini 5 小时", "cadence": "5h",
-             "remaining": None}]}]}}
-        ok, _ = agy._active_quota_exhausted(self.store, quota)
-        self.assertFalse(ok)
-
-    def test_watch_tick_falls_back_to_quota_signal(self):
-        seen = {}
-        orig = (agy.get_store, agy.watch_log_tail, agy.cached_quotas,
-                agy.quota_stale_ids, agy.auto_switch_react)
-        try:
-            self.store["settings"] = {"auto_switch": True, "auto_switch_quota": True}
-            agy.get_store = lambda: self.store
-            agy.watch_log_tail = lambda paths, offsets: []
-            agy.cached_quotas = lambda store: self._quota(0, 5)
-            agy.quota_stale_ids = lambda store: []
-            agy.auto_switch_react = lambda store, **kw: seen.update(kw) or {"action": "switched"}
-            result = agy._serve_watch_tick({}, {})
-            self.assertEqual(result["action"], "switched")
-            self.assertIn("5H", seen["reason"])
-        finally:
-            (agy.get_store, agy.watch_log_tail, agy.cached_quotas,
-             agy.quota_stale_ids, agy.auto_switch_react) = orig
-
-    def test_watch_tick_respects_quota_toggle(self):
-        orig = (agy.get_store, agy.watch_log_tail, agy.cached_quotas,
-                agy.quota_stale_ids, agy.auto_switch_react)
-        try:
-            self.store["settings"] = {"auto_switch": True, "auto_switch_quota": False}
-            agy.get_store = lambda: self.store
-            agy.watch_log_tail = lambda paths, offsets: []
-            agy.cached_quotas = lambda store: self._quota(0, 5)
-            agy.quota_stale_ids = lambda store: []
-            agy.auto_switch_react = lambda *a, **k: {"action": "switched"}
-            self.assertIsNone(agy._serve_watch_tick({}, {}))
-        finally:
-            (agy.get_store, agy.watch_log_tail, agy.cached_quotas,
-             agy.quota_stale_ids, agy.auto_switch_react) = orig
-
-
-class QuotaRefreshBackoffTest(unittest.TestCase):
-    def setUp(self):
-        self._orig_all = agy.quota_all
-        self._orig_state = dict(agy._QUOTA_REFRESH)
-        agy._QUOTA_REFRESH.update(running=False, started_at=0.0, fail_streak=0,
-                                  retry_not_before=0.0, last_error="")
-
-    def tearDown(self):
-        agy.quota_all = self._orig_all
-        agy._QUOTA_REFRESH.clear()
-        agy._QUOTA_REFRESH.update(self._orig_state)
-
-    def test_failure_sets_exponential_backoff(self):
-        def boom(store, force=False):
-            raise RuntimeError("quota endpoint down")
-        agy.quota_all = boom
-        agy._quota_refresh_worker()
-        self.assertEqual(agy._QUOTA_REFRESH["fail_streak"], 1)
-        self.assertGreater(agy._QUOTA_REFRESH["retry_not_before"], agy.now())
-        self.assertIn("quota endpoint down", agy._QUOTA_REFRESH["last_error"])
-        # 退避期内不再发起刷新
-        self.assertFalse(agy.refresh_quota_in_background())
-        agy._quota_refresh_worker()
-        self.assertEqual(agy._QUOTA_REFRESH["fail_streak"], 2)
-
-    def test_success_resets_backoff(self):
-        agy.quota_all = lambda store, force=False: {}
-        agy._QUOTA_REFRESH["fail_streak"] = 3
-        agy._QUOTA_REFRESH["retry_not_before"] = agy.now() + 60
-        agy._quota_refresh_worker()
-        self.assertEqual(agy._QUOTA_REFRESH["fail_streak"], 0)
-        self.assertEqual(agy._QUOTA_REFRESH["retry_not_before"], 0.0)
-
-
 class BackupPruneTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="agy-backup-prune-"))
@@ -363,7 +251,7 @@ class FrontendContractTest(unittest.TestCase):
         self.assertNotIn("搜索邮箱", self.src)
         self.assert_contains('class="tb-more"')
         self.assert_contains("导出账号…")
-        self.assert_contains("检测资格")
+        self.assertNotIn("检测资格", self.src)
 
     def test_switch_action_has_visible_label(self):
         self.assert_contains('class="icobtn switchbtn"')
@@ -373,12 +261,6 @@ class FrontendContractTest(unittest.TestCase):
         self.assert_contains('<button type="button" class="toggle')
         self.assert_contains('role="switch" aria-checked="')
         self.assert_contains("el.setAttribute('aria-checked'")
-
-    def test_auto_switch_quota_dependency_is_visible(self):
-        self.assert_contains("quotaInert")
-        self.assert_contains("未生效：需先开启")
-        self.assert_contains(
-            "if (key === 'auto_switch' || key === 'auto_switch_quota') renderSettings()")
 
     def test_success_rate_is_not_hardcoded(self):
         self.assertNotIn("success_rate: 100.0", self.src)
@@ -397,12 +279,6 @@ class FrontendContractTest(unittest.TestCase):
         self.assert_contains("async function previewFullImport")
         self.assert_contains("async function importFullApply")
         self.assert_contains("body.get(\"kind\") == \"full\"")
-
-    def test_smart_switch_policy_ui_is_wired(self):
-        self.assert_contains("async function saveSetting")
-        self.assert_contains("auto_switch_strategy")
-        self.assert_contains("auto_switch_idle_only")
-        self.assert_contains("auto_switch_reserve")
 
     def test_quota_value_and_model_performance_ui_are_wired(self):
         self.assert_contains("function quotaValueLine")
@@ -481,12 +357,6 @@ class HeadersTest(unittest.TestCase):
         self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
         self.assertIn("camera=()", headers["Permissions-Policy"])
 
-    def test_quota_trigger_setting_default_on(self):
-        self.assertTrue(agy.DEFAULT_SETTINGS["auto_switch_quota"])
-        store = _make_store()
-        self.assertTrue(agy.load_settings(store)["auto_switch_quota"])
-        store["settings"] = {"auto_switch_quota": False}
-        self.assertFalse(agy.load_settings(store)["auto_switch_quota"])
 
 
 if __name__ == "__main__":

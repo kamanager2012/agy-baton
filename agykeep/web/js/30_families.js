@@ -13,7 +13,7 @@ function tierKind(a) {
 }
 function tierOf(a) { return TIER_NAMES[tierKind(a)] || ''; }
 function isAbnormal(a) {
-  return !!(a && (a.ineligible_reason || a.requires_reauth || a.expired || a.agy_eligible === false));
+  return !!(a && (a.ineligible_reason || a.requires_reauth || a.expired));
 }
 function isWeeklyBucket(b) { return !!(b && (b.window_minutes >= 10080 || b.cadence === '周')); }
 /* 族标题：从模型列表取版本号，对齐 AM 的「Gemini 4 / 3.8」「Claude 5.5 / GPT」 */

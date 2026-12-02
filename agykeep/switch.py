@@ -35,15 +35,6 @@ def switch_to(needle: str, store: dict, *, sync: bool = True, do_refresh: bool =
         target["_switch_warning"] = warn
         if verbose:
             print(mod_core.yellow("  注意: " + warn))
-    if target.get("agy_eligible") is False:
-        why = (target.get("agy_ineligible_code") or target.get("agy_ineligible_reason")
-               or "地区不支持")
-        w = ("该账号被 Google 标记为 agy 不可用（" + str(why)[:140] +
-             "），agy 会提示 not eligible 并拒绝使用")
-        prev = str(target.get("_switch_warning") or "")
-        target["_switch_warning"] = (prev + "；" + w) if prev else w
-        if verbose:
-            print(mod_core.yellow("  注意: " + w))
     if target.get("requires_reauth"):
         raise SystemExit(
             f"{mod_accounts.account_label(target)} 需要重新登录（{target.get('reauth_reason') or 'refresh_token 失效'}）\n"
@@ -181,22 +172,15 @@ def reconcile_live(store: dict, min_interval: float = 20.0, window: float = 900.
     if live_id is None and _cred_matches_account(prev_acct, live):
         live_id = prev
     if live_id is None:
-        # 凭据里没有 id_token、refresh_token 又被轮换过：用 userinfo 认一次（每个切换周期只探一次）
-        stamp = str(last.get("ts"))
-        if mod_state._RECONCILE_STATE.get("probed_for") != stamp:
-            mod_state._RECONCILE_STATE["probed_for"] = stamp
-            try:
-                info = mod_accounts.fetch_userinfo(live, timeout=6)
-            except Exception as exc:
-                mod_conversations._note_error("reconcile_probe", exc)
-                info = {}
-            email = str(info.get("email") or "").lower()
-            sub_id = str(info.get("sub") or "")
-            for aid, acct in store["accounts"].items():
-                if (sub_id and acct.get("sub") == sub_id) or (
-                        email and (mod_accounts.account_email(acct) or "").lower() == email):
-                    live_id = aid
-                    break
+        # 只从凭据里离线解析身份，不再代账号请求 Google userinfo。
+        claims = mod_accounts.account_claims(live)
+        email = str(claims.get("email") or "").lower()
+        sub_id = str(claims.get("sub") or "")
+        for aid, acct in store["accounts"].items():
+            if (sub_id and acct.get("sub") == sub_id) or (
+                    email and (mod_accounts.account_email(acct) or "").lower() == email):
+                live_id = aid
+                break
     if live_id != prev:
         return None
     mod_accounts.write_live_credential(target["credential"])

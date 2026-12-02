@@ -1,5 +1,7 @@
 # 从 Antigravity-Manager 里拆出「切号模块」 —— agy-switch 精简版说明
 
+
+> **合规说明（v1.5.2）**：本文档是历史设计/审计记录，可能描述已被移除的自建 OAuth、Google 内部额度接口或自动切号；当前产品只通过官方 `agy acp --login` / `agy -p /usage`，不反代、不自动化账号轮换。以根目录 README / CHANGELOG 为准。
 > 研究对象：`lbjlaq/Antigravity-Manager` v5.0.4（commit `9b6dfc1`），本地克隆在 `~/am-research/am`。
 > 目标：只保留 **agy CLI 账号切换**，把反代（proxy）以及围绕反代长出来的东西全部拿掉，
 > 落到本机已验证可用的 `~/agy-switch`（Python 标准库，无 Tauri/Rust 运行时依赖）。

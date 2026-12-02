@@ -7,8 +7,6 @@ import sys
 import tempfile
 import time
 import unittest
-import urllib.error
-import warnings
 from pathlib import Path
 from unittest import mock
 
@@ -68,9 +66,9 @@ class AuditP1ContractTest(unittest.TestCase):
     def test_dashboard_health_and_export_contracts(self):
         dash = (ROOT / "agykeep/web/js/40_dashboard.js").read_text("utf-8")
         utils = (ROOT / "agykeep/web/js/10_utils.js").read_text("utf-8")
-        # 健康环不能再把 agy 不可用 / 需重登 / 过期 / 无额度数据算成 ok。
+        # 健康环不能再把需重登 / 过期 / 无额度数据算成 ok；资格预检已移除。
         eco = dash.split("const ecoCls", 1)[1].split("const ecoBuckets", 1)[0]
-        self.assertIn("agy_eligible === false", eco)
+        self.assertNotIn("agy_eligible", eco)
         self.assertIn("requires_reauth", eco)
         self.assertIn("a.expired", eco)
         self.assertIn("'off'", eco)
@@ -255,20 +253,6 @@ class AgyVersionCacheTest(unittest.TestCase):
 
 
 class Round2HardeningTest(unittest.TestCase):
-    def test_http_json_closes_http_error_response(self):
-        fp = io.BytesIO(b'{"error": {"message": "bad"}}')
-        err = urllib.error.HTTPError(
-            "https://oauth2.googleapis.com/token", 400, "Bad Request", {}, fp)
-        with mock.patch.object(err, "close", wraps=err.close) as close_spy, \
-             mock.patch("agykeep.net._OPENER.open", side_effect=err), \
-             warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always", ResourceWarning)
-            status, body = agy.http_json("https://oauth2.googleapis.com/token", {})
-        self.assertEqual(status, 400)
-        self.assertEqual(body["error"]["message"], "bad")
-        self.assertEqual(close_spy.call_count, 1)
-        self.assertFalse(any(issubclass(w.category, ResourceWarning) for w in caught))
-
     def test_pyproject_and_cli_entry_point_match_version(self):
         pyproject = ROOT / "pyproject.toml"
         self.assertTrue(pyproject.is_file())

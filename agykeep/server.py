@@ -7,7 +7,7 @@ import json
 import secrets
 import sys
 import time
-import urllib.request
+import urllib.parse
 
 from . import accounts as mod_accounts
 from . import calls as mod_calls
@@ -228,8 +228,6 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                         mod_accounts.save_store(working)
                     store = copy.deepcopy(working)
                 quotas = mod_quota.cached_quotas(store)
-                if store["accounts"] and mod_quota.quota_stale_ids(store):
-                    mod_quota.refresh_quota_in_background()
                 self._json(mod_usage_hours.usage_payload(store, quotas, days=days, hours=hours))
             elif path.path == "/api/settings":
                 with mod_util.file_lock():
@@ -382,10 +380,6 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                     return
             if path == "/api/switch":
                 payload = self._body()
-                try:
-                    mod_quota.prewarm_credential(mod_accounts.get_store(), str(payload.get("id") or ""))
-                except Exception:
-                    pass
                 with mod_accounts.store_txn() as store:
                     settings = mod_notify.load_settings(store)
                     keyring = bool(payload["keyring"]) if "keyring" in payload else settings["keyring"]
@@ -394,8 +388,7 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
                     conv_hint = str(payload.get("conversation") or "").strip()
                     if not mod_state.CONV_ID_RE.match(conv_hint):
                         conv_hint = ""
-                    # 续期已在锁外由 prewarm_credential 完成；锁内只做凭据写入/库事务，
-                    # 避免 Google 变慢时 switch_to 里的 ensure_fresh 把全局锁占住 12s。
+                    # 凭据续期由官方 agy 在运行时处理；锁内只做本地凭据写入/库事务。
                     target = mod_switch.switch_to(payload.get("id", ""), store, verbose=False,
                                        do_refresh=False,
                                        keyring=keyring, full_sync=full_sync, restart=restart,
@@ -741,41 +734,33 @@ class UIHandler(http.server.BaseHTTPRequestHandler):
             elif path == "/api/add/complete":
                 body = self._body()
                 flow_id = str(body.get("flow") or "")
-                url = str(body.get("url") or "").strip()
+                text = str(body.get("url") or body.get("code") or "").strip()
+                if not text:
+                    return self._json({"error": "请粘贴授权码或登录后落地页的完整地址"}, 400)
                 with self.flows_lock:
                     flow = self.flows.get(flow_id)
                 if not flow:
                     return self._json({"error": "登录流程不存在或已超时，请重新点「登录新账号」再试"}, 404)
-                params = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
-                state = params.get("state") or ""
-                if not state or state != flow.state:
-                    return self._json({"error": "state 不匹配：这条回调地址不属于当前登录流程"}, 400)
-                code = params.get("code") or ""
-                if not code:
-                    return self._json({"error": "URL 里没有 code 参数，请复制浏览器地址栏里的完整回调地址"}, 400)
                 try:
-                    cred = flow.exchange(code)
+                    flow.exchange(text)
                 except Exception as exc:
-                    flow.forget()
-                    return self._json({"error": "兑换失败：" + str(exc)}, 400)
-                with mod_accounts.store_txn() as store:
-                    aid = mod_accounts.upsert_live(store, cred, touch_active=False)
-                    mod_accounts.save_store(store)
-                flow.forget()
-                acct = store["accounts"][aid]
-                return self._json({"ok": True, "email": mod_accounts.account_email(acct), "id": aid})
+                    return self._json({"error": "提交授权失败：" + str(exc)}, 400)
+                return self._json({"ok": True, "status": "pending",
+                                   "message": "已把授权码交给官方 agy，等待它完成登录"})
             elif path == "/api/add/start":
-                with self.flows_lock:
-                    mod_oauth._prune_login_flows()
-                flow = mod_oauth.LoginFlow().start()  # start() 内部持久化
+                mod_oauth._prune_login_flows()
+                flow = mod_oauth.LoginFlow().start()
+                if flow.error or not flow.auth_url:
+                    err = flow.error or "没有返回授权链接"
+                    flow.forget()
+                    return self._json({"error": "启动官方 agy 登录失败：" + err}, 500)
                 with self.flows_lock:
                     self.flows[flow.state] = flow
                     for key in list(self.flows)[:-5]:
                         old = self.flows.pop(key)
                         try:
-                            if old.sock is not None:
-                                old.sock.close()
-                        except OSError:
+                            old.forget()
+                        except Exception:
                             pass
                     mod_oauth._save_login_flows()
                 self._json({"flow_id": flow.state, "auth_url": flow.auth_url,

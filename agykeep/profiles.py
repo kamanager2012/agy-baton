@@ -14,7 +14,6 @@ from pathlib import Path
 from . import accounts as mod_accounts
 from . import conversations as mod_conversations
 from . import credentials as mod_credentials
-from . import quota as mod_quota
 from . import state as mod_state
 from . import util as mod_util
 
@@ -232,7 +231,6 @@ def profile_start(needle: str, agy_args: list[str] | None = None) -> dict:
     with mod_util.file_lock():
         store = mod_accounts.get_store()
         target = mod_credentials.resolve_account(store, needle)
-    mod_quota.prewarm_credential(store, target["id"])
     with mod_util.file_lock():
         store = mod_accounts.get_store()
         target = store["accounts"][target["id"]]

@@ -1,5 +1,7 @@
 # tokdash → agy-switch 移植报告（0.4.0）
 
+
+> **合规说明（v1.5.2）**：本文档是历史设计/审计记录，可能描述已被移除的自建 OAuth、Google 内部额度接口或自动切号；当前产品只通过官方 `agy acp --login` / `agy -p /usage`，不反代、不自动化账号轮换。以根目录 README / CHANGELOG 为准。
 来源：`kamanager2012/tokdash-releases` v0.1.2（Cognitally / TokDash，`cognitally.pyz` 内 `core/`）。
 目标：把 tokdash 的 **agy 额度显示** 完整移植进 agy-switch，并借用其 token 账本能力。
 

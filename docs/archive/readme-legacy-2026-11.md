@@ -1,5 +1,7 @@
 # 旧版 README 归档 / Legacy README (2026-11)
 
+
+> **合规说明（v1.5.2）**：本文档是历史设计/审计记录，可能描述已被移除的自建 OAuth、Google 内部额度接口或自动切号；当前产品只通过官方 `agy acp --login` / `agy -p /usage`，不反代、不自动化账号轮换。以根目录 README / CHANGELOG 为准。
 > 这是 1.0 之前 README 的历史版本，保留逆向记录与早期 UI/版本叙事，仅供追溯。
 > It is the pre-1.0 README kept for historical context: reverse-engineering notes and early UI work.
 
@@ -68,7 +70,7 @@ server_oauth.go:221] applyAuthResult: email=<账号邮箱>, authMethod=consumer,
 ### 3. OAuth 客户端（从 agy 二进制里提取，与 cc-switch 源码一致）
 
 ```
-client_id     = 1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com
+client_id     = 1071006060591-****.apps.googleusercontent.com
 client_secret = GOCSPX-***（已脱敏；源码中为运行时解码）
 scopes        = openid cloud-platform userinfo.email userinfo.profile cclog experimentsandconfigs aicode
 token         = https://oauth2.googleapis.com/token

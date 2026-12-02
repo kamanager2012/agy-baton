@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import concurrent.futures
-import copy
 import json
 import os
 import re
@@ -15,222 +14,119 @@ from pathlib import Path
 
 from . import accounts as mod_accounts
 from . import conversations as mod_conversations
-from . import credentials as mod_credentials
-from . import net as mod_net
 from . import oauth as mod_oauth
 from . import state as mod_state
 from . import util as mod_util
 
 
 
-# ---------------------------------------------------------------- refresh / quota
+# ---------------------------------------------------------------- 官方 agy 额度 / 续期
+
+_USAGE_TIMEOUT = 40
+
+
+def _usage_env(home: Path) -> dict:
+    """隔离的官方 agy 运行环境：不读写用户真实 HOME/钥匙串。"""
+    env = os.environ.copy()
+    home_s = str(home)
+    env["HOME"] = home_s
+    env["XDG_CONFIG_HOME"] = str(home / ".config")
+    env["XDG_DATA_HOME"] = str(home / ".local" / "share")
+    env["XDG_CACHE_HOME"] = str(home / ".cache")
+    env["XDG_STATE_HOME"] = str(home / ".local" / "state")
+    env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/tmp/agykeep-no-keyring"
+    env["AGY_CLI_FORCE_FILE_TOKEN_STORAGE"] = "1"
+    env["NO_COLOR"] = "1"
+    for key in ("GEMINI_API_KEY", "GOOGLE_GENAI_API_KEY", "GOOGLE_GEMINI_BASE_URL",
+                "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_QUOTA_PROJECT"):
+        env.pop(key, None)
+    return env
+
+
+def _usage_token_path(home: Path) -> Path:
+    return home / ".gemini" / "antigravity-cli" / "antigravity-oauth-token"
+
+
+def _write_usage_token(home: Path, cred: dict) -> None:
+    path = _usage_token_path(home)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    mod_util.atomic_write(path, mod_util.json_dumps(cred), 0o600)
+
+
+def _read_usage_token(home: Path) -> dict | None:
+    try:
+        data = json.loads(_usage_token_path(home).read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("token"), dict):
+        return None
+    return data
+
+
+def _run_usage(cred: dict) -> tuple[dict, str]:
+    """在一个隔离 HOME 里运行官方 `agy -p /usage`，返回（可能续期后的凭据, 输出）。
+
+    这是唯一的额度/续期入口：不再直接调用每日云代码 API，也不再拿
+    client_id/client_secret 去 Google 换 token。
+    """
+    if os.environ.get("AGYKEEP_TESTING") == "1" or os.environ.get("TESTING") == "1":
+        raise RuntimeError("测试模式拒绝启动官方 agy；请 mock _run_usage")
+    home = Path(tempfile.mkdtemp(prefix="agykeep-usage-"))
+    try:
+        _write_usage_token(home, cred)
+        try:
+            proc = subprocess.run(
+                [mod_conversations.agy_binary(), "-p", "/usage"],
+                cwd=str(home), env=_usage_env(home), stdin=subprocess.DEVNULL,
+                capture_output=True, text=True, timeout=_USAGE_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError("官方 agy -p /usage 超时（%ss）" % _USAGE_TIMEOUT)
+        output = (proc.stdout or "").strip()
+        detail = ((proc.stderr or "").strip() or output)[-1200:]
+        if proc.returncode != 0:
+            low = detail.lower()
+            if ("not eligible" in low or "permission_denied" in low
+                    or "tos_violation" in low):
+                raise RuntimeError("官方 agy 判定该账号不可用：" + detail[-500:])
+            if ("login" in low or "auth" in low or "credential" in low
+                    or "invalid_grant" in low or "token" in low):
+                raise mod_oauth.ReauthNeeded(
+                    "官方 agy 无法使用该凭据（需要重新登录）：" + detail[-500:])
+            raise RuntimeError("官方 agy -p /usage 失败（退出码 %s）：%s"
+                               % (proc.returncode, detail[-500:]))
+        updated = _read_usage_token(home) or cred
+        return updated, output
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+
 
 def refresh_credential(cred: dict) -> dict:
-    tok = cred.get("token") or {}
-    refresh_token = tok.get("refresh_token")
-    if not refresh_token:
+    """用官方 agy 续期：跑一次隔离的 `agy -p /usage`，读回 agy 自己更新的 token。"""
+    if not ((cred.get("token") or {}).get("refresh_token")):
         raise mod_oauth.ReauthNeeded("没有 refresh_token，需要重新登录")
-    status, body = mod_net.http_json(mod_state.TOKEN_ENDPOINT, form={
-        "client_id": mod_state.CLIENT_ID,
-        "client_secret": mod_state.CLIENT_SECRET,
-        "refresh_token": refresh_token,
-        "grant_type": "refresh_token",
-    }, timeout=mod_state.REFRESH_TIMEOUT)
-    if status != 200:
-        msg = mod_net.error_message(body)
-        if "invalid_grant" in json.dumps(body) or status in (400, 401):
-            raise mod_oauth.ReauthNeeded(f"refresh_token 已失效（{msg}），需要重新登录")
-        raise RuntimeError(f"续期失败: {msg}")
-    tok["access_token"] = body["access_token"]
-    tok["token_type"] = body.get("token_type") or "Bearer"
-    expires_in = int(body.get("expires_in") or 3600)
-    tok["expires_in"] = expires_in
-    tok["expiry"] = mod_util.rfc3339(mod_util.now() + expires_in)
-    if body.get("refresh_token"):
-        tok["refresh_token"] = body["refresh_token"]
-    cred["token"] = tok
-    if body.get("id_token"):
-        claims = mod_util.decode_jwt(body["id_token"])
-        if claims.get("email"):
-            cred["id_token_email"] = claims["email"]
-    return cred
-
+    updated, _output = _run_usage(cred)
+    if ((updated.get("token") or {}).get("access_token")
+            == (cred.get("token") or {}).get("access_token")):
+        # 官方 agy 在 access token 仍有效时不会重写文件；这不是失败，沿用原凭据。
+        return cred
+    return updated
 
 
 def prewarm_credential(store: dict, account: str) -> None:
-    """进入写事务之前先把 access token 续好。
-
-    续期是网络操作（最长 REFRESH_TIMEOUT），必须发生在全局文件锁之外：否则
-    Google 一慢，所有 CLI/UI 的写操作都会跟着卡住（隔离实测可阻塞数秒到 25s）。
-    失败不抛：真正切换时 ensure_fresh 还会再试一次。
-    """
-    try:
-        target = mod_credentials.resolve_account(store, account)
-    except BaseException:
-        return
-    exp = mod_accounts.account_expiry(target)
-    if not exp or exp - mod_util.now() > mod_state.REFRESH_MARGIN:
-        return
-    try:
-        ensure_fresh(store, target)
-    except BaseException:
-        pass
-
-
-
-_REFRESH_LOCKS: dict[str, threading.Lock] = {}
-_REFRESH_LOCKS_GUARD = threading.Lock()
-_TOKEN_COMPARE_KEYS = ("access_token", "refresh_token", "expiry", "expiry_time", "token_type")
-
-
-def _refresh_lock_for(aid: str) -> threading.Lock:
-    """同一账号的续期在进程内单飞：quota 线程池/资格检查/prewarm 同时续期时只打一次 Google。"""
-    key = str(aid or "")
-    with _REFRESH_LOCKS_GUARD:
-        lock = _REFRESH_LOCKS.get(key)
-        if lock is None:
-            lock = threading.Lock()
-            _REFRESH_LOCKS[key] = lock
-        return lock
-
-
-def _token_view(cred: dict | None) -> dict:
-    return ((cred or {}).get("token") or {})
-
-
-def _credential_advanced(current: dict | None, base: dict | None) -> bool:
-    """磁盘上的凭据是否已被另一个进程刷新成了更新的有效凭据。
-
-    跨进程（serve/watch/CLI 同时续期）没有 in-process 单飞锁；如果另一个进程
-    已经拿到新 token，本进程再拿旧 refresh_token 去刷新可能得到 invalid_grant，
-    绝不能因此把健康账号标成 requires_reauth，也不能把旧凭据覆盖回去。
-    """
-    cur_tok, base_tok = _token_view(current), _token_view(base)
-    if not cur_tok or not base_tok:
-        return False
-    if str(cur_tok.get("refresh_token") or "") != str(base_tok.get("refresh_token") or ""):
-        return True
-    changed = any(cur_tok.get(k) != base_tok.get(k)
-                  for k in ("access_token", "expiry", "expiry_time", "token_type"))
-    if not changed:
-        return False
-    exp = mod_util.parse_ts(cur_tok.get("expiry") or cur_tok.get("expiry_time"))
-    return not exp or exp > mod_util.now()
-
-
-def _merge_fresh_credential(acct: dict, aid: str, cred: dict,
-                            base_cred: dict) -> tuple[dict, bool]:
-    """把新凭据合并进磁盘上的最新账号库，而不是把手里可能过期的整份 store 写回。
-
-    返回 ``(最新凭据, 是否复用了别的进程刚写入的凭据)``。
-    """
-    with mod_util.file_lock():
-        fresh = mod_accounts.load_store()
-        real = (fresh.get("accounts") or {}).get(aid)
-        if real:
-            real_cred = real.get("credential") or {}
-            if _credential_advanced(real_cred, base_cred):
-                # 另一个进程/线程已经续期成功：复用它的凭据，不覆盖它。
-                mod_accounts.merge_credential(acct, real_cred)
-                acct["requires_reauth"] = bool(real.get("requires_reauth"))
-                if not acct["requires_reauth"]:
-                    acct.pop("reauth_reason", None)
-                return real_cred, True
-            mod_accounts.merge_credential(real, cred)
-            real["requires_reauth"] = False
-            real.pop("reauth_reason", None)
-            real["last_refreshed_at"] = int(mod_util.now())
-            mod_accounts.save_store(fresh)
-            mod_accounts.merge_credential(acct, (real.get("credential") or cred))
-            acct["requires_reauth"] = False
-            acct.pop("reauth_reason", None)
-            acct["last_refreshed_at"] = real["last_refreshed_at"]
-        else:
-            # 账号在续期期间被删除：不要把已删除的账号写回，只更新调用方手里的副本
-            mod_accounts.merge_credential(acct, cred)
-            acct["requires_reauth"] = False
-            acct.pop("reauth_reason", None)
-    return cred, False
-
-
-def _mark_reauth(acct: dict, aid: str, exc: BaseException,
-                 base_cred: dict) -> dict | None:
-    """标记需要重新登录；若磁盘凭据已被别的进程刷新，则返回新凭据而不是误标。"""
-    msg = str(exc)
-    with mod_util.file_lock():
-        fresh = mod_accounts.load_store()
-        real = (fresh.get("accounts") or {}).get(aid)
-        if real:
-            real_cred = real.get("credential") or {}
-            if _credential_advanced(real_cred, base_cred):
-                mod_accounts.merge_credential(acct, real_cred)
-                acct["requires_reauth"] = bool(real.get("requires_reauth"))
-                if not acct["requires_reauth"]:
-                    acct.pop("reauth_reason", None)
-                return real_cred
-            real["requires_reauth"] = True
-            real["reauth_reason"] = msg
-            mod_accounts.save_store(fresh)
-    acct["requires_reauth"] = True
-    acct["reauth_reason"] = msg
+    """兼容旧调用：不再在切换前自行续期，交给官方 agy 在运行时处理。"""
     return None
 
 
-def _refresh_and_merge(store: dict, acct: dict) -> dict:
-    aid = str(acct.get("id") or "")
-    base_cred = copy.deepcopy(acct.get("credential") or {})
-    cred = copy.deepcopy(base_cred)
-    try:
-        cred = refresh_credential(cred)
-    except mod_oauth.ReauthNeeded as exc:
-        latest = _mark_reauth(acct, aid, exc, base_cred)
-        if latest is not None:
-            return latest
-        raise
-    latest, _reused = _merge_fresh_credential(acct, aid, cred, base_cred)
-    return latest
+def ensure_fresh(store: dict, acct: dict, margin: int = 0) -> dict:
+    """兼容旧调用：只做本地检查，不发任何网络请求。
 
-
-def _latest_account(aid: str) -> dict | None:
-    try:
-        return (mod_accounts.load_store().get("accounts") or {}).get(aid)
-    except Exception:
-        return None
-
-
-def ensure_fresh(store: dict, acct: dict, margin: int = mod_state.REFRESH_MARGIN) -> dict:
-    """保证账号的 access token 可用；返回最新凭据。
-
-    后台/资格检查/prewarm 路径都在全局锁之外续期，避免网络 I/O 冻住所有写操作，
-    并让同一账号的续期在进程内单飞，避免 quota 线程池、资格检查和 prewarm
-    各刷新一次、互相覆盖。
-    如果调用方已经持有全局锁（switch_to 的事务路径），就不再拿 per-account 锁，
-    直接续期并只合并字段——否则「持全局锁等 per-account 锁」和「持 per-account
-    锁等全局锁」会互相死锁。该路径是旧版 switch 的兼容回退，正常入口都会先
-    prewarm；仍可能把一次续期网络请求带进锁内，这是已知的剩余边界。
+    官方 agy 会在真正调用时自行刷新 access token；这里不再替它续期。
     """
-    exp = mod_accounts.account_expiry(acct)
-    if exp and exp - mod_util.now() > margin:
-        return acct["credential"]
-    aid = str(acct.get("id") or "")
-    if getattr(mod_state._LOCK_STATE, "depth", 0) > 0:
-        return _refresh_and_merge(store, acct)
-    with _refresh_lock_for(aid):
-        # 等锁期间别的线程可能已经续好了；以磁盘上的最新凭据为准再判一次。
-        latest = _latest_account(aid) or acct
-        exp = mod_accounts.account_expiry(latest)
-        if exp and exp - mod_util.now() > margin:
-            if latest is not acct:
-                mod_accounts.merge_credential(acct, latest.get("credential") or {})
-            return acct["credential"]
-        target = latest if latest is not acct else acct
-        cred = _refresh_and_merge(store, target)
-        if target is not acct:
-            mod_accounts.merge_credential(acct, cred)
-            acct["requires_reauth"] = False
-            acct.pop("reauth_reason", None)
-        return cred
-
+    cred = acct.get("credential") or {}
+    if not ((cred.get("token") or {}).get("refresh_token")
+            or (cred.get("token") or {}).get("access_token")):
+        raise mod_oauth.ReauthNeeded("凭据为空，需要重新登录")
+    return cred
 
 
 _AGY_VERSION_TTL = 6 * 3600
@@ -335,9 +231,6 @@ def agy_version() -> str:
     return cached or "1.5.14"
 
 
-
-def user_agent() -> str:
-    return f"agykeep/{mod_state.VERSION} (antigravity/cli/{agy_version()})"
 
 
 
@@ -491,10 +384,10 @@ def tier_priority(tier) -> int:
 
 
 def quota_tier_kind(plan_name, tier_id) -> str:
-    """档位判定：优先用 loadCodeAssist 回填的权威 tier，其次套餐名。
+    """档位判定：优先用历史快照里的权威 tier，其次套餐名。
 
-    ⚠️ 不要用模型列表推断档位——实测 fetchAvailableModels 对免费号与 Pro 号
-    返回相同全量目录（AM 踩过这个坑），会把所有免费号判成 Pro。
+    ⚠️ 不要用模型列表推断档位——不同订阅档位可能返回相同的全量目录，
+    会把免费号误判成 Pro。
     """
     for candidate in (tier_id, plan_name):
         kind = normalize_subscription_tier(candidate)
@@ -579,75 +472,18 @@ def parse_quota(summary: dict, plan: dict | None) -> dict:
 
 
 
-def _merge_eligibility_flags(updates: dict[str, dict]) -> None:
-    """把逐账号资格结果合并进磁盘上的最新账号库（只改标记，不覆盖并发新增/删除）。"""
-    if not updates:
-        return
-    with mod_accounts.store_txn() as fresh:
-        for aid, flags in updates.items():
-            real = (fresh.get("accounts") or {}).get(aid)
-            if not real:
-                continue
-            if "agy_check_error" in flags:
-                real["agy_check_error"] = flags["agy_check_error"]
-            else:
-                real.pop("agy_check_error", None)
-                real.update(flags)
-
-
 def check_agy_eligibility(store: dict) -> dict:
-    """逐个账号只调 loadCodeAssist 判定 agy 资格，并持久化；不碰额度/推理接口。
+    """不再代调 Google 内部资格接口。
 
-    网络调用必须在全局写锁之外：ensure_fresh 最长 12s、loadCodeAssist 最长 25s，
-    6 个账号串行就是几分钟；旧实现把整个循环包在 store_txn 里，会冻住所有
-    切号/设置/刷新写入，连 /api/state 轮询也跟着卡死。
+    资格判定属于 Antigravity 内部接口，官方只通过 agy 运行时暴露；agykeep
+    不再直接请求它。这里保留接口给 Web/CLI 一个明确答复，而不是静默失败。
     """
-    checked: list[str] = []
-    blocked: list[dict] = []
-    failed: list[str] = []
-    updates: dict[str, dict] = {}
-    for acct in list(store["accounts"].values()):
-        email = mod_accounts.account_email(acct)
-        aid = str(acct.get("id") or "")
-        try:
-            cred = ensure_fresh(store, acct)
-            token = ((cred.get("token") or {}).get("access_token")) or ""
-            if not token:
-                raise RuntimeError("没有 access_token")
-            status, plan = mod_net.http_json(f"{mod_state.API_BASE}:loadCodeAssist",
-                                     {"metadata": {"ideType": "ANTIGRAVITY"}},
-                                     token=token, ua=user_agent())
-            if status != 200:
-                raise RuntimeError(mod_net.error_message(plan))
-            elig = agy_eligibility_from_plan(plan)
-        except Exception as exc:
-            failed.append(email)
-            flags = {"agy_check_error": str(exc)[:160]}
-            acct["agy_check_error"] = flags["agy_check_error"]
-            updates[aid] = flags
-            continue
-        flags = {"agy_eligible": elig["eligible"],
-                 "agy_ineligible_code": elig["code"],
-                 "agy_ineligible_reason": elig["reason"],
-                 "agy_checked_at": int(mod_util.now())}
-        acct.pop("agy_check_error", None)
-        acct.update(flags)
-        updates[aid] = flags
-        checked.append(email)
-        if not elig["eligible"]:
-            blocked.append({"email": email, "code": elig["code"], "reason": elig["reason"]})
-    _merge_eligibility_flags(updates)
-    return {"ok": True, "checked": len(checked), "blocked": blocked, "failed": failed}
-
+    return {"ok": True, "checked": 0, "blocked": [], "failed": [],
+            "unsupported": "已移除直接调用 Google 内部资格接口；额度以官方 `agy -p /usage` 为准"}
 
 
 def agy_eligibility_from_plan(plan: dict | None) -> dict:
-    """agy 客户端资格：loadCodeAssist.ineligibleTiers 非空时，agy 会判定账号不合格，
-    弹出 "This account is not eligible for Antigravity." 并拒绝使用（acct-e 实测）。
-
-    注意：这和「额度接口是否 200」是两回事 —— acct-e 额度 200、Pro 四池 100%，
-    仍被 agy 拦。返回 {"eligible": bool, "code": str, "reason": str}。
-    """
+    """纯函数保留：旧数据/测试里可能已有官方资格快照。"""
     tiers = [t for t in (plan or {}).get("ineligibleTiers") or [] if t]
     if not tiers:
         return {"eligible": True, "code": "", "reason": ""}
@@ -659,164 +495,159 @@ def agy_eligibility_from_plan(plan: dict | None) -> dict:
     return {"eligible": False, "code": code, "reason": reason}
 
 
+def _usage_bucket_id(group_name: str, label: str) -> tuple[str, str]:
+    """把官方 /usage 的中文/英文行映射回 agykeep 既有 bucket id。"""
+    low = (str(group_name or "") + " " + str(label or "")).lower()
+    if "argon" in low:
+        base = "gemini-argon-wtu"
+    elif "gemini" in low:
+        base = "gemini"
+    elif "claude" in low or "gpt" in low or "third" in low:
+        base = "3p"
+    else:
+        base = re.sub(r"[^a-z0-9]+", "-", str(group_name or "quota").lower()).strip("-") or "quota"
+    if "week" in low or "周" in str(label or ""):
+        suffix, window = "weekly", "weekly"
+    elif any(tok in low for tok in ("five", "5 hour", "5-hour", "5h", "session")) or "5 小时" in str(label or ""):
+        suffix, window = "5h", "5h"
+    else:
+        suffix = re.sub(r"[^a-z0-9]+", "-", str(label or "bucket").lower()).strip("-")[:40] or "bucket"
+        window = ""
+    return f"{base}-{suffix}", window
 
-def _persist_quota_flags(store: dict, acct: dict, flags: dict, persist: bool) -> None:
-    """把额度探测得到的可用性标记写回账号库。
 
-    不能整份 save_store(store)：这是额度线程手里的快照，整份写回会覆盖另一个
-    进程刚新增/修改的账号（隔离实测会丢号）。persist=True 时在事务里只合并
-    这几个字段；临时/测试用的 store 只改内存，绝不碰真实账号库。
+def _usage_reset(value: str) -> str | None:
+    text = str(value or "").strip()
+    if not text or text.startswith("1970-") or text.startswith("0001-"):
+        return None
+    return text
+
+
+def parse_usage_text(text: str, fetched_at: int | None = None) -> dict:
+    """解析官方 `agy -p /usage` 的 TSV 输出。
+
+    输出形如：
+        Gemini Models	Weekly Limit Remaining	71%	2026-12-08T09:06:57Z
+    （不同 agy 版本的列可能有增减；只认前三列，reset 缺失/1970 视为无重置。）
     """
-    acct.update(flags)
-    for key in ("ineligible_reason", "ineligible_code", "ineligible_url"):
-        acct.pop(key, None)
+    records: list[dict] = []
+    for raw_line in (text or "").splitlines():
+        line = raw_line.strip()
+        if not line or "\t" not in line:
+            continue
+        parts = [part.strip() for part in line.split("\t")]
+        if len(parts) < 3:
+            continue
+        group_name, label, pct = parts[0], parts[1], parts[2]
+        m = re.match(r"(-?\d+(?:\.\d+)?)\s*%", pct)
+        if not m:
+            continue
+        remaining = max(0.0, min(1.0, float(m.group(1)) / 100.0))
+        bucket_id, window = _usage_bucket_id(group_name, label)
+        cadence, _minutes, _order = _quota_cadence(bucket_id, label, window)
+        shown_label = _bucket_label(bucket_id, group_name, label, cadence)
+        records.append({
+            "group": group_name or "额度",
+            "label": shown_label or label,
+            "bucket_id": bucket_id,
+            "remaining": remaining,
+            "reset": _usage_reset(parts[3] if len(parts) > 3 else ""),
+            "window": window,
+        })
+    if not records:
+        return {"groups": [], "plan": None, "tier": None, "tier_kind": "", "tier_priority": 99,
+                "has_5h": False, "models": [], "note": "官方 agy /usage 没有返回可识别的额度行"}
+
+    groups_map: dict[str, dict] = {}
+    group_index: dict[str, int] = {}
+    for rec in records:
+        gname = rec["group"]
+        if gname not in groups_map:
+            group_index[gname] = len(group_index)
+            family, family_order = _quota_family(gname, group_index[gname])
+            groups_map[gname] = {
+                "name": gname, "family": family, "family_order": family_order,
+                "description": "来源：官方 agy -p /usage", "models": [], "buckets": [],
+            }
+        group = groups_map[gname]
+        bucket_index = len(group["buckets"])
+        row = _quota_window(rec["bucket_id"], rec["label"], gname, group_index[gname],
+                            bucket_index, rec["remaining"], rec["reset"],
+                            "来源：官方 agy -p /usage", rec["window"])
+        row["order"] = mod_state._BUCKET_LABELS.get(rec["bucket_id"], ("", 99))[1]
+        group["buckets"].append(row)
+    groups = []
+    for group in groups_map.values():
+        group["buckets"].sort(key=lambda x: (x["cadence_order"], x["order"], x["bucket_order"]))
+        groups.append(group)
+    groups.sort(key=lambda g: (g["family_order"],
+                               min([b["order"] for b in g["buckets"]] or [99])))
+    has_5h = any(b.get("cadence") == "5h"
+                 for g in groups for b in g.get("buckets") or [])
+    return {
+        "groups": groups, "plan": None, "tier": None, "tier_kind": "",
+        "tier_priority": 99, "has_5h": has_5h, "models": [],
+        "note": "来源：官方 agy -p /usage（不包含套餐名/内部资格字段）",
+        "fetched_at": int(fetched_at or mod_util.now()),
+    }
+
+
+def _mark_usage_credential(acct: dict, cred: dict, persist: bool) -> None:
+    if not isinstance(cred, dict) or not isinstance(cred.get("token"), dict):
+        return
+    mod_accounts.merge_credential(acct, cred)
+    acct["last_refreshed_at"] = int(mod_util.now())
     if not persist:
         return
     aid = acct.get("id")
+    if not aid:
+        return
     with mod_accounts.store_txn() as fresh:
         real = (fresh.get("accounts") or {}).get(aid)
-        if not real:
-            return
-        real.update(flags)
-        for key in ("ineligible_reason", "ineligible_code", "ineligible_url"):
-            real.pop(key, None)
+        if real:
+            mod_accounts.merge_credential(real, cred)
 
 
-
-def _persist_ineligible_flags(store: dict, acct: dict, flags: dict, persist: bool) -> None:
-    """只把 403/验证相关的字段合并进最新账号库，不整份写回额度线程的旧快照。"""
-    acct.update(flags)
+def _mark_usage_reauth(acct: dict, reason: str, persist: bool) -> None:
+    reason = str(reason or "")[:200]
+    acct["requires_reauth"] = True
+    acct["reauth_reason"] = reason
     if not persist:
         return
     aid = acct.get("id")
+    if not aid:
+        return
     with mod_accounts.store_txn() as fresh:
         real = (fresh.get("accounts") or {}).get(aid)
-        if not real:
-            return
-        for key, value in flags.items():
-            if value:
-                real[key] = value
+        if real:
+            real["requires_reauth"] = True
+            real["reauth_reason"] = reason
 
 
 def fetch_quota(store: dict, acct: dict, persist: bool = False) -> dict:
+    """通过官方 `agy -p /usage` 取额度；不再直连 Google 内部接口。"""
+    cred = acct.get("credential") or {}
+    if not ((cred.get("token") or {}).get("access_token")
+            or (cred.get("token") or {}).get("refresh_token")):
+        return {"error": "凭据为空，需要重新登录", "groups": [], "plan": None,
+                "tier": None, "requires_reauth": True}
     try:
-        cred = ensure_fresh(store, acct)
+        updated, output = _run_usage(cred)
     except mod_oauth.ReauthNeeded as exc:
-        return {"error": str(exc), "groups": [], "plan": None, "tier": None, "requires_reauth": True}
-    token = (cred.get("token") or {}).get("access_token")
-    if not token:
-        return {"error": "没有 access_token", "groups": [], "plan": None, "tier": None}
-
-    def call(method: str, payload: dict):
-        return mod_net.http_json(f"{mod_state.API_BASE}:{method}", payload, token=token, ua=user_agent())
-
-    status, summary = call("retrieveUserQuotaSummary", {})
-    if status == 401:
-        try:
-            cred = ensure_fresh(store, acct, margin=10 ** 9)
-        except mod_oauth.ReauthNeeded as exc:
-            return {"error": str(exc), "groups": [], "plan": None, "tier": None, "requires_reauth": True}
-        token = cred["token"]["access_token"]
-        status, summary = call("retrieveUserQuotaSummary", {})
-    if status != 200:
-        msg = mod_net.error_message(summary)
-        if status == 403:
-            # 403 的 body 只有一句 "Verify your account to continue."，
-            # 结构化原因（reasonCode / 验证链接）在 loadCodeAssist 的 ineligibleTiers 里。
-            code = url = None
-            try:
-                c_status, c_data = call("loadCodeAssist", {"metadata": {"ideType": "ANTIGRAVITY"}})
-                if c_status == 200:
-                    plan_data = c_data or {}
-                    tiers = [t for t in plan_data.get("ineligibleTiers") or [] if t]
-                    # 只有人机验证是「用户可操作」的原因，优先用它给出验证链接；
-                    # 其余（地区/免费层下线等）以配额接口的报错为准，避免把
-                    # "free-tier 在你所在地区不可用" 误读成整个账号不可用。
-                    valid = [t for t in tiers
-                             if "VALIDATION_REQUIRED" in (t.get("reasonCode") or "").upper()]
-                    t0 = (valid or tiers or [None])[0]
-                    if t0:
-                        code = (t0.get("reasonCode") or "").strip() or None
-                        url = (t0.get("validationUrl") or t0.get("validationUrl") or "").strip() or None
-                        if valid:
-                            detail = (t0.get("reasonMessage") or t0.get("validationErrorMessage") or msg).strip()
-                            msg = (code + "：" if code else "") + detail.split("\n")[0].strip()
-                        elif code and code not in msg:
-                            msg = msg + "（" + code + "）"
-            except Exception:
-                pass
-            flags = {"ineligible_reason": msg}
-            if code:
-                flags["ineligible_code"] = code
-            if url:
-                flags["ineligible_url"] = url
-            _persist_ineligible_flags(store, acct, flags, persist)
-            return {
-                "error": (f"HTTP {status} " if status else "") + msg,
-                "groups": [], "plan": None, "tier": None, "ineligible": True,
-                "ineligible_code": code, "ineligible_url": url,
-            }
-        return {
-            "error": (f"HTTP {status} " if status else "") + msg,
-            "groups": [],
-            "plan": None,
-            "tier": None,
-            "ineligible": status == 403,
-        }
-    status_plan, plan = call("loadCodeAssist", {"metadata": {"ideType": "ANTIGRAVITY"}})
-    if status_plan != 200:
-        return {
-            "error": (f"HTTP {status_plan} " if status_plan else "") + mod_net.error_message(plan),
-            "groups": [],
-            "plan": None,
-            "tier": None,
-        }
-    parsed = parse_quota(summary, plan if status_plan == 200 else None)
-    # 模型级额度：AM 的 demote_model_scoped_quota 会降权这层，因此只作补充展示。
-    try:
-        m_status, m_data = call("fetchAvailableModels", {})
-        if m_status == 200 and isinstance(m_data, dict):
-            mrows = []
-            for mid, info in (m_data.get("models") or {}).items():
-                qi = (info or {}).get("quotaInfo") or {}
-                frac = qi.get("remainingFraction")
-                if frac is None:
-                    continue
-                mrows.append({"model": mid, "label": model_label(mid),
-                              "remaining": round(float(frac), 4), "reset": qi.get("resetTime")})
-            mrows.sort(key=lambda r: r["remaining"])
-            parsed["models"] = mrows
+        _mark_usage_reauth(acct, str(exc), persist)
+        return {"error": str(exc), "groups": [], "plan": None, "tier": None,
+                "requires_reauth": True}
     except Exception as exc:
-        parsed["models_error"] = str(exc)[:120]
-    parsed["fetched_at"] = int(mod_util.now())
-    # 保留原始响应，供 `quota --raw` 核对新档位（Ultra）或字段变更
-    parsed["raw"] = {"summary": summary, "codeAssist": plan}
-    # 账号可用性以配额接口为准：retrieveUserQuotaSummary 返回 200 且有分组，说明账号有有效许可。
-    # loadCodeAssist 的 ineligibleTiers 描述的是「某个 tier（通常是 free-tier）在你所在地区不可用」，
-    # 付费账号依然有 paidTier、配额也正常 —— 实测 acct-e 即如此（AM 同样完全忽略该字段）。
-    # 因此这里绝不能把它当成账号级封禁；只保留一条排查用的 advisory，并清掉历史遗留标记。
-    advisory = [t for t in (plan or {}).get("ineligibleTiers") or [] if t]
-    if advisory:
-        a0 = advisory[0]
-        parsed["ineligible_advisory"] = ((a0.get("reasonCode") or "") + "：" +
-            (a0.get("reasonMessage") or "").split("\n")[0].strip()).strip("：")
-    elig = agy_eligibility_from_plan(plan)
-    parsed["agy_eligible"] = elig["eligible"]
-    parsed["agy_ineligible_code"] = elig["code"]
-    parsed["agy_ineligible_reason"] = elig["reason"]
-    flags = {"agy_eligible": elig["eligible"],
-             "agy_ineligible_code": elig["code"],
-             "agy_ineligible_reason": elig["reason"],
-             "agy_checked_at": int(mod_util.now())}
-    dirty = any(acct.get(k) != v for k, v in flags.items())
-    dirty = dirty or any(k in acct for k in
-                         ("ineligible_reason", "ineligible_code", "ineligible_url"))
-    if dirty:
-        _persist_quota_flags(store, acct, flags, persist)
-    if parsed.get("plan"):
-        acct["plan"] = parsed["plan"]
-    return parsed
+        return {"error": str(exc)[:500], "groups": [], "plan": None, "tier": None}
 
+    if ((updated.get("token") or {}).get("access_token")
+            and updated.get("token") != cred.get("token")):
+        _mark_usage_credential(acct, updated, persist)
+    parsed = parse_usage_text(output)
+    if not parsed["groups"]:
+        parsed["error"] = "官方 agy /usage 没有返回可识别的额度行"
+    parsed["raw"] = {"source": "agy -p /usage", "output": output[-4000:]}
+    return parsed
 
 
 def _quota_cache_ensure_loaded() -> None:
@@ -835,6 +666,10 @@ def _quota_cache_ensure_loaded() -> None:
         if isinstance(data, dict):
             for aid, quota in data.items():
                 if isinstance(quota, dict):
+                    # 旧版缓存可能带资格预检字段；v1.5.2 已停用，读入时丢弃。
+                    for stale_key in ("agy_eligible", "agy_ineligible_code",
+                                      "agy_ineligible_reason", "agy_checked_at"):
+                        quota.pop(stale_key, None)
                     mod_state._quota_cache.setdefault(aid, quota)
 
 
@@ -939,59 +774,13 @@ def quota_stale_ids(store: dict) -> list:
 
 
 def refresh_quota_in_background() -> bool:
-    """后台刷新过期额度，立刻返回。
+    """不再自动刷新：额度只能由用户显式点「刷新」或 CLI 命令触发。
 
-    /api/state 以前同步拉 7 个账号的额度，冷启动要 10~20 秒，整个界面卡在加载中。
-    现在先给缓存（可能过期），刷新交给后台线程，前端 4 秒后再取一次。
-    连续失败时按 30s→5min 指数退避，避免接口挂了还跟着 UI 轮询反复打 Google。
+    官方 agy 的 /usage 是受支持的 headless 用法，但后台定时轮询会制造
+    非用户发起的账号流量；为避免自动轮换/自动请求的合规风险，这里只保留
+    手动路径，后台刷新恒返回 False。
     """
-    with mod_state._QUOTA_REFRESH_LOCK:
-        if mod_state._QUOTA_REFRESH["running"]:
-            return True
-        if mod_util.now() < float(mod_state._QUOTA_REFRESH["retry_not_before"] or 0.0):
-            return False
-        if mod_util.now() - mod_state._QUOTA_REFRESH["started_at"] < 5:
-            return False
-        mod_state._QUOTA_REFRESH["running"] = True
-        mod_state._QUOTA_REFRESH["started_at"] = mod_util.now()
-    threading.Thread(target=_quota_refresh_worker, daemon=True).start()
-    return True
-
-
-
-def _quota_refresh_worker() -> None:
-    started = mod_util.now()
-    try:
-        results = quota_all(mod_accounts.get_store(), force=False)
-        # fetch_quota 把失败收进 {"error": ...} 而不是抛异常，旧实现因此永远走不到
-        # 下面的退避分支：Google 接口挂了，UI 每 4 秒轮询仍然每轮都打上游。
-        # 只把「本轮真的打了网络、且全部失败」认定为上游/网络故障：
-        # - 403 ineligible 是账号级状态，不是上游挂了，不能退避；
-        # - quota_for 命中的 TTL 缓存失败结果（_ts 很旧）本轮根本没发请求，也不能算。
-        failures = [r for r in results.values()
-                    if isinstance(r, dict) and r.get("error")
-                    and not r.get("requires_reauth") and not r.get("ineligible")
-                    and float(r.get("_ts") or 0) >= started - 1.0]
-        if results and len(failures) == len(results):
-            sample = str(failures[0].get("error") or "")[:120]
-            raise RuntimeError("额度刷新全部失败（%d 个账号）：%s" % (len(failures), sample))
-    except Exception as exc:
-        mod_conversations._note_error("quota_refresh", exc)
-        with mod_state._QUOTA_REFRESH_LOCK:
-            streak = int(mod_state._QUOTA_REFRESH["fail_streak"] or 0) + 1
-            mod_state._QUOTA_REFRESH["fail_streak"] = streak
-            delay = min(300.0, 30.0 * (2 ** min(streak - 1, 4)))
-            mod_state._QUOTA_REFRESH["retry_not_before"] = mod_util.now() + delay
-            mod_state._QUOTA_REFRESH["last_error"] = str(exc)[:160]
-    else:
-        with mod_state._QUOTA_REFRESH_LOCK:
-            mod_state._QUOTA_REFRESH["fail_streak"] = 0
-            mod_state._QUOTA_REFRESH["retry_not_before"] = 0.0
-            mod_state._QUOTA_REFRESH["last_error"] = ""
-    finally:
-        with mod_state._QUOTA_REFRESH_LOCK:
-            mod_state._QUOTA_REFRESH["running"] = False
-
+    return False
 
 
 def verify_switch_async(email: str) -> None:

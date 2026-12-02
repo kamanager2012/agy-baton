@@ -7,14 +7,12 @@ import shutil
 import sys
 
 from . import accounts as mod_accounts
-from . import conversations as mod_conversations
 from . import credentials as mod_credentials
 from . import quota as mod_quota
 from . import quota_stats as mod_quota_stats
 from . import state as mod_state
 from . import switch as mod_switch
 from . import usage_hours as mod_usage_hours
-from . import util as mod_util
 
 
 
@@ -72,14 +70,6 @@ def _mcp_tool_defs() -> list:
              "account": {"type": "string", "description": "邮箱 / id 前缀 / 序号都可"},
              "models": {"type": "integer", "description": "最多列几个模型，默认 12"}},
              "required": ["account"]}},
-        {"name": "agy_switch",
-         "description": "切换 agy 当前登录账号。默认只返回预览；confirm=true 才真正写入。",
-         "inputSchema": {"type": "object", "properties": {
-             "account": {"type": "string", "description": "邮箱 / id 前缀 / 序号"},
-             "confirm": {"type": "boolean", "description": "true 才执行切换"},
-             "restart": {"type": "boolean", "description": "同时重启正在跑的 agy（会中断当前回合）"},
-             "conversation": {"type": "string", "description": "要续接的会话 ID"}},
-             "required": ["account"]}},
         {"name": "agy_usage",
          "description": "本机 agy 会话的 token / 成本统计（按 API 价估算）。",
          "inputSchema": {"type": "object", "properties": {
@@ -103,8 +93,7 @@ def _mcp_call(name: str, args: dict, *, store=None, quotas=None, live_email=None
         lines = [
             "实时登录：%s" % (live or "（未登录）"),
             "账号总数：%d（可用 %d）" % (len(accts), sum(
-                1 for a in accts if not (a.get("disabled") or a.get("agy_eligible") is False
-                                         or a.get("requires_reauth")))),
+                1 for a in accts if not (a.get("disabled") or a.get("requires_reauth")))),
             "agy 进程：%s" % ("运行中 %d 个" % running if running else "没在跑"),
             "推荐账号：%s" % (rec.get("email") or "（暂无）"),
             "额度缓存：%s" % ("已就绪" if quotas else "还没拉取"),
@@ -122,8 +111,6 @@ def _mcp_call(name: str, args: dict, *, store=None, quotas=None, live_email=None
             flags = []
             if a.get("disabled"):
                 flags.append("停用")
-            if a.get("agy_eligible") is False:
-                flags.append("agy不可用")
             if a.get("requires_reauth"):
                 flags.append("需重登")
             email = mod_accounts.account_email(a)
@@ -178,45 +165,6 @@ def _mcp_call(name: str, args: dict, *, store=None, quotas=None, live_email=None
             for m in models[:limit]:
                 lines.append("  - %s：%s" % (m.get("label") or m.get("id"), _mcp_pct(m.get("remaining"))))
         return "\n".join(lines), False
-
-    if name == "agy_switch":
-        needle = str(args.get("account") or "").strip()
-        if not needle:
-            return "缺少 account 参数", True
-        target = mod_credentials.resolve_account(store, needle)
-        live = _mcp_live_email(live_email)
-        email = mod_accounts.account_email(target)
-        restart = bool(args.get("restart"))
-        conv = str(args.get("conversation") or "").strip()
-        cmd = ("agy --conversation " + conv) if conv else "agy -c"
-        if not args.get("confirm"):
-            warn = []
-            if target.get("agy_eligible") is False:
-                warn.append("该账号被标记为 agy 不可用（" + str(
-                    target.get("agy_ineligible_code") or target.get("agy_ineligible_reason") or "") + "）")
-            if target.get("requires_reauth"):
-                warn.append("该账号需要重新登录")
-            if restart:
-                warn.append("restart=true 会结束正在跑的 agy，当前回合会中断")
-            return "\n".join(filter(None, [
-                "预览：%s → %s" % (live or "（未登录）", email),
-                "切换后启动：%s" % cmd,
-                "运行中的 agy：%s" % ("不会被打断" if not restart else "会被重启"),
-            ] + warn + ["传 confirm=true 才会真正执行。"])) , False
-        key = (needle, email, restart, conv)
-        if mod_state._MCP_SWITCH_LAST["key"] == key and mod_util.now() - mod_state._MCP_SWITCH_LAST["ts"] < 5:
-            return mod_state._MCP_SWITCH_LAST["text"] + "\n（5 秒内相同请求，复用上次结果）", False
-        with mod_util.file_lock():
-            st2 = mod_accounts.get_store() if store is None else store
-            mod_switch.switch_to(needle, st2, sync=not args.get("no_sync"), do_refresh=False,
-                      verbose=False, restart=restart, conversation=conv)
-            mod_accounts.save_store(st2)
-        running = mod_switch.agy_running()
-        tail = ("\n已有 %d 个 agy 在跑，它们要重启才会用上新账号。" % len(running)) if running else ""
-        text = "已切换到 %s。%s\n启动命令：%s" % (email, tail, cmd)
-        mod_state._MCP_SWITCH_LAST.update(key=key, ts=mod_util.now(), text=text)
-        mod_conversations.audit_log("mcp_switch", email=email, restart=restart, conversation=conv)
-        return text, False
 
     if name == "agy_usage":
         days = int(args.get("days") if args.get("days") is not None else 7)

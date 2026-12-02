@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """MCP 控制面：工具定义、账号列表、切号预览不落盘。"""
-import copy
 import sys
 import unittest
 from pathlib import Path
@@ -36,10 +35,8 @@ class McpTest(unittest.TestCase):
     def test_tool_defs(self):
         names = [t["name"] for t in agy._mcp_tool_defs()]
         self.assertEqual(names, ["agy_status", "agy_accounts", "agy_recommend",
-                                 "agy_quota", "agy_switch", "agy_usage"])
-        sw = [t for t in agy._mcp_tool_defs() if t["name"] == "agy_switch"][0]
-        self.assertIn("account", sw["inputSchema"]["required"])
-        self.assertIn("confirm", sw["inputSchema"]["properties"])
+                                 "agy_quota", "agy_usage"])
+        self.assertNotIn("agy_switch", names)
 
     def test_accounts_lists_quota_and_live(self):
         text, err = self.call("agy_accounts", {})
@@ -54,14 +51,6 @@ class McpTest(unittest.TestCase):
         self.assertIn("Gemini 5 小时", text)
         self.assertIn("Claude 每周", text)
         self.assertIn("前 1 个，共 2", text)
-
-    def test_switch_preview_does_not_mutate(self):
-        before = copy.deepcopy(self.store)
-        text, err = self.call("agy_switch", {"account": "a2"})
-        self.assertFalse(err)
-        self.assertIn("confirm=true", text)
-        self.assertIn("a1@example.com", text)
-        self.assertEqual(self.store, before)          # 预览不写库
 
     def test_recommend_and_unknown_tool(self):
         text, err = self.call("agy_recommend", {})

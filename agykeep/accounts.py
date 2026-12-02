@@ -13,7 +13,6 @@ from datetime import datetime
 from pathlib import Path
 
 from . import conversations as mod_conversations
-from . import net as mod_net
 from . import quota_stats as mod_quota_stats
 from . import state as mod_state
 from . import util as mod_util
@@ -50,6 +49,11 @@ def _normalize_store(data: dict) -> dict:
             acct["tags"] = mod_quota_stats._clean_tags(acct.get("tags"))
             acct["group"] = mod_quota_stats._clean_group(acct.get("group"))
             acct["sort_order"] = mod_quota_stats._clean_sort_order(acct.get("sort_order"))
+            # v1.5.2 起资格预检已移除；旧版留下的结果可能过期，加载时丢弃，
+            # 避免 UI/选号把「上次不可用」当成当前状态。
+            for stale_key in ("agy_eligible", "agy_ineligible_code",
+                              "agy_ineligible_reason", "agy_checked_at"):
+                acct.pop(stale_key, None)
             fixed[aid] = acct
     data["accounts"] = fixed
     id_map = _sanitize_account_ids(data)
@@ -757,33 +761,28 @@ def import_store_payload(store: dict, payload: dict, *, mode: str = "merge",
 
 
 
-def fetch_userinfo(cred: dict, timeout: int = mod_state.HTTP_TIMEOUT) -> dict:
-    """用 access token 补 sub/name/picture（导入老凭据时没有 id_token，只有邮箱）。"""
-    token = (cred.get("token") or {}).get("access_token")
-    if not token:
-        return {}
-    try:
-        status, data = mod_net.http_json(
-            "https://www.googleapis.com/oauth2/v3/userinfo",
-            token=token, method="GET", timeout=timeout)
-        return data if status == 200 and isinstance(data, dict) and not data.get("_error") else {}
-    except Exception:
-        return {}
+def fetch_userinfo(cred: dict, timeout: int = 0) -> dict:
+    """兼容旧调用：不再请求 Google userinfo。
 
+    账号身份只从 agy 写下的凭据（id_token / id_token_email）离线解析；
+    需要头像/姓名时由用户自己维护，agykeep 不再代账号发 userinfo 请求。
+    """
+    return {}
 
 
 def enrich_identity(acct: dict) -> None:
-    if acct.get("sub") and acct.get("name"):
-        return
-    info = fetch_userinfo(acct.get("credential") or {})
-    if info.get("sub"):
-        acct["sub"] = info["sub"]
-    if info.get("email"):
-        acct["email"] = info["email"]
-    if info.get("name"):
-        acct["name"] = info["name"]
-    if info.get("picture"):
-        acct["picture"] = info["picture"]
+    """离线补全身份：只读凭据里已有的 id_token / 邮箱，不访问网络。"""
+    claims = account_claims(acct.get("credential") or {})
+    if claims.get("email") and not acct.get("email"):
+        acct["email"] = claims["email"]
+    if claims.get("sub") and not acct.get("sub"):
+        acct["sub"] = claims["sub"]
+    if claims.get("name") and not acct.get("name"):
+        acct["name"] = claims["name"]
+    if claims.get("picture") and not acct.get("picture"):
+        acct["picture"] = claims["picture"]
+    if not acct.get("email"):
+        acct["email"] = acct.get("id_token_email") or ""
 
 
 

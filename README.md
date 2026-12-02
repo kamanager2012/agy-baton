@@ -8,7 +8,7 @@
 [![CI](https://github.com/kamanager2012/agykeep/actions/workflows/ci.yml/badge.svg)](https://github.com/kamanager2012/agykeep/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests: 372](https://img.shields.io/badge/tests-372%20passing-brightgreen.svg)](#开发与测试)
+[![Tests: 327](https://img.shields.io/badge/tests-327%20passing-brightgreen.svg)](#开发与测试)
 [![Platform: Linux | macOS | WSL](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20WSL-informational.svg)](#兼容性与限制)
 
 [为什么安全](#为什么风险低) · [界面预览](#界面预览) · [快速开始](#快速开始) · [功能特性](#功能特性) · [常见问题](#常见问题) · [全部命令](#常用命令) · [English](README.en.md) · [更新日志](CHANGELOG.md)
@@ -16,12 +16,12 @@
 </div>
 
 多账号管理 [Antigravity CLI](https://antigravity.google)（`agy`）的本地工具。和「反代 / 中转」型方案不同，
-它**不碰模型请求**，只替换本机 agy 的登录凭据 —— 相当于把官方「退出 → 重新登录」这个动作自动化，
-再把切号和续接对话合成为一个动作，同时只读展示套餐额度与 token 用量。
+它**不碰模型请求**，只替换本机 agy 的登录凭据，再把切号和续接对话合成为一个动作；登录与额度查询都调用官方
+`agy`（`agy acp --login` / `agy -p /usage`），同时只读展示套餐额度与 token 用量。
 
 - **风险低**：不反代、不转发、不截获 agy 请求，只原子替换本地凭据文件（与手动换号等价）；无账号共享、无中转站。
-- **安全**：凭据只在本机与 Google OAuth 端点之间流动；无遥测、无云端；Web UI 仅回环 + 每进程会话令牌；文件 `0600`。
-- **省事**：切号即续接对话；额度、逐请求日志、token 用量只读展示；自动切号、MCP、并行实例、桌面窗口与 `380×540` 速切小窗。
+- **安全合规**：登录与额度都交给官方 `agy`（`agy acp --login` / `agy -p /usage`），不接触 Google 内部接口、不自建 OAuth、不自动化账号轮换；无遥测、无云端；Web UI 仅回环 + 每进程会话令牌；文件 `0600`。
+- **省事**：切号即续接对话；额度、逐请求日志、token 用量只读展示；MCP、并行实例、桌面窗口与 `380×540` 速切小窗。
 - **轻**：多文件 Python 包（纯标准库，无第三方运行时依赖），安装后是「一个启动器 + 一个应用目录」。
 - 非商业项目，CC BY-NC-SA 4.0，与 Google 无关联。
 
@@ -38,7 +38,7 @@
 </tr>
 <tr>
 <td align="center"><img src="docs/screenshots/zh/usage.png" alt="用量统计：趋势、模型占比、项目排行" width="430"><br>用量统计：趋势与模型占比</td>
-<td align="center"><img src="docs/screenshots/zh/settings.png" alt="设置：语言、自动切号、并行实例、备份与自检" width="430"><br>设置与运维</td>
+<td align="center"><img src="docs/screenshots/zh/settings.png" alt="设置：语言、官方 agy 登录与额度、并行实例、备份与自检" width="430"><br>设置与运维</td>
 </tr>
 <tr>
 <td colspan="2" align="center"><img src="docs/screenshots/zh/mini.png" alt="速切小窗：380×540 独立轻量弹窗，展示 Gemini/Claude 5H 余量并支持切到最优与重开会话" width="300"><br>速切小窗（<code>agykeep app --mini</code> / <code>380×540</code>）</td>
@@ -78,7 +78,7 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
 **边界也要说清楚**：多账号本身仍受 Google 服务条款与账号风控约束。本工具消除的是「代理 / 拦截 / 共享」
 引入的额外风险，把风险降到和手动换号同一量级，但不承诺账号一定不被风控。
 
-额度和用量都是**只读**的：额度来自 Google 的额度接口查询，用量来自 agy 本地会话日志与会话库，
+额度和用量都是**只读**的：额度由官方 `agy -p /usage` 在隔离 HOME 中查询，用量来自 agy 本地会话日志与会话库，
 只在本机解析展示，不上传、不回写服务端。
 
 ## 功能特性
@@ -86,21 +86,20 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
 | 能力 | 说明 |
 | --- | --- |
 | **切号 + 续接** | `use` 切号后直接 `exec agy --continue`，一个动作完成；`--restart` 可抢占旧窗口 |
-| **账号库** | 收录 / OAuth 添加 / 从 cc-switch、Antigravity-Manager 导入 / 分组标签 / 导出恢复 |
-| **额度与资格** | 5 小时 + 周额度池、模型级额度、重置倒计时、账号资格预检 |
+| **账号库** | 收录 / 官方 `agy acp --login` 添加 / 从 cc-switch、Antigravity-Manager 导入 / 分组标签 / 导出恢复 |
+| **额度与用量** | 官方 `agy -p /usage` 的 5 小时 + 周额度池、重置倒计时、逐请求账本与 token 用量 |
 | **账本与监控** | 逐请求日志、token 用量、成本估算、用量统计、单行状态 |
-| **自动化** | 自动切号策略、MCP 工具、并行实例、桌面客户端窗口 |
+| **集成** | MCP 工具、并行实例、桌面客户端窗口（均不涉及自动切号） |
 | **风险与安全** | 不反代 / 不共享 / 无遥测、回环监听 + 会话令牌、备份 / 回滚、中英双语 |
 
 - **一键切换**：CLI（`agykeep use`）、本地 Web UI 与桌面客户端窗口（卡片 / 列表双视图）。
 - **桌面客户端**：`agykeep app` 用浏览器 `--app` 模式开独立窗口（无地址栏、任务栏图标、Alt-Tab），
   `agykeep app --mini`（或页面右上角「速切小窗」）打开 `380×540` 轻量速切面板；
   `agykeep app --install` 按平台安装 macOS `~/Applications/agykeep.app`、Linux `.desktop`（含 Mini 快捷动作）或 WSL Windows 桌面/开始菜单快捷方式。
-- **账号库**：收录当前 agy 登录、浏览器 OAuth 新增、从 [cc-switch] / Antigravity-Manager 批量导入、
+- **账号库**：收录当前 agy 登录、用官方 `agy acp --login` 授权添加、从 [cc-switch] / Antigravity-Manager 批量导入、
   粘贴 JSON、完整导出/恢复；支持分组、标签、手动排序、Toolbar `⋯` / 表头点击排序与超过 12 个自动分页。
-- **额度监控**：5 小时 / 每周额度池（Gemini 与 Claude/GPT），模型级额度
-  （`fetchAvailableModels`）与重置倒计时。
-- **agy 资格预检**：被 Google 判定不可用（如地区限制）的账号会在 UI 标记；仍可 `--force` 切换。
+- **额度监控**：运行官方 `agy -p /usage`，只读展示 5 小时 / 每周额度池（Gemini 与 Claude/GPT）与重置倒计时。
+- **续期与重新登录**：token 由官方 agy 自己刷新；需要重新登录时提示你走官方 `agy acp --login`，本工具不代刷。
 - **用量账本**：从 agy 会话库 `gen_metadata` 逆向解析真实 token 用量（输入 / 输出 / 缓存 / 思考），
   成本按公开 API 单价估算。
 - **请求日志**：按 cc-switch 用量页的形态做的逐请求账本——顶部「请求日志 / 供应商 / 模型」三个页签，
@@ -114,10 +113,9 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
 - **重启会话选择器**：点「重启 agy 会话」先列出正在运行的 herdr / tmux / 裸终端会话（目录、推断的对话、
   pid），可只重启勾选的窗口；也能搜索历史会话，按 `agy --conversation <ID>` 在新窗口用当前账号续接，
   不用再赌 `agy -c` 会接哪一条。
-- **自动切号**：盯日志 429 或额度见底时自动切到更优账号，带冷却、连切上限、空闲保护、
-  周额度保留和多种选号策略。
+- **手动切号**：一键切到任意账号并续接对话；不提供自动轮换 / 后台盯额度切号（官方条款与 CLI 维护者明确禁止自动化账号轮换）。
 - **单行状态**：`agykeep statusline` 可接到 agy 的 statusLine。
-- **MCP**：给 Claude Code / Codex 之类的编排器提供查号、挑号、切号工具（不是代理）。
+- **MCP**：给 Claude Code / Codex 之类的编排器提供查号、推荐和额度查询工具；不提供切号工具（切号必须人工执行）。
 - **并行实例**：`agykeep run <账号>` + `agykeep profile` 用独立 `--gemini_dir`
   再跑一个账号，互不影响。
 - **运维**：`doctor` 自检、`backup` / `restore`（0600 tar.gz）、`/healthz`、审计日志、升级自动回滚；
@@ -128,6 +126,8 @@ Antigravity CLI 一次只登录**一个** Google 账号，凭据是本地文件
 ### 不做的事
 
 - **不做反向代理**（不转发、不截获 agy 的模型请求），避免触发风控与封号风险。
+- **不做自动账号轮换 / 后台切号**；只提供手动一键切换。
+- 不代调 Google 内部额度 / 资格接口，不伪造 User-Agent，不自建 OAuth。
 - 不修改 agy 二进制、不注入请求路径、不做 TTFT / payload 抓取。
 - 不上传任何数据；没有账号共享、没有中转站。
 
@@ -170,7 +170,7 @@ agykeep doctor && agykeep import
 ```bash
 agykeep doctor            # 环境自检（agy、凭据、日志、权限、锁）
 agykeep import            # 收录 agy 当前登录的账号
-agykeep add               # 浏览器 OAuth 添加第二个账号
+agykeep add               # 用官方 agy acp --login 添加第二个账号
 agykeep list              # 账号 + 额度
 agykeep use 2             # 切到第 2 个号，并在当前终端续接最近的对话
 ```
@@ -180,7 +180,7 @@ agykeep use 2             # 切到第 2 个号，并在当前终端续接最近�
 | 命令 | 说明 |
 | --- | --- |
 | `agykeep status` | 当前账号、额度、运行中的 agy 会话 |
-| `agykeep list` / `ls` | 账号列表（含额度、凭据倒计时、资格状态） |
+| `agykeep list` / `ls` | 账号列表（含额度、凭据倒计时、重新登录标记） |
 | `agykeep use <序号\|邮箱\|id>` | 一键切号 + 续接最近对话（交互终端默认如此） |
 | `agykeep use --best` | 按综合余量自动挑最优账号 |
 | `agykeep use 2 --conversation <ID>` | 切号并续接指定对话 |
@@ -189,10 +189,10 @@ agykeep use 2             # 切到第 2 个号，并在当前终端续接最近�
 | `agykeep use 2 --verify` | 切换后跑一次 `agy models` 验证 |
 | `agykeep conversations` | 列出本地对话（`conversation_summaries.db`） |
 | `agykeep conv [ID]` | 阅读某段对话内容 |
-| `agykeep refresh [账号]` | 离线续期 access token |
-| `agykeep quota` / `models` | 额度池 / 模型级额度 |
+| `agykeep refresh [账号]` | 通过官方 agy 跑一次 `/usage` 触发续期（不自行换 token） |
+| `agykeep quota` | 官方 `agy -p /usage` 的额度池（`models` 已停用） |
 | `agykeep usage --days 7` | token 账本（`--md` 导出 Markdown） |
-| `agykeep watch` | 盯日志自动切号（`--dry-run` 可演练） |
+| `agykeep watch` | 只读盯 agy 日志并提示，不自动切号 |
 | `agykeep statusline` | 单行状态（可接 agy statusLine） |
 | `agykeep app` / `app --mini` / `app --install` | 桌面独立窗口 / `380×540` 速切小窗 / 安装系统启动器（`.app` / `.desktop` / Windows 快捷方式） |
 | `agykeep service status\|install\|restart\|uninstall` | 跨平台管理 Web UI 后台服务（`systemd --user` 或 macOS `launchd`） |
@@ -200,7 +200,7 @@ agykeep use 2             # 切到第 2 个号，并在当前终端续接最近�
 | `agykeep mcp` | MCP stdio 服务（`--print-config` 打印客户端配置） |
 | `agykeep run <账号> -- <agy 参数>` | 用独立配置目录并行跑另一个账号 |
 | `agykeep profile list\|start\|stop\|clone-config` | 管理并行实例 |
-| `agykeep backup` / `restore <tar.gz> --force` | 备份 / 恢复账号库、登录流程与额度历史 |
+| `agykeep backup` / `restore <tar.gz> --force` | 备份 / 恢复账号库与额度历史 |
 | `agykeep import-am` / `import-ccswitch` | 从 AM / cc-switch 导入账号 |
 | `agykeep dedupe` / `remove` | 合并重复账号 / 删除账号 |
 | `agykeep doctor` | 全量自检 |
@@ -248,7 +248,7 @@ agykeep serve --open        # 或者只开浏览器标签页
 | 账号 | 分组 / 标签 / 筛选、卡片或列表、`⋯` 与点击表头排序、>12 自动分页、切换、详情（token 掩码，可展开/复制） |
 | 请求日志 | 逐请求账本（请求日志 / 供应商 / 模型三个页签）：时间 / 应用 / 供应商 / 模型 / 成本 / 新增输入 / 输出 / 缓存命中 / 缓存写入 / 命中率 / 速度 / 首字 / 总耗时 / 状态码；按模型、时间、状态码筛选，分页，点行看请求详情并回会话，列可开关 |
 | 用量统计 | 趋势、24 小时分布、模型占比、分模型吞吐、成本、项目排行、额度快照 |
-| 设置 | 通用 / 账号 / 高级 / 关于；语言、自动切号策略、并行实例、备份与自检 |
+| 设置 | 通用 / 账号 / 高级 / 关于；语言、官方 agy 登录与额度说明、并行实例、备份与自检 |
 
 页面右上角可切换明暗主题、中英文与「速切小窗」；检测到 agy 在跑时可一键「重启 agy 会话」。
 
@@ -262,17 +262,18 @@ agykeep service restart                              # 重启服务（或 instal
 # macOS LaunchAgent 日志：~/.config/agykeep/logs/ui.log
 ```
 
-## 自动切号
+## 为什么没有自动切号
 
-`agykeep watch`（或 Web UI 设置）在两种信号下触发：
+`agykeep` 明确**不提供**自动切号 / 账号轮换 / 后台盯额度切换：
 
-- agy 日志出现 429 / 额度耗尽错误；
-- 任一模型族的 5 小时额度低于阈值（`auto_switch_quota`，日志没等到 429 时兜底）。
+- Google 的 [Antigravity Terms](https://antigravity.google/terms) 禁止把 Antigravity OAuth 令牌用于第三方软件、
+  把服务改造成模型代理或共享/池化账号；
+- Antigravity CLI 维护者在 [antigravity-cli#1493](https://github.com/google/antigravity-cli/issues/1493)
+  中明确禁止自动化账号轮换和后台编排器；
+- 自动化轮换会把「手动换号」的风险升级为账号风控风险，和本项目「不反代、不共享、不带来额外风险」的边界冲突。
 
-触发后按策略（`best` / `priority` / `round_robin`）挑选候选；有 429 日志时按
-`Individual` / `Third-party` 识别 Gemini / Claude 族，优先选该族余量高的账号。
-切换受冷却时间、连切次数上限、空闲保护与目标账号周额度保留约束。所有动作写入审计日志；
-`--dry-run` 可先演练。
+因此 `agykeep watch` 只读 agy 日志并提示「哪个账号额度可能见底」，**不会**改任何凭据；切号必须由你在
+CLI / Web UI 里手动点击或执行 `agykeep use`。这是产品边界，不是遗漏。
 
 ## 数据与文件布局
 
@@ -307,7 +308,7 @@ agykeep service restart                              # 重启服务（或 instal
 ## 兼容性与限制
 
 - Linux、macOS 与 WSL；Python 3.9+（仅标准库，可选 Pillow 用于图标导出；macOS 由 CI `macos-latest` 与 mock 单测共同验证，真实 Mac 桌面 GUI 仍以实际环境为准）。
-- agy 版本会变：额度接口、日志格式、凭据结构都是逆向适配的，升级 agy 后请先跑 `agykeep doctor`。
+- agy 版本会变：`agy -p /usage` 的输出格式、日志格式、凭据结构都可能变化，升级 agy 后请先跑 `agykeep doctor`。
   单份会话文件解析失败时会跳过并计数（请求日志顶部提示、`doctor` 里的用量解析失败数），不会拖垮整页。
 - 系统钥匙串支持 macOS `security -i` 与 Linux `secret-tool`（均通过 stdin 传入，不暴露在 `argv`），可用 `AGYCRED=none` 关闭；WSL 下钥匙串不可用，agy 本身也会回退到文件凭据，不影响切号。
 - 已开着的 agy 进程不会热更新账号；需要即时生效请用 `--restart`。
@@ -319,7 +320,7 @@ agykeep service restart                              # 重启服务（或 instal
 | --- | --- |
 | `agykeep: command not found` | `~/.local/bin` 是否在 `PATH`；重跑 `./install.sh` |
 | 切号后新会话还是旧账号 | `agykeep list` 看「文件被改成 X」；`--restart` 抢占 |
-| 额度一直「未知 / 刷新中」 | `agykeep doctor` 看额度接口与网络；`agykeep refresh` 续期 |
+| 额度一直「未知」 | 点 Web UI 的刷新，或跑 `agykeep quota`；它会调用官方 `agy -p /usage`。仍失败时用 `agykeep refresh` 让官方 agy 续期 |
 | Web UI 打不开 / 401 | 服务是否在跑、端口是否 3799；重启后令牌失效需刷新页面 |
 | 请求日志为空 | `AGY_CONVERSATIONS_DIR` 是否正确；`<根>/brain/<会话>/.system_generated/logs/transcript_full.jsonl` 是否存在 |
 | 用量统计为空 | `AGY_CONVERSATIONS_DIR` 是否正确，或该账号还没有生成记录 |
@@ -332,9 +333,10 @@ agykeep service restart                              # 重启服务（或 instal
 **风险到底有多大？为什么说风险低？**
 
 因为它是「官方换号器」式的做法：不反代、不转发、不截获模型请求，唯一改变的是本机 agy 的凭据文件，
-下一个进程按正常启动流程读取它 —— 等同于你手动退出再重新登录。没有账号共享，也没有中转站，
-因此不会引入「代理特征 / 请求改写」这类额外风险。边界：多账号本身仍受 Google 服务条款与账号风控约束，
-本工具不承诺账号一定不被风控。详见[为什么风险低](#为什么风险低)。
+下一个进程按正常启动流程读取它 —— 等同于你手动退出再重新登录。登录和额度都由官方 agy 自己完成，
+没有账号共享，也没有中转站，因此不会引入「代理特征 / 请求改写」这类额外风险。边界：多账号本身仍受
+Google 服务条款与账号风控约束，自动化轮换尤其危险，所以本项目只提供手动切换，不承诺账号一定不被风控。
+详见[为什么风险低](#为什么风险低)与[为什么没有自动切号](#为什么没有自动切号)。
 
 **和 cc-switch / Antigravity-Manager 是什么关系？**
 
@@ -352,7 +354,7 @@ agykeep service restart                              # 重启服务（或 instal
 
 **会收集或上传数据吗？**
 
-不会。无遥测、无云端；凭据只在本机与 Google OAuth 端点之间流动；Web UI 只监听回环地址。
+不会。无遥测、无云端；凭据只在本机由官方 `agy` 使用，本工具不代发网络请求；Web UI 只监听回环地址。
 
 **请求日志里的成本和账号归属准吗？**
 
@@ -366,14 +368,14 @@ token / 延迟来自 agy 本地会话日志，成本按公开 API 单价估算�
 
 **agy 升级后额度 / 日志读不出来怎么办？**
 
-额度接口、日志和凭据格式都是逆向适配的：升级 agy 后先跑 `agykeep doctor`；单份会话文件解析失败会跳过并计数，
-不会拖垮整页，必要时等适配更新。
+额度、日志和凭据格式都跟随官方 `agy` 的输出变化：升级 agy 后先跑 `agykeep doctor`；单份会话文件解析失败会
+跳过并计数，不会拖垮整页。额度由 `agy -p /usage` 解析，若官方输出格式变化需要更新适配。
 
 ## 开发与测试
 
 ```bash
 ./check.sh        # 本地门禁：compileall + bash -n + Web JS node --check + ruff + unittest
-AGYCRED=none python3 -m unittest discover -s tests -v    # 单独跑测试（372 个）
+AGYCRED=none python3 -m unittest discover -s tests -v    # 单独跑测试（327 个）
 ```
 
 - 包结构：`agykeep/`（按职责拆分的 Python 模块 + `web/` 静态资源），启动器 `bin/agykeep`，测试在 `tests/`。
@@ -391,7 +393,7 @@ AGYCRED=none python3 -m unittest discover -s tests -v    # 单独跑测试（372
 | [SECURITY.md](SECURITY.md) · [SECURITY.en.md](SECURITY.en.md) | 安全模型与漏洞报告（中文 / English） |
 | [CHANGELOG.md](CHANGELOG.md) | 版本历史 |
 | [docs/](docs/README.md) | 设计、审计与截图索引 |
-| [docs/design/](docs/design/) | 逆向记录：凭据、额度接口、竞品对比 |
+| [docs/design/](docs/design/) | 历史设计记录：凭据、早期接口研究、竞品对比（含已移除能力） |
 | [tools/](tools/) | 演示数据与截图生成工具 |
 | [docs/audit/](docs/audit/) | 生产级审计报告 |
 | [NOTICE.md](NOTICE.md) | 第三方来源与许可边界 |

@@ -32,9 +32,9 @@ nothing. The boundaries below are both design constraints and the basis for seve
 
 ## Defense in depth
 
-- OAuth callback HTML is escaped and CSP-protected; manual callback paste requires a matching `state`.
+- Login only starts the official `agy acp --login`: no local OAuth callback listener and no code exchange; the authorization code is passed through to official agy, the temporary HOME is `0700`, credentials are `0600`, and it is removed afterwards.
 - tmux pane/session names are validated and launch arguments are `shlex.quote`d.
-- Token/quota Google API calls are restricted to Google HTTPS hosts with a response-size cap and 3xx redirects refused; the update check separately calls `api.github.com`. `/proc` scans are UID-scoped.
+- No Google API requests are made directly; quota comes from official `agy -p /usage` in an isolated HOME. Only the update check calls `api.github.com`; the local `/api` enforces the session token / Host / Origin and request-size limits; `/proc` scans are UID-scoped.
 - Cache, quota cache, `accounts.json.bak`, and live-credential backups are tightened to `0600`; `/api` supports HEAD and rejects malformed `Content-Length`.
 
 ## Reporting a vulnerability

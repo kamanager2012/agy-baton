@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:  # 仅为类型注解，运行时避免与会 oauth 循环导入
     from .oauth import LoginFlow
 
-import base64
 import os
 import re
 import sys
@@ -18,7 +17,7 @@ import time
 
 from pathlib import Path
 
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 
 STARTED_AT = time.time()
 
@@ -39,9 +38,9 @@ CLI_EN = {
     "注意:": "Warning:", "个 agy 进程在跑，切号只影响之后新开的会话": "agy processes are running; switching affects only new sessions",
     "账号库是空的。运行 `agykeep import` 收录当前登录，或 `agykeep add` 添加新账号。":
         "The account library is empty. Run `agykeep import` to capture the current login or `agykeep add` to add an account.",
-    "不可用": "Unavailable", "agy不可用": "agy unavailable", "需重新登录": "Re-login required",
+    "不可用": "Unavailable", "需重新登录": "Re-login required",
     "使用中": "In use", "已过期": "Expired", "缓存": "Cached", "不可用:": "Unavailable:",
-    "agy 资格:": "agy eligibility:", "切换: agykeep use <序号|邮箱>      界面: agykeep serve --open":
+    "切换: agykeep use <序号|邮箱>      界面: agykeep serve --open":
         "Switch: agykeep use <index|email>      UI: agykeep serve --open",
     "写入:": "Written to:", "核对:": "Verification:", "凭据一致": "Credentials match",
     "凭据不一致，请重试或重新授权": "Credentials mismatch; retry or re-authorize",
@@ -54,8 +53,8 @@ CLI_EN = {
     "tmux 会话原窗口续接重启；裸终端在原窗口退出后跑 `agy -c`，同窗口同对话":
         "tmux sessions restart and resume in place; for bare terminals, exit and run `agy -c` in the same window",
     "agy 新开一个会话即生效。": "The new account takes effect in a new agy session.",
-    "未选择账号": "No account selected", "今日": "Today", "切号开": "Auto-switch on",
-    "切号关": "Auto-switch off", "刚刚": "Just now",
+    "未选择账号": "No account selected", "今日": "Today", "手动切号": "Manual switch",
+    "刚刚": "Just now",
     "分钟": "m", "小时": "h", "分": "m", "天": "d", "分钟前": "m ago",
     "小时前": "h ago", "天前": "d ago", "已刷新": "Refreshed",
     "分钟后刷新": "m until refresh", "小时后刷新": "h until refresh", "天后刷新": "d until refresh",
@@ -64,11 +63,11 @@ CLI_EN = {
     "一键切到第": "Switch directly to #", "看账号 + 额度": "Show accounts + quotas",
     "打开一键切换界面": "Open the switcher UI", "启动一键切换 Web UI": "Start the switcher Web UI",
     "一键切号": "Switch account", "一键切换账号": "Switch account", "切换账号": "Switch account", "个": "",
-    "浏览器 OAuth 添加账号": "Add an account with browser OAuth", "收录 agy 当前登录": "Capture current agy login",
-    "离线续期 refresh_token": "Refresh credentials offline", "单独查额度/套餐": "Fetch quota/plan",
-    "查模型级额度": "Fetch model quotas", "删除账号": "Delete account", "启动后台 UI": "Start background UI",
+    "官方 agy 登录添加账号": "Add an account via official agy login", "收录 agy 当前登录": "Capture current agy login",
+    "通过官方 agy 续期": "Refresh via official agy", "单独查额度/套餐": "Fetch quota/plan",
+    "查模型级额度（已停用）": "Fetch model quotas (retired)", "删除账号": "Delete account", "启动后台 UI": "Start background UI",
     "环境自检": "Environment check", "读取本地对话": "Read a local conversation",
-    "列出本地对话": "List local conversations", "定时盯额度并自动切号": "Watch quota and auto-switch",
+    "列出本地对话": "List local conversations", "只读盯额度日志（不切号）": "Watch quota logs read-only (no switching)",
     "MCP stdio 服务": "MCP stdio server", "管理并行 agy 实例": "Manage parallel agy instances",
     "用私有 --gemini_dir 并行运行另一个账号": "Run another account in an isolated --gemini_dir",
     "在 tmux 里启动 agy": "Start agy inside tmux", "显示单行状态": "Show one-line status",
@@ -119,10 +118,9 @@ CLI_EN = {
     "不写则全部续期": "Refresh all if omitted", "真实 token 账本（解析 agy 会话库）": "Real token ledger (parses agy conversation stores)",
     "统计天数（默认 7）": "Number of days (default 7)", "跳过缓存重新扫描": "Rescan without cache",
     "导出 Markdown（不写路径则输出到 stdout）": "Export Markdown (stdout if no path)",
-    "查模型级额度（fetchAvailableModels 的 quotaInfo）": "Fetch model quotas (fetchAvailableModels quotaInfo)",
     "账号邮箱（缺省用当前账号）": "Account email (current account if omitted)", "查额度 / 套餐": "Fetch quota / plan",
     "用 120 秒缓存": "Use the 120-second cache", "显示已用占比（默认剩余）": "Show used percentage (remaining by default)",
-    "输出服务端原始响应（排查新档位/字段变化）": "Output raw server response (for new tiers/field changes)",
+    "输出官方 agy 原始输出（排查格式变化）": "Output raw official agy output (for format changes)",
     "从 Antigravity-Manager（agy manager）导入账号": "Import accounts from Antigravity-Manager (agy manager)",
     "导入全部账号": "Import all accounts", "只导入指定邮箱，可重复": "Import only the specified email; repeatable",
     "Antigravity-Manager 数据目录（默认 ~/.antigravity_tools）": "Antigravity-Manager data directory (default ~/.antigravity_tools)",
@@ -230,36 +228,9 @@ IDE_TOKEN = GEMINI_DIR / "jetski-standalone-oauth-token"
 
 SHARED_CONFIG = GEMINI_DIR / "config"
 
-CLIENT_ID = "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com"
-
-CLIENT_SECRET = base64.b64decode(
-    "R09DU1BYLUs1OEZXUjQ4NkxkTEoxbUxCOHNYQzR6NnFEQWY=").decode()
-
-SCOPES = [
-    "openid",
-    "https://www.googleapis.com/auth/cloud-platform",
-    "https://www.googleapis.com/auth/userinfo.email",
-    "https://www.googleapis.com/auth/userinfo.profile",
-    "https://www.googleapis.com/auth/cclog",
-    "https://www.googleapis.com/auth/experimentsandconfigs",
-    "https://www.googleapis.com/auth/aicode",
-]
-
-AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
-
-TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
-
-API_BASE = "https://daily-cloudcode-pa.googleapis.com/v1internal"
-
-CALLBACK_PATH = "/oauth-callback"
-
 HTTP_TIMEOUT = 25
 
 MAX_BODY_BYTES = 1 << 20         # 单次 API 请求体上限（本地管理面，没有大上传场景）
-
-REFRESH_TIMEOUT = 12            # 续期单独超时：别让 25s 的通用值把全局锁/界面拖住
-
-REFRESH_MARGIN = 180          # access token 剩余少于此秒数就先续期
 
 QUOTA_TTL = 120               # 额度缓存秒数
 
@@ -431,12 +402,7 @@ _LAST_SNAP: dict[str, float] = {}
 
 DEFAULT_SETTINGS = {
     "keyring": True, "full_sync": False, "restart_after_switch": False,
-    "notify": True, "auto_switch": False, "auto_switch_quota": True,
-    "language": "zh",
-    "auto_switch_threshold": 0.0, "auto_switch_cooldown": 600,
-    "auto_switch_max_hops": 3, "auto_switch_strategy": "best",
-    "auto_switch_idle_only": True, "auto_switch_idle_seconds": 120,
-    "auto_switch_reserve": 0.0,
+    "notify": True, "language": "zh",
 }
 
 SCORE_BUCKETS_GEMINI = ("gemini-5h", "gemini-weekly")
@@ -446,21 +412,10 @@ SCORE_BUCKETS_CLAUDE = ("3p-5h", "3p-weekly")
 _SETTING_LABELS_ZH = {
     "keyring": "同步写入系统钥匙串", "full_sync": "同时写 IDE 兼容凭据",
     "restart_after_switch": "切换后自动结束旧会话", "notify": "系统通知",
-    "auto_switch": "额度耗尽自动切号", "auto_switch_quota": "额度阈值触发",
     "language": "界面语言",
-    "auto_switch_threshold": "触发阈值", "auto_switch_cooldown": "冷却时间",
-    "auto_switch_max_hops": "连续切换上限", "auto_switch_strategy": "选号策略",
-    "auto_switch_idle_only": "仅空闲时切换", "auto_switch_idle_seconds": "空闲判定窗口",
-    "auto_switch_reserve": "周额度保留",
 }
 
 _SETTING_RULES_ZH = {
-    "auto_switch_threshold": "需要 0–50% 之间的数字（例如 5 表示 5%）",
-    "auto_switch_reserve": "需要 0–50% 之间的数字（例如 10 表示保留 10%）",
-    "auto_switch_cooldown": "需要 30–7200 之间的整数秒",
-    "auto_switch_max_hops": "需要 1–20 之间的整数",
-    "auto_switch_idle_seconds": "需要 10–1800 之间的整数秒",
-    "auto_switch_strategy": "只能是 best / priority / round_robin",
     "language": "只能是 zh 或 en",
 }
 

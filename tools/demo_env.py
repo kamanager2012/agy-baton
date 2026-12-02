@@ -100,11 +100,7 @@ def build_store():
         }
     return {"version": 1, "active": "a1", "accounts": accounts,
             "settings": {"keyring": False, "full_sync": False, "restart_after_switch": False,
-                         "notify": False, "auto_switch": False, "auto_switch_quota": False,
-                         "language": "zh", "auto_switch_strategy": "best",
-                         "auto_switch_threshold": 0.0, "auto_switch_cooldown": 600,
-                         "auto_switch_max_hops": 3, "auto_switch_idle_only": True,
-                         "auto_switch_idle_seconds": 120, "auto_switch_reserve": 0.0},
+                         "notify": False, "language": "zh"},
             "last_switch": {"ts": NOW_TS - 7200, "email": "alice.chen@example.com"}}
 
 
@@ -210,7 +206,7 @@ def gen_step_meta(step: int, ref: int, start: float, end: float, persist: float)
 
 
 CONV_TITLES = [
-    ("11111111-1111-4111-8111-111111111111", "Reverse-engineering the agy quota API"),
+    ("11111111-1111-4111-8111-111111111111", "Refactor the account switcher dashboard"),
     ("22222222-2222-4222-8222-222222222222", "Fix WSL cross-drive workspace matching"),
     ("33333333-3333-4333-8333-333333333333", "Design the account switcher UI"),
     ("44444444-4444-4444-8444-444444444444", "Token usage ledger prototype"),

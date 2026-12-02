@@ -1,5 +1,9 @@
 # 发布物料 / Launch kit
 
+> **归档说明**：本文件是 `v1.5.1` 及更早的发布文案，其中「自动切号 / 账号轮换」能力已在 `v1.5.2` 合规改造中移除；
+> 登录与额度改为委托官方 `agy acp --login` / `agy -p /usage`。当前产品边界以仓库根目录 README 与 CHANGELOG 为准。
+
+
 当前公开正式版：**v1.5.1**（[Latest Release](https://github.com/kamanager2012/agykeep/releases/latest) · [v1.5.1](https://github.com/kamanager2012/agykeep/releases/tag/v1.5.1)）。
 
 - 公告（按语言分文档）：[announcement.md](announcement.md) · [announcement.en.md](announcement.en.md)

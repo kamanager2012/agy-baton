@@ -5,6 +5,32 @@ agykeep（原 agy-baton / agy-switch）自 0.24.x 起的版本记录（新版本
 Version history of agykeep (formerly agy-baton / agy-switch). Newest first. Historical narrative (reverse-engineering notes and
 early UI work) is preserved in [`docs/archive/readme-legacy-2026-11.md`](docs/archive/readme-legacy-2026-11.md).
 
+### 1.5.2（合规改造：登录/额度委托官方 agy，移除自动切号）
+
+> **版本说明**：这是合规与安全边界修复版本，按 patch 发布。账号库、手动切号、备份/导入和既有 CLI 用法保持兼容；
+> 自动切号、浏览器自建 OAuth、直接调用 Google 内部额度/资格接口等能力被移除。升级不需要迁移账号库。
+
+- **背景**：官方 [Antigravity Terms](https://antigravity.google/terms) 禁止把 Antigravity OAuth 令牌用于第三方软件、
+  把服务改造成原始模型代理、或共享/池化账号；官方 FAQ 允许 `agy -p` headless 用法；Antigravity CLI 维护者在
+  [antigravity-cli#1493](https://github.com/google/antigravity-cli/issues/1493) 明确禁止自动账号轮换和后台编排器。
+  因此这一版把「登录」「续期」「额度」全部交回官方 agy。
+- **登录改为官方流程**：`agykeep add` / Web UI「登录新账号」改为启动 `agy acp --login`，把官方打印的授权链接交给用户，
+  用户粘贴授权码或落地页完整 URL 后由官方 agy 完成兑换；删除自建 OAuth client、PKCE、本机回调服务和浏览器自动登录。
+- **额度/续期改为官方流程**：`agykeep quota`、`agykeep refresh`、`agykeep doctor --quota` 在隔离 HOME 中运行
+  `agy -p /usage`，解析官方 TSV 输出并把 agy 自己续期后的 token 合并回账号库；删除 `daily-cloudcode-pa` /
+  `v1internal:*` / userinfo / 伪造 `antigravity/cli/<ver>` User-Agent 等直连 Google 内部接口的代码。
+- **移除自动切号/账号轮换**：删除 `auto_switch_react`、日志 429 自动切换、额度阈值后台切换、watch 守夜线程、
+  `profiles` 预热刷新以及 Web UI 的自动切号设置项；`agykeep watch` 只读日志并提示，`agykeep doctor` 明确显示
+  「自动切号 已移除」；CLI 移除 `watch --cooldown/--max-hops/--refresh/--dry-run` 等自动切换参数。
+- **MCP 不再提供切号工具**：保留查号 / 推荐 / 额度 / 用量查询，删除 `agy_switch`，切号只能由人工在 CLI/Web UI 执行。
+- **旧资格预检移除**：去掉 Web UI「检测资格」入口与基于内部接口的资格标记；旧账号库 / 额度缓存里的 `agy_eligible*` 字段在加载时丢弃，是否可用以官方 agy 实际运行结果为准。
+- **保留**：多账号库、手动一键 `use`、`--best` 人工触发挑选、每账号官方额度、切号续接、备份/恢复、导入、
+  并行实例、MCP 查询、Web UI 与桌面窗口；不改变「只换本机登录态、不反代、不共享」的产品边界。
+- **兼容性**：旧账号库里的 `auto_switch*` 设置会被忽略，不再产生任何切换行为；旧版 `login_flows.json` 会被清理；
+  已保存的额度缓存/用量数据可继续读取。**升级后不会自动切换账号，也不会在后台请求 Google。**
+- **验证范围**：`./check.sh` 全量门禁（327 项测试，含官方 `/usage` 解析、登录流程、合规静态边界、切号/状态/备份回归）；
+  隔离 HOME 下真实 `agy acp --login` 与 `agy -p /usage` 冒烟；本机升级与服务健康检查见发布记录。
+
 ### 1.5.1（品牌定名 `agykeep`、双旧名无感迁移）
 
 > **版本说明**：这是兼容性修复/品牌迁移版本，按 patch 发布，功能没有变化。

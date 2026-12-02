@@ -12,7 +12,6 @@ import sqlite3
 import subprocess
 import time
 import urllib.parse
-import urllib.request
 from pathlib import Path
 
 from . import accounts as mod_accounts
@@ -684,7 +683,7 @@ def restart_agy_sessions(grace: float = 3.0, conversation: str = "",
             failed.append({"kind": "tmux", "pane": pane, "pid": pid,
                            "error": "tmux respawn failed"})
     if not kill_bare or (selected is not None and not targeted_bare):
-        # 自动切号只动 tmux/herdr 里的会话；裸终端里正在跑的 agy 不替用户杀
+        # 手动切换只动 tmux/herdr 里的会话；裸终端里正在跑的 agy 不替用户杀
         return {"killed": 0, "respawned": respawned, "terminal": {}, "failed": failed,
                 "total": len(agy_pids()) + len(respawned), "targeted": selected is not None}
     # 关键：已经在 herdr/tmux 里处理过的 pid 不再当作裸终端。

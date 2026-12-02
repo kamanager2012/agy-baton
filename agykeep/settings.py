@@ -17,25 +17,6 @@ def friendly_setting_error(key: str) -> str:
 
 
 def _coerce_setting(key: str, value):
-    if key in ("auto_switch_threshold", "auto_switch_reserve"):
-        number = float(value)
-        if not 0 <= number <= 0.5:
-            raise ValueError(key + " 必须在 0–50% 之间")
-        return round(number, 4)
-    if key in ("auto_switch_cooldown", "auto_switch_max_hops", "auto_switch_idle_seconds"):
-        number = int(value)
-        limits = {"auto_switch_cooldown": (30, 7200),
-                  "auto_switch_max_hops": (1, 20),
-                  "auto_switch_idle_seconds": (10, 1800)}
-        low, high = limits[key]
-        if not low <= number <= high:
-            raise ValueError(key + " 超出允许范围")
-        return number
-    if key == "auto_switch_strategy":
-        choice = str(value)
-        if choice not in ("best", "priority", "round_robin"):
-            raise ValueError("未知自动切号策略")
-        return choice
     if key == "language":
         choice = str(value)
         if choice not in ("zh", "en"):

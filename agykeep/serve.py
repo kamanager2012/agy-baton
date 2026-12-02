@@ -14,7 +14,6 @@ from . import server as mod_server
 from . import state as mod_state
 from . import usage_events as mod_usage_events
 from . import usage_hours as mod_usage_hours
-from . import watch as mod_watch
 
 
 
@@ -52,7 +51,6 @@ def serve(port: int = 3799, open_browser: bool = False, host: str = "127.0.0.1")
     mod_oauth._load_login_flows()
     if open_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
-    threading.Thread(target=mod_watch._serve_watch_loop, name="agy-watch", daemon=True).start()
     # 预热常用日期范围，避免第一次切换时重复扫描会话库
     threading.Thread(target=_prewarm_usage_cache, name="agy-usage-warm", daemon=True).start()
     try:

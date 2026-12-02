@@ -5,7 +5,6 @@ import re
 import time
 from pathlib import Path
 
-from . import net as mod_net
 from . import quota as mod_quota
 from . import state as mod_state
 from . import util as mod_util
@@ -275,34 +274,12 @@ def calls_payload(days: int = 7, limit: int = 200, account: str = "", kind: str 
 
 
 def agy_available_models(store: dict, acct: dict) -> dict:
-    """抓取 v1internal:fetchAvailableModels 的模型级额度（每个模型的 quotaInfo）。
+    """模型级额度已不再由 agykeep 直接请求。
 
-    这是分组额度（retrieveUserQuotaSummary）之外的第二个数据源：
-    - 返回每个模型的 remainingFraction / resetTime；
-    - 无 quotaInfo 的模型表示该账号没有对应权限（例如 Pro 号上的 claude 模型）；
-    - 同一额度池的模型会共享相同的 remainingFraction，可据此聚合成「池」。
-    注意：AM 的 demote_model_scoped_quota 会把这层数据降权/隐藏，说明它不适合
-    作为主视图，只适合作为补充细节。
+    旧实现调用 `v1internal:fetchAvailableModels`（Google 内部接口），属于
+    Terms 明确禁止的「在第三方软件里直接使用 Antigravity 凭据」。官方 agy
+    的 `/usage` 只提供分组额度，因此这个命令保留为明确的「不支持」提示。
     """
-    cred = mod_quota.ensure_fresh(store, acct)
-    token = cred["token"]["access_token"]
-    status, data = mod_net.http_json(mod_state.API_BASE + ":fetchAvailableModels", {}, token=token,
-                             ua=mod_quota.user_agent())
-    if status != 200 or not isinstance(data, dict):
-        return {"ok": False, "error": f"HTTP {status}"}
-    rows = []
-    for mid, info in (data.get("models") or {}).items():
-        qi = (info or {}).get("quotaInfo") or {}
-        frac = qi.get("remainingFraction")
-        rows.append({
-            "model": mid,
-            "label": mod_quota.model_label(mid),
-            "remaining": frac,
-            "used": round(1 - frac, 4) if isinstance(frac, (int, float)) else None,
-            "reset": qi.get("resetTime"),
-            "provider": (info or {}).get("modelProvider"),
-            "max_tokens": (info or {}).get("maxTokens"),
-            "tag": (info or {}).get("tagTitle"),
-        })
-    rows.sort(key=lambda r: (r["remaining"] is None, r["remaining"] if r["remaining"] is not None else 9))
-    return {"ok": True, "count": len(rows), "rows": rows}
+    return {"ok": False,
+            "error": "已移除直接调用 Google 内部模型额度接口；请使用 `agykeep quota`（官方 agy -p /usage）",
+            "rows": []}

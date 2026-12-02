@@ -139,20 +139,6 @@ async function switchTo(id, btn, resume, restart) {
     if (btn) btn.disabled = false;
   }
 }
-async function checkEligibility(btn) {
-  if (btn) btn.disabled = true;
-  try {
-    const r = await postJSON('/api/eligibility/check', {});
-    let msg = '已检测 ' + (r.checked || 0) + ' 个账号';
-    const blocked = r.blocked || [];
-    if (blocked.length) msg += '；agy 不可用：' + blocked.map(b => b.email).join('、');
-    else msg += '，全部 agy 可调度';
-    if ((r.failed || []).length) msg += '；失败 ' + r.failed.length + ' 个：' + r.failed.join('、');
-    toast(msg, blocked.length > 0);
-    await refreshState();
-  } catch (e) { toast('检测资格失败：' + e.message, true); }
-  if (btn) btn.disabled = false;
-}
 let RP_STATE = null;
 
 async function restartAgy(btn) { return openRestartPicker(btn); }
@@ -364,7 +350,7 @@ async function startAddFlow() {
   try {
     const r = await postJSON('/api/add/start', {});
     showModal('<h3>登录新账号<button class="close" onclick="closeModal()">关闭</button></h3>' +
-      '<p class="muted" style="font-size:12.5px">在浏览器里完成 Google 授权，成功后自动导入。</p>' +
+      '<p class="muted" style="font-size:12.5px">由官方 <span class="mono">agy acp --login</span> 完成登录；agykeep 不接触 OAuth 密钥。在浏览器里完成 Google 授权后，把 agy 提示的授权码或回调地址粘贴到下面。</p>' +
       '<input class="urlbox mono" readonly spellcheck="false" autocomplete="off" onclick="this.select()"' +
         ' title="点一下全选；地址很长，请用「复制链接」而不是拖选，避免把换行一起复制走" value="' + esc(r.auth_url) + '">' +
       '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
@@ -375,9 +361,8 @@ async function startAddFlow() {
       '<p class="muted" style="font-size:12px;margin-top:10px">等待授权中…（最多 10 分钟）</p>' +
       '<div id="cbHint" class="muted" style="font-size:12px;margin-top:8px;display:none"></div>' +
       '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">' +
-        '<div class="muted" style="font-size:12px;margin-bottom:6px">浏览器回调没有自动完成？（例如地址栏停在 ' +
-          '<span class="mono">127.0.0.1:端口/oauth-callback...</span>）把整条地址粘贴到这里，手动完成登录：</div>' +
-        '<input id="cbUrl" class="ta" style="min-height:38px;height:38px" placeholder="http://127.0.0.1:xxxxx/oauth-callback?state=...&code=...">' +
+        '<div class="muted" style="font-size:12px;margin-bottom:6px">把官方 agy 的提示内容粘贴回来：授权码，或 <span class="mono">antigravity.google/oauth-callback?code=...</span> 整条地址。</div>' +
+        '<input id="cbUrl" class="ta" style="min-height:38px;height:38px" placeholder="授权码，或 https://antigravity.google/oauth-callback?code=...">' +
         '<div style="margin-top:8px"><button class="primary" data-flow="' + esc(r.flow_id) + '" onclick="completeAddFlow(this.dataset.flow)">粘贴完成登录</button></div>' +
       '</div>');
     pollAdd(r.flow_id);
@@ -474,7 +459,7 @@ function pollAdd(flow) {
         if (hint) {
           hint.style.display = 'block';
           hint.style.color = 'var(--amber)';
-          hint.textContent = '自动登录未完成：' + (r.error || '') + '。可以重新登录，或把地址栏里的回调地址粘贴到下方手动完成。';
+          hint.textContent = '官方 agy 登录未完成：' + (r.error || '') + '。可以重新登录，或把授权码/回调地址粘贴到下方。';
         } else {
           closeModal();
           toast('登录失败：' + (r.error || ''), true);
@@ -483,7 +468,7 @@ function pollAdd(flow) {
         const hint = $('#cbHint');
         if (hint) {
           hint.style.display = 'block';
-          hint.textContent = '暂时没收到浏览器回调（服务重启过或浏览器没回来）。可以继续等，或把地址栏里的回调地址粘贴到下方手动完成。';
+          hint.textContent = '官方 agy 还在等待授权；如果浏览器已显示成功，请把授权码或回调地址粘贴到下方。';
         }
       } else if (tries > 400) { clearInterval(timer); }
     } catch (e) {
@@ -496,12 +481,16 @@ function pollAdd(flow) {
 async function completeAddFlow(flow) {
   const el = $('#cbUrl');
   const url = ((el && el.value) || '').trim();
-  if (!url) { toast('先把浏览器地址栏里的回调 URL 粘贴进来', true); return; }
+  if (!url) { toast('先粘贴授权码，或登录成功后的完整回调地址', true); return; }
   try {
-    const r = await postJSON('/api/add/complete', { flow, url });
-    closeModal();
-    toast('已添加 ' + (r.email || '账号'));
-    await refreshState(true);
-  } catch (e) { toast('完成登录失败：' + e.message, true); }
+    await postJSON('/api/add/complete', { flow, url });
+  } catch (e) { toast('提交授权失败：' + e.message, true); return; }
+  const hint = $('#cbHint');
+  if (hint) {
+    hint.style.display = 'block';
+    hint.style.color = 'var(--muted)';
+    hint.textContent = '已把授权码交给官方 agy，等待登录完成…（不要关闭此窗口）';
+  }
+  // startAddFlow 已经启动 pollAdd；这里不再重复开一个轮询。
 }
 

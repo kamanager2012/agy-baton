@@ -1,3 +1,6 @@
+
+> **Archive note**: this document is release copy from `v1.5.1` and earlier. Automated account rotation / auto-switch was removed in the `v1.5.2` compliance change; login and quota are now delegated to the official `agy acp --login` / `agy -p /usage`. The README and CHANGELOG at the repository root are authoritative.
+
 [中文](https://github.com/kamanager2012/agykeep/blob/master/docs/launch/announcement.md) | [English](https://github.com/kamanager2012/agykeep/blob/master/docs/launch/announcement.en.md)
 
 # agykeep v1.5.1 — a safe, no-proxy account keeper for Antigravity CLI

@@ -1,5 +1,7 @@
 # Antigravity Tools v5.0.4 逆向取证（REA）与「切号 + 用量」精简版实现
 
+
+> **合规说明（v1.5.2）**：本文档是历史设计/审计记录，可能描述已被移除的自建 OAuth、Google 内部额度接口或自动切号；当前产品只通过官方 `agy acp --login` / `agy -p /usage`，不反代、不自动化账号轮换。以根目录 README / CHANGELOG 为准。
 > 许可说明：Antigravity-Manager 以 **CC BY-NC-SA 4.0** 发布。本精简版为个人内部使用，
 > 借鉴其界面设计模式（StatsCard / AccountDonutGauge / QuotaItem / GroupQuotaCard / BestAccounts）并注明出处；
 > 若对外分发 agy-switch，需同样以 CC BY-NC-SA 4.0 并保留署名。

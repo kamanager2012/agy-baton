@@ -64,20 +64,20 @@ class QuotaViewTest(unittest.TestCase):
         self.assertEqual(self.quota_all_calls, [])
         self.assertEqual(payload["accounts"][0]["quota"]["plan"], "pro")
 
-    def test_stale_cache_returns_old_value_and_refreshes_in_background(self):
+    def test_stale_cache_is_served_without_background_refresh(self):
         stale = {"plan": "pro", "groups": [], "models": [], "_ts": agy.now() - agy.QUOTA_TTL - 5}
         agy._quota_cache["a1"] = dict(stale)
         agy._quota_cache["a2"] = dict(stale)
         payload = agy.state_payload(self.store)
-        self.assertTrue(payload["quota_pending"])
-        self.assertEqual(len(self.refreshed), 1)
-        self.assertEqual(self.quota_all_calls, [])          # 请求线程不发网络请求
+        self.assertFalse(payload["quota_pending"])
+        self.assertEqual(self.refreshed, [])
+        self.assertEqual(self.quota_all_calls, [])          # 只有用户显式刷新才跑官方 agy
         self.assertEqual(payload["accounts"][0]["quota"]["plan"], "pro")
 
-    def test_empty_cache_is_pending_but_not_blocking(self):
+    def test_empty_cache_is_not_refreshed_automatically(self):
         payload = agy.state_payload(self.store)
-        self.assertTrue(payload["quota_pending"])
-        self.assertEqual(len(self.refreshed), 1)
+        self.assertFalse(payload["quota_pending"])
+        self.assertEqual(self.refreshed, [])
         self.assertEqual(self.quota_all_calls, [])
         self.assertEqual(payload["accounts"][0]["quota"], {})
 

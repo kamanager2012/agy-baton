@@ -1,5 +1,9 @@
 # 社区与 X 发布文案（中文）
 
+> **归档说明**：本文件是 `v1.5.1` 及更早的发布文案，其中「自动切号 / 账号轮换」能力已在 `v1.5.2` 合规改造中移除；
+> 登录与额度改为委托官方 `agy acp --login` / `agy -p /usage`。当前产品边界以仓库根目录 README 与 CHANGELOG 为准。
+
+
 配套发布页：<https://github.com/kamanager2012/agykeep/releases/latest>（当前 **v1.5.1**）
 配图目录：`docs/launch/social-preview.png` 及 `docs/screenshots/zh/*.png`（均使用合成数据，发布前无需再脱敏）。
 

@@ -49,10 +49,10 @@ class LocalizationTest(unittest.TestCase):
         text = agy.statusline_text({
             "active": True, "email": "user@example.com",
             "bucket": {"label": "5h", "remaining": 50},
-            "today_tokens": 1000, "today_cost": 1.25, "auto_switch": True,
+            "today_tokens": 1000, "today_cost": 1.25,
         })
         self.assertIn("Today 1.0k tok", text)
-        self.assertIn("Auto-switch on", text)
+        self.assertIn("Manual switch", text)
 
     def test_language_setting_validation(self):
         self.assertEqual(agy.load_settings({"settings": {"language": "en"}})["language"], "en")

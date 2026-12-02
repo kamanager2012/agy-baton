@@ -6,8 +6,6 @@ function renderSettings() {
   const st = STATE.data;
   if (!st) return;
   const cfg = st.settings || {};
-  // 额度阈值触发是「额度耗尽自动切号」的附加条件：总开关关闭时该开关不生效。
-  const quotaInert = !!cfg.auto_switch_quota && !cfg.auto_switch;
   const live = st.live || {};
   const daemon = st.daemon || {};
   const row = (title, desc, ctrl) =>
@@ -35,7 +33,7 @@ function renderSettings() {
         row('调用日志', '解析自 agy 运行日志', UI_LANG === 'en' ? (st.calls ? st.calls.files : 0) + ' files · Last ' + esc((st.calls || {}).last_text || 'None') : (st.calls ? st.calls.files : 0) + ' 份 · 最近 ' + esc((st.calls || {}).last_text || '无')) +
       '</div>' +
       '<div class="am-panel" style="margin-top:12px"><div class="am-panel-h">' + icon('terminal') + '<span>维护操作</span></div>' +
-        row('刷新全部额度', '重新向 Google 拉取 5h / 周配额', '<button class="am-btn-ghost" onclick="refreshQuota(this)">立即刷新</button>') +
+        row('刷新全部额度', '通过官方 agy -p /usage 重新读取 5h / 周配额', '<button class="am-btn-ghost" onclick="refreshQuota(this)">立即刷新</button>') +
         row('系统通知', '系统通知（Windows Toast / macOS 通知中心 / Linux notify-send）', toggle('notify', '系统通知')) +
         row('重启 agy 会话', '原地重启：herdr/tmux 在同一个 pane 里续接；裸终端才开新窗口', '<button class="am-btn-ghost warn" onclick="openRestartPicker(this)">重启 (' + (st.running_count || 0) + ')</button>') +
         row('清空额度快照', '删除本地 quota_history.jsonl（用量趋势重置）', '<button class="am-btn-ghost danger" onclick="clearHistory(this)">清空</button>') +
@@ -48,19 +46,7 @@ function renderSettings() {
         row('同步写入系统钥匙串', '与 Antigravity-Manager 行为一致（macOS Keychain / Linux 钥匙串；WSL 下 agy 读文件）', toggle('keyring', '同步写入系统钥匙串')) +
         row('同时写 IDE / 语言服务兼容凭据', 'jetski-standalone / oauth_creds.json / google_accounts.json', toggle('full_sync', '同时写 IDE / 语言服务兼容凭据')) +
         row('切换后自动结束旧 agy 会话', '让新账号立刻生效（会中断正在跑的会话）', toggle('restart_after_switch', '切换后自动结束旧 agy 会话')) +
-        row('额度耗尽自动切号', '盯 agy 日志：429 时自动切到余量最多的号（只重启 tmux/herdr 会话）', toggle('auto_switch', '额度耗尽自动切号')) +
-        row('额度阈值触发', '日志没等到 429 时，5H 额度低于阈值也自动切（与日志触发共用策略）' +
-            (quotaInert ? '<span class="dep">' + L('未生效：需先开启「额度耗尽自动切号」', 'Inactive: enable “Auto-switch when quota depletes” first') + '</span>' : ''),
-            toggle('auto_switch_quota', '额度阈值触发') +
-            (quotaInert ? '<span class="badge">' + L('未生效', 'Inactive') + '</span>' : '')) +
-        row('触发阈值', '5H 剩余低于此比例时触发；0% 表示完全耗尽', '<input type="number" min="0" max="50" step="1" value="' + Math.round((cfg.auto_switch_threshold || 0) * 100) + '" onchange="saveSetting(\'auto_switch_threshold\', Number(this.value)/100, this)">') +
-        row('选号策略', '最佳余量 / 账号优先级 / 按优先级轮换候选', '<select onchange="saveSetting(\'auto_switch_strategy\', this.value, this)">' +
-          [['best', '最佳余量'], ['priority', '优先级优先'], ['round_robin', '优先级轮换']].map(p => '<option value="' + p[0] + '"' + (cfg.auto_switch_strategy === p[0] ? ' selected' : '') + '>' + p[1] + '</option>').join('') + '</select>') +
-        row('冷却时间', '两次自动切换的最小间隔（秒）', '<input type="number" min="30" max="7200" step="30" value="' + (cfg.auto_switch_cooldown || 600) + '" onchange="saveSetting(\'auto_switch_cooldown\', Number(this.value), this)">') +
-        row('连续切换上限', '仍无额度时停止自动切换（次）', '<input type="number" min="1" max="20" step="1" value="' + (cfg.auto_switch_max_hops || 3) + '" onchange="saveSetting(\'auto_switch_max_hops\', Number(this.value), this)">') +
-        row('周额度保留', '候选账号周额度低于此比例时不切（%）', '<input type="number" min="0" max="50" step="1" value="' + Math.round((cfg.auto_switch_reserve || 0) * 100) + '" onchange="saveSetting(\'auto_switch_reserve\', Number(this.value)/100, this)">') +
-        row('仅空闲时切换', 'agy 近期仍有日志输出时等待，避免中断当前回合', toggle('auto_switch_idle_only', '仅空闲时切换')) +
-        row('空闲判定窗口', '最近多少秒没有 agy 日志输出才算空闲（秒）', '<input type="number" min="10" max="1800" step="10" value="' + (cfg.auto_switch_idle_seconds || 120) + '" onchange="saveSetting(\'auto_switch_idle_seconds\', Number(this.value), this)">') +
+        row('自动切号 / 账号轮换', '官方 Antigravity Terms 与 CLI 维护者明确禁止自动化账号轮换；agykeep 已移除该能力，请用账号卡片手动切换', '<span class="muted">不提供</span>') +
       '</div>' +
       '<div class="am-panel" style="margin-top:12px"><div class="am-panel-h">' + icon('swap') + '<span>账号库</span></div>' +
         row('账号数量', '已收进本地账号库的账号', UI_LANG === 'en' ? '<b>' + ((st.accounts || []).length) + '</b>' : '<b>' + ((st.accounts || []).length) + '</b> 个') +
@@ -166,7 +152,6 @@ async function toggleSetting(el) {
   try {
     const r = await postJSON('/api/settings', { [key]: value });
     STATE.data.settings = r.settings;
-    if (key === 'auto_switch' || key === 'auto_switch_quota') renderSettings();
     toast('已保存设置');
   } catch (e) {
     el.classList.toggle('on', !value);

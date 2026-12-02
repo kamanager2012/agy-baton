@@ -30,7 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=mod_core.LocalizedHelpFormatter,
         epilog="""示例:
   agykeep import              # 收录 agy 当前登录的账号
-  agykeep add                 # 浏览器登录添加第二个账号
+  agykeep add                 # 用官方 agy acp --login 添加第二个账号
   agykeep list                # 看账号 + 额度
   agykeep use 2               # 一键切到第 2 个
   agykeep serve --open        # 打开一键切换界面
@@ -65,9 +65,9 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--best", action="store_true",
                         help="自动挑当前最优账号（按 5H + 周额度综合余量），与账号参数互斥")
         sp.add_argument("--no-sync", action="store_true", help="不先把当前登录收回账号库")
-        sp.add_argument("--no-refresh", action="store_true", help="不检查 access token 是否快过期")
+        sp.add_argument("--no-refresh", action="store_true", help="兼容旧参数（不再需要；续期交给官方 agy）")
         sp.add_argument("--verify", action="store_true", help="切换后跑一次 agy models 验证")
-        sp.add_argument("--force", action="store_true", help="即使账号被 Google 判定不可用也切")
+        sp.add_argument("--force", action="store_true", help="兼容旧参数（资格预检已移除）")
         sp.add_argument("--restart", action="store_true",
                         help="抢占式：结束正在跑的 agy 会话并在原窗口重启续接（会中断当前回合）")
         sp.add_argument("--full-sync", action="store_true",
@@ -87,12 +87,12 @@ def build_parser() -> argparse.ArgumentParser:
     _use_parser("switch", "`use` 的别名（AM CLI 风格）")
     _use_parser("s", "`switch` 的短别名")
 
-    sp = _subparser(sub,"verify", help="自检：账号库 / 实时凭据 / 可续期性 / 环境")
+    sp = _subparser(sub,"verify", help="自检：账号库 / 实时凭据 / 官方 agy 可用性 / 环境")
     sp.add_argument("--json", action="store_true", help="输出 JSON")
-    sp.add_argument("--quota", action="store_true", help="同时验证额度接口（需要网络）")
+    sp.add_argument("--quota", action="store_true", help="同时用官方 agy -p /usage 验证额度查询")
     sp.set_defaults(func=mod_cli.cmd_verify)
 
-    sp = _subparser(sub,"backup", help="备份账号库/登录流程/额度历史（0600 tar.gz）")
+    sp = _subparser(sub,"backup", help="备份账号库/额度历史（0600 tar.gz）")
     sp.add_argument("--out", help="输出文件（默认 ~/.config/agykeep/backups/）")
     sp.set_defaults(func=mod_watch.cmd_backup)
 
@@ -112,7 +112,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("-n", "--limit", type=int, default=15, help="显示条数（默认 15）")
     sp.set_defaults(func=mod_cli.cmd_conversations)
 
-    sp = _subparser(sub,"add", help="浏览器 OAuth 添加账号")
+    sp = _subparser(sub,"add", help="用官方 agy 登录添加账号（agy acp --login）")
     sp.add_argument("--use-after", action="store_true", help="添加完立刻切换过去")
     sp.set_defaults(func=mod_cli.cmd_add)
 
@@ -121,7 +121,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--ide", action="store_true", help="收录 Antigravity IDE 的登录 (~/.gemini/jetski-standalone-oauth-token)")
     sp.set_defaults(func=mod_cli.cmd_import)
 
-    sp = _subparser(sub,"refresh", help="离线续期 refresh_token")
+    sp = _subparser(sub,"refresh", help="用官方 agy 续期（隔离运行 agy -p /usage）")
     sp.add_argument("account", nargs="?", help="不写则全部续期")
     sp.set_defaults(func=mod_cli.cmd_refresh)
 
@@ -131,7 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--fresh", action="store_true", help="跳过缓存重新扫描")
     sp.add_argument("--md", nargs="?", const="-", help="导出 Markdown（不写路径则输出到 stdout）")
     sp.set_defaults(func=mod_cli.cmd_usage)
-    sp = _subparser(sub,"models", help="查模型级额度（fetchAvailableModels 的 quotaInfo）")
+    sp = _subparser(sub,"models", help="模型级额度（已停用：官方不再提供）")
     sp.add_argument("account", nargs="?", help="账号邮箱（缺省用当前账号）")
     sp.set_defaults(func=mod_cli.cmd_models)
 
@@ -139,7 +139,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("account", nargs="?")
     sp.add_argument("--cached", action="store_true", help="用 120 秒缓存")
     sp.add_argument("--used", action="store_true", help="显示已用占比（默认剩余）")
-    sp.add_argument("--raw", action="store_true", help="输出服务端原始响应（排查新档位/字段变化）")
+    sp.add_argument("--raw", action="store_true", help="输出官方 agy 原始输出（排查格式变化）")
     sp.set_defaults(func=mod_cli.cmd_quota)
 
     sp = _subparser(sub,"import-am", help="从 Antigravity-Manager（agy manager）导入账号")
@@ -213,19 +213,13 @@ def build_parser() -> argparse.ArgumentParser:
     profile_parser.add_argument("account")
     profile_parser.add_argument("--force", action="store_true")
     profile_parser.set_defaults(func=mod_desktop.cmd_profile)
-    sp = _subparser(sub,"mcp", help="MCP stdio 服务：给 Claude Code / Codex 之类编排器查号、挑号、切号")
+    sp = _subparser(sub,"mcp", help="MCP stdio 服务：给 Claude Code / Codex 之类编排器查号、看额度（不切号）")
     sp.add_argument("--print-config", action="store_true", help="打印 MCP 客户端配置片段")
     sp.add_argument("--self-test", action="store_true", help="跑一次 agy_status，检查账号库可读")
     sp.set_defaults(func=mod_mcp.cmd_mcp)
 
-    sp = _subparser(sub,"watch", help="盯 agy 日志：额度耗尽时自动切到余量最多的账号")
+    sp = _subparser(sub,"watch", help="盯 agy 日志：只提示额度耗尽，不自动切号")
     sp.add_argument("--interval", type=float, default=30, help="扫描间隔秒（默认 30）")
-    sp.add_argument("--cooldown", type=float, default=None,
-                    help="两次自动切换的最小间隔秒（默认读取设置）")
-    sp.add_argument("--max-hops", type=int, default=None,
-                    help="连续自动切换上限（默认读取设置）")
-    sp.add_argument("--refresh", action="store_true", help="命中时先强制刷新额度再选号")
-    sp.add_argument("--dry-run", action="store_true", help="只打印打算切到谁，不动凭据")
     sp.add_argument("--once", action="store_true", help="只扫一轮就退出")
     sp.set_defaults(func=mod_watch.cmd_watch)
 

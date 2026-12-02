@@ -37,7 +37,7 @@ const EN_TEXT = {
   '7 天周配额': '7-day weekly quota', '周配额': 'Weekly quota',
   '5H / 周配额': '5H / Weekly quota', '停用': 'Disabled',
   '暂无模型额度数据': 'No model quota data', '无冷却 / 无熔断': 'No cooldown / no circuit breaker',
-  '刷新所有': 'Refresh all', '导出': 'Export', '检测资格': 'Check eligibility',
+  '刷新所有': 'Refresh all', '导出': 'Export',
   '更多操作': 'More actions', '导出账号…': 'Export accounts…', '按订阅档位筛选': 'Filter by subscription tier',
   '智能选号': 'Smart pick', '账号生态健康': 'Account ecosystem health',
   '账号总数': 'Total accounts', '正常': 'Healthy', '额度紧张 (<20%)': 'Low quota (<20%)',
@@ -57,7 +57,6 @@ const EN_TEXT = {
   '即可在新账号下继续同一段对话；历史不随账号变化。': 'to continue the same conversation under the new account. History is account-independent.',
   '列表': 'List', '卡片': 'Grid', '全部': 'All',
   '导出账号凭据 JSON（可用于备份/迁移）': 'Export account credentials JSON (for backup/migration)',
-  '重新拉取 loadCodeAssist，判定哪些账号 agy 可用（不刷额度、不做推理）': 'Re-check loadCodeAssist to determine agy eligibility (no quota refresh or inference)',
   '按当前额度挑余量最高的可用账号并切换': 'Switch to the available account with the most quota',
   '无': 'None', '账号详情': 'Account details', '刷新此账号额度': 'Refresh quota',
   '停用此账号（不再参与推荐）': 'Disable account (exclude from recommendations)',
@@ -77,7 +76,7 @@ const EN_TEXT = {
   '本周剩余额度 ≈': 'Remaining weekly quota ≈',
   '按订阅价折算，非官方计价': 'Estimated from subscription price; not official billing',
   '价格表': 'Price table', '备注与停用': 'Notes and disable', '自定义备注（如：工作号/备用）': 'Custom note (e.g. Work / Backup)',
-  '需重新登录': 'Re-login required', '关闭': 'Close', '套餐': 'Plan', 'agy 资格': 'agy eligibility',
+  '需重新登录': 'Re-login required', '关闭': 'Close', '套餐': 'Plan',
   '未检测（刷新额度后更新）': 'Not checked (refresh quota to update)', '凭据到期': 'Credential expiry',
   '后过期': ' remaining', '显示完整': 'Show full', '复制': 'Copy', '已保存': 'Saved',
   '最近调用': 'Last call', '额度拉取失败：': 'Quota fetch failed:',
@@ -168,7 +167,7 @@ const EN_TEXT = {
   '同时写 IDE / 语言服务兼容凭据': 'Write IDE/language-service compatible credentials',
   '切换后自动结束旧 agy 会话': 'End old agy sessions after switching',
   '让新账号立刻生效（会中断正在跑的会话）': 'Make the new account effective immediately (interrupts running sessions)',
-  '额度耗尽自动切号': 'Auto-switch on quota exhaustion',
+  '手动切号': 'Manual switching',
   '盯 agy 日志：429 时自动切到余量最多的号（只重启 tmux/herdr 会话）': 'Watch agy logs: on 429, switch to the account with most quota (restarts tmux/herdr only)',
   '额度阈值触发': 'Quota threshold trigger',
   '日志没等到 429 时，5H 额度低于阈值也自动切（与日志触发共用策略）': 'Also switch when 5H quota falls below the threshold before a 429 appears',
@@ -176,7 +175,7 @@ const EN_TEXT = {
   '选号策略': 'Selection strategy', '最佳余量 / 账号优先级 / 按优先级轮换候选': 'Best quota / account priority / round-robin by priority',
   '最佳余量': 'Best quota', '优先级优先': 'Priority first', '优先级轮换': 'Priority round-robin',
   '冷却时间': 'Cooldown', '两次自动切换的最小间隔（秒）': 'Minimum seconds between auto-switches',
-  '连续切换上限': 'Consecutive switch limit', '仍无额度时停止自动切号（次）': 'Stop after this many switches without quota',
+  '连续切换上限': 'Consecutive switch limit',
   '仍无额度时停止自动切换（次）': 'Stop after this many switches without quota',
   '周额度保留': 'Weekly quota reserve', '候选账号周额度低于此比例时不切（%）': 'Skip candidates below this weekly quota ratio',
   '仅空闲时切换': 'Switch only when idle', 'agy 近期仍有日志输出时等待，避免中断当前回合': 'Wait for recent agy output to finish to avoid interrupting the current turn',
@@ -690,12 +689,7 @@ function copySwitchCmd(email) {
     () => toast('复制失败：' + cmd)
   );
 }
-function shortAgyReason(a) {
-  const code = String(a.agy_ineligible_code || '');
-  if (code === 'UNSUPPORTED_LOCATION') return 'UNSUPPORTED_LOCATION · 账号所在地区不支持 Antigravity';
-  if (code === 'VALIDATION_REQUIRED') return 'VALIDATION_REQUIRED · 需要先完成 Google 身份验证';
-  return code || String(a.agy_ineligible_reason || '') || '未知原因';
-}
+
 function shortInelig(reason, code) {
   const r = String(reason || ''), c = String(code || '');
   if (c === 'VALIDATION_REQUIRED' || r.indexOf('VALIDATION_REQUIRED') >= 0)

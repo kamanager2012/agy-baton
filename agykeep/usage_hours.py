@@ -439,14 +439,6 @@ def usage_payload(store: dict, quotas: dict, days: int = 7, hours: int = 0) -> d
             "ineligible_reason": acct.get("ineligible_reason") or "",
             "ineligible_code": acct.get("ineligible_code") or "",
             "ineligible_url": acct.get("ineligible_url") or "",
-            # agy 客户端资格（与额度是否 200 无关，只看 loadCodeAssist.ineligibleTiers）
-            "agy_eligible": (lambda q: q.get("agy_eligible") if "agy_eligible" in q
-                             else acct.get("agy_eligible"))(quotas.get(acct["id"]) or {}),
-            "agy_ineligible_code": (lambda q: q.get("agy_ineligible_code") or "")
-                                    (quotas.get(acct["id"]) or {}) or acct.get("agy_ineligible_code") or "",
-            "agy_ineligible_reason": (lambda q: q.get("agy_ineligible_reason") or "")
-                                      (quotas.get(acct["id"]) or {}) or acct.get("agy_ineligible_reason") or "",
-            "agy_checked_at": acct.get("agy_checked_at"),
             "requires_reauth": bool(acct.get("requires_reauth")), "expired": expired,
             "today": st.get("today", 0), "window": st.get("window", 0),
             "sessions": len(st.get("sessions", [])), "generate": st.get("generate", 0),

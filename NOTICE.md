@@ -22,7 +22,8 @@ Python 标准库实现（现为多文件包，无第三方运行时依赖），�
     BestAccounts（双模型池头带卡）、AccountCard 头像、Accounts 页搜索 + 带计数筛选 + 卡片/列表视图切换；
   - 切号行为：`integration.rs` 的 keyring + 文件凭据 + refresh_token 读回核对链、
     `cli_handler.rs` 的 `-c/--continue`（exec agy 续接对话）；
-  - OAuth 客户端参数与额度接口行为（retrieveUserQuotaSummary / loadCodeAssist 的调用方式）。
+  - OAuth 客户端参数与额度接口的早期行为研究（retrieveUserQuotaSummary / loadCodeAssist 的调用方式）。
+    注：这些直连实现已在 v1.5.2 合规改造中全部移除，当前代码不包含该等调用。
 - 明确未借鉴/未移植：反代（proxy ~5.5MB）、中转站（apikey.fun）、User Tokens、安全风控、IDE 热切换、ACP。
 - 图标：lucide 图标路径（MIT 许可）。
 
@@ -37,7 +38,7 @@ Python 标准库实现（现为多文件包，无第三方运行时依赖），�
 - `src/config/modelConfig.ts` 的模型 id → 友好名映射（46 条，含 `-xhigh/-high/-medium/-low` 变体）。
 
 同时吸收了其文档中记录的踩坑结论：**不能用 `fetchAvailableModels` 的模型列表推断订阅档位**，
-该接口对免费号与 Pro 号返回相同全量目录。
+该接口对免费号与 Pro 号返回相同全量目录（当前代码已不调用该接口）。
 
 ## 借鉴来源：Cognitally / TokDash（作者自有项目）
 

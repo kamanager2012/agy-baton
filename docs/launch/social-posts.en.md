@@ -1,5 +1,8 @@
 # Social posts — English
 
+> **Archive note**: this document is release copy from `v1.5.1` and earlier. Automated account rotation / auto-switch was removed in the `v1.5.2` compliance change; login and quota are now delegated to the official `agy acp --login` / `agy -p /usage`. The README and CHANGELOG at the repository root are authoritative.
+
+
 Release page: <https://github.com/kamanager2012/agykeep/releases/latest> (currently **v1.5.1**)
 Screenshots: use `docs/launch/social-preview.en.png` and `docs/screenshots/en/*.png` (all synthetic `@example.com` data).
 

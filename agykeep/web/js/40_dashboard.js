@@ -3,8 +3,8 @@ function renderDashboard() {
   const st = STATE.data;
   if (!st) return;
   const accs = st.accounts || [];
-  const usable = accs.filter(a => !a.ineligible_reason && !a.disabled && a.agy_eligible !== false);
-  const agyBlocked = accs.filter(a => a.agy_eligible === false);
+  const usable = accs.filter(a => !a.ineligible_reason && !a.disabled);
+  const agyBlocked = [];
   const liveAcct = accs.find(a => a.is_live) || null;
   const rec = st.recommend || {};
 
@@ -46,7 +46,7 @@ function renderDashboard() {
     : (liveAcct ? String(liveAcct.email || '').split('@')[0] : '用户');
 
   // ---- 生态健康（对齐 AM：可用/健康可用率/资产率/风控）----
-  const ecoCls = a => (a.agy_eligible === false || a.ineligible_reason) ? 'bad'
+  const ecoCls = a => a.ineligible_reason ? 'bad'
     : (a.disabled ? 'off'
     : (a.requires_reauth || a.expired) ? 'bad'
     : ((a.quota_flat || []).some(b => b.remaining != null)
@@ -417,7 +417,7 @@ function renderAccounts() {
   if (fm) accountFilter = fm[1];
   if (qv.indexOf('view=grid') >= 0) accountView = 'grid';
   let accs = (st.accounts || []).slice();
-  const agyBad = a => a.agy_eligible === false;
+  const agyBad = () => false;
   const searchBase = accs.slice();  // 筛选计数基于全集，不受当前状态筛选影响
   if (accountFilter === 'low') {
     accs = accs.filter(a => ['额度紧张', '部分额度用尽'].includes(statusOf(a).text));
@@ -480,7 +480,6 @@ function renderAccounts() {
           (burnSoon(a) ? '<span class="tag warn" title="按最近几小时的消耗速度估算，重置前会用完">≈' +
             esc(burnSoon(a)) + '</span>' : '') +
           (a.is_live ? '<span class="curpill">当前</span>' : '') +
-          (a.agy_eligible === false ? '<span class="tag bad" style="white-space:nowrap" title="' + esc(a.agy_ineligible_reason || a.agy_ineligible_code || '') + '">agy 不可用</span>' : '') +
           '</div>' + orgBadges(a) + acctChips(a) + '</div>' +
       '</div>' + body +
       '<div class="card-foot"><input type="checkbox" class="acctchk" data-id="' + esc(a.id) + '" aria-label="选择账号"' +
@@ -492,7 +491,7 @@ function renderAccounts() {
 
   // AM 风格：搜索结果上的筛选计数（基于搜索后的全集，选中某筛选时其他计数不跟着变 0）
   const cnt = f => {
-    if (f === 'ok') return searchBase.filter(a => !a.ineligible_reason && !a.disabled && !a.requires_reauth && a.agy_eligible !== false).length;
+    if (f === 'ok') return searchBase.filter(a => !a.ineligible_reason && !a.disabled && !a.requires_reauth).length;
     if (f === 'low') return searchBase.filter(a => ['额度紧张', '部分额度用尽'].includes(statusOf(a).text)).length;
     if (f === 'fail') return searchBase.filter(a => ['额度拉取失败', '额度未知', '已停用'].includes(statusOf(a).text)).length;
     if (f === 'bad') return searchBase.filter(isAbnormal).length;
@@ -535,7 +534,6 @@ function renderAccounts() {
           esc(a.email) +
           (a.is_live ? '<span class="tag live">当前</span>' : '') +
           (a.ineligible_reason ? '<span class="tag bad">403</span>' : '') +
-          (a.agy_eligible === false ? '<span class="tag bad" style="white-space:nowrap" title="' + esc(a.agy_ineligible_reason || a.agy_ineligible_code || '') + '">agy 不可用</span>' : '') +
           (!a.is_live && !a.ineligible_reason ? '<span class="tag ' + s.cls + '">' + s.text + '</span>' : '') +
           (tierOf(a) ? '<span class="pbadge">' + tierOf(a) + '</span>' : '') +
         '</div>' + orgBadges(a) + acctChips(a) + '</div></div></td>' +
@@ -633,7 +631,6 @@ function renderAccounts() {
         sortItems +
         '<div class="tb-sep"></div>' +
         '<button onclick="this.closest(\'details\').open=false;exportAccounts()">导出账号…</button>' +
-        '<button onclick="this.closest(\'details\').open=false;checkEligibility(this)">检测资格</button>' +
       '</div></details>' +
     '</div>' +
     (accountView === 'list' ? listTable :
@@ -755,10 +752,7 @@ async function showDetail(id) {
     '<div class="kv">' +
     '<span>账号 ID</span><span class="mono">' + esc(a.id) + '</span>' +
     '<span>套餐</span><span>' + esc(a.plan || '未知') + '</span>' +
-    '<span>agy 资格</span><span' + (a.agy_eligible === false ? ' title="' + esc(a.agy_ineligible_reason || '') + '"' : '') + '>' +
-      (a.agy_eligible === false
-        ? '<b style="color:#fb7185">不可用（agy 会拒绝）</b> ' + esc(shortAgyReason(a))
-        : (a.agy_eligible === true ? '✓ 可调度' : '未检测（刷新额度后更新）')) + '</span>' +
+    '<span>资格检测</span><span>已停用；以官方 agy 运行结果为准</span>' +
     '<span>凭据到期</span><span>' + esc(a.expires_text) + (a.expires_at ? '（' + new Date(a.expires_at * 1000).toLocaleString() + '）' : '') + '</span>' +
     '<span>access token</span><span><span class="mono" id="tokView">' + esc(a.token_hint || '—') + '</span> ' +
       '<button style="padding:2px 8px;font-size:11px" onclick="revealToken(' + jsArg(a.id) + ')">显示完整</button> ' +

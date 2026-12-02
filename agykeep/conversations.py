@@ -13,7 +13,6 @@ import sys
 import threading
 import time
 import urllib.parse
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -570,9 +569,8 @@ def state_payload(store: dict, force_quota: bool = False, allow_background: bool
         quotas, quota_pending = mod_quota.quota_all(store, force=True), False
     else:
         quotas = mod_quota.cached_quotas(store)
-        quota_pending = bool(mod_quota.quota_stale_ids(store))
-        if quota_pending and allow_background:
-            mod_quota.refresh_quota_in_background()
+        # 不再后台自动刷新额度：只有用户点「刷新额度」或显式 CLI 才运行官方 agy。
+        quota_pending = False
     mod_quota_stats.record_quota_history(store, quotas)
     try:
         mod_switch.reconcile_live(store)
@@ -607,14 +605,6 @@ def state_payload(store: dict, force_quota: bool = False, allow_background: bool
             "quota_has_5h": bool((quotas.get(acct["id"], {}) or {}).get("has_5h", True)),
             "is_live": bool(live_email) and email.lower() == live_email.lower(),
             "active": store.get("active") == acct["id"],
-            # agy 客户端资格（与额度是否 200 无关，只看 loadCodeAssist.ineligibleTiers）
-            "agy_eligible": (lambda q: q.get("agy_eligible") if "agy_eligible" in q
-                             else acct.get("agy_eligible"))(quotas.get(acct["id"]) or {}),
-            "agy_ineligible_code": (lambda q: q.get("agy_ineligible_code") or "")
-                                    (quotas.get(acct["id"]) or {}) or acct.get("agy_ineligible_code") or "",
-            "agy_ineligible_reason": (lambda q: q.get("agy_ineligible_reason") or "")
-                                      (quotas.get(acct["id"]) or {}) or acct.get("agy_ineligible_reason") or "",
-            "agy_checked_at": acct.get("agy_checked_at"),
             "expires_at": exp,
             "expires_text": (("已过期" if exp < mod_util.now() else mod_util.human_left(exp) + "后过期") if exp else "未知"),
             "expired": bool(exp and exp < mod_util.now()),

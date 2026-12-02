@@ -341,8 +341,6 @@ def recommend_account(store: dict, quotas: dict) -> dict:
     for acct in store["accounts"].values():
         if acct.get("requires_reauth") or acct.get("ineligible_reason") or acct.get("disabled"):
             continue
-        if acct.get("agy_eligible") is False:
-            continue
         exp = mod_accounts.account_expiry(acct)
         if exp and exp < mod_util.now():
             continue

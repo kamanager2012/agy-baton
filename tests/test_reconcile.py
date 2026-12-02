@@ -72,37 +72,25 @@ class ReconcileTest(unittest.TestCase):
         self.assertIsNone(agy.reconcile_live(self.store))
         self.assertEqual(self._live_rt(), "rt-1")
 
-    def test_identifies_by_userinfo_when_token_rotated(self):
-        # live 凭据既无 id_token、refresh_token 又被轮换：靠 userinfo 认出是切换前账号
+    def test_rotated_token_without_offline_identity_is_not_guessed(self):
+        # 不再请求 Google userinfo；没有 id_token/邮箱时不能猜身份，只能保持原样。
         live = {"token": {"access_token": "at-old", "refresh_token": "rt-rotated",
                           "expiry": (datetime.now() + timedelta(hours=1)).isoformat()}}
         agy.LIVE_TOKEN.write_text(json.dumps(live), encoding="utf-8")
-        calls = []
+        self.assertIsNone(agy.reconcile_live(self.store))
+        self.assertEqual(self._live_rt(), "rt-rotated")
+
+    def test_offline_identity_from_id_token_email_restores(self):
+        live = cred("rt-rotated", "a1@example.com")
+        agy.LIVE_TOKEN.write_text(json.dumps(live), encoding="utf-8")
         orig = agy.fetch_userinfo
-        agy.fetch_userinfo = lambda cred, timeout=6: (
-            calls.append(1), {"email": "a1@example.com"})[1]
+        agy.fetch_userinfo = lambda *a, **k: (_ for _ in ()).throw(AssertionError("no network"))
         try:
             out = agy.reconcile_live(self.store)
         finally:
             agy.fetch_userinfo = orig
         self.assertEqual(out, {"restored": "a2", "reverted_to": "a1"})
-        self.assertEqual(len(calls), 1)
         self.assertEqual(self._live_rt(), "rt-2")
-
-    def test_probe_happens_once_per_switch(self):
-        live = {"token": {"access_token": "at-old", "refresh_token": "rt-rotated",
-                          "expiry": (datetime.now() + timedelta(hours=1)).isoformat()}}
-        agy.LIVE_TOKEN.write_text(json.dumps(live), encoding="utf-8")
-        calls = []
-        orig = agy.fetch_userinfo
-        agy.fetch_userinfo = lambda cred, timeout=6: (calls.append(1), {})[1]
-        try:
-            self.assertIsNone(agy.reconcile_live(self.store))
-            agy._RECONCILE_STATE["checked_at"] = 0.0     # 解除 20s 节流，模拟下一次状态查询
-            self.assertIsNone(agy.reconcile_live(self.store))
-        finally:
-            agy.fetch_userinfo = orig
-        self.assertEqual(len(calls), 1)                  # 同一周期只探一次
 
     def test_switch_records_previous_account(self):
         agy.switch_to("a2", self.store, sync=True, do_refresh=False,

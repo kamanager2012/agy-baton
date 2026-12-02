@@ -85,34 +85,12 @@ class ProductionCase(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
 
-class NetAllowlistTest(unittest.TestCase):
-    def test_non_https_or_unknown_host_is_rejected_before_network(self):
+class NoOutboundClientTest(unittest.TestCase):
+    def test_net_module_has_no_generic_http_client(self):
         import agykeep.net as net
-        status, body = net.http_json("http://127.0.0.1:9/never")
-        self.assertEqual(status, 0)
-        self.assertIn("白名单", body.get("_error", ""))
-        status, body = net.http_json("https://evil.example/never")
-        self.assertEqual(status, 0)
-        self.assertIn("白名单", body.get("_error", ""))
-        self.assertIsNone(net._NoRedirect().redirect_request(None, None, 302, "Found", {}, "https://evil.example/"))
-
-    def test_get_method_does_not_send_a_json_body(self):
-        import agykeep.net as net
-        from unittest import mock
-        response = mock.Mock()
-        response.__enter__ = lambda self: self
-        response.__exit__ = lambda *args: False
-        response.geturl.return_value = "https://www.googleapis.com/oauth2/v3/userinfo"
-        response.read.return_value = b'{"sub": "s1"}'
-        response.status = 200
-        with mock.patch.object(net._OPENER, "open", return_value=response) as opened:
-            status, body = net.http_json("https://www.googleapis.com/oauth2/v3/userinfo",
-                                         token="tok", method="GET")
-        self.assertEqual(status, 200)
-        self.assertEqual(body["sub"], "s1")
-        req = opened.call_args.args[0]
-        self.assertEqual(req.get_method(), "GET")
-        self.assertIsNone(req.data)
+        self.assertFalse(hasattr(net, "http_json"))
+        self.assertFalse(hasattr(net, "_OPENER"))
+        self.assertFalse(hasattr(net, "_ALLOWED_HOSTS"))
 
 
 class SecurePathsTest(ProductionCase):
@@ -415,10 +393,10 @@ class HttpAuthTest(ProductionCase):
         self.assertFalse(data["ok"])
 
     def test_bad_setting_value_returns_friendly_400(self):
-        body = json.dumps({"auto_switch_threshold": "not-a-number"}).encode()
+        body = json.dumps({"language": "xx"}).encode()
         status, data = self.request("POST", "/api/settings", body=body)
         self.assertEqual(status, 400)
-        self.assertIn("触发阈值", data["error"])
+        self.assertIn("界面语言", data["error"])
         self.assertNotIn("could not convert", data["error"])
 
     def test_evil_host_and_origin_rejected(self):

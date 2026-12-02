@@ -1,3 +1,7 @@
+
+> **归档说明**：本文件是 `v1.5.1` 及更早的发布文案，其中「自动切号 / 账号轮换」能力已在 `v1.5.2` 合规改造中移除；
+> 登录与额度改为委托官方 `agy acp --login` / `agy -p /usage`。当前产品边界以仓库根目录 README 与 CHANGELOG 为准。
+
 [中文](https://github.com/kamanager2012/agykeep/blob/master/docs/launch/announcement.md) | [English](https://github.com/kamanager2012/agykeep/blob/master/docs/launch/announcement.en.md)
 
 # agykeep v1.5.1 — 不反代的安全 agy 账号管家
